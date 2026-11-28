@@ -150,6 +150,9 @@ func New(o Options) *Library {
 		child.Dir = filepath.Join(o.Dir, "feed", "app")
 		child.Providers = []Provider{JSONFeed()}
 		child.Ordered = true
+		// Four downloads ahead, independently per surface. With the per-item
+		// reservation below, unread media alone can never exceed BytesMost.
+		child.Keep = min(child.Keep, 4)
 		l.feedLibrary = New(child)
 		l.feedSurfaces = map[string]*Library{"app": l.feedLibrary}
 		for _, surface := range []string{"wallpaper", "saver"} {
@@ -388,6 +391,12 @@ func (l *Library) prefetch(ctx context.Context) {
 		data, err := f.session.Fetch(ctx, e.ID)
 		if err == nil && e.URL == "" && l.o.Most != nil {
 			data = shrink(data, l.o.Most())
+		}
+		if err == nil && l.o.Ordered && int64(len(data)) > l.o.BytesMost/int64(l.o.Keep) {
+			err = ErrGone
+			if s, ok := f.session.(*feedSession); ok {
+				s.notice = "image exceeds cache budget"
+			}
 		}
 		if err == nil {
 			err = os.MkdirAll(l.o.Dir, 0o755)

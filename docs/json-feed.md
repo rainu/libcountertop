@@ -77,7 +77,10 @@ Pagination cycles stop with a partial status. At most one new page is requested 
 five-second library tick, and at most 24 attachment descriptors are drawn per tick.
 Image downloads have a 12 MiB cap, 15-second timeout, at most five redirects and an
 8-megapixel/8192-pixel-axis decode ceiling. Images are then shrunk for the display.
-The normal bounded prefetch/cache and 12-picture navigation history are reused;
+A four-item prefetch window and hard 48 MiB image-cache budget per feed surface
+are used with the shared cache/history code. Oversized processed images are skipped
+with partial status rather than exceeding the byte budget. The shared 12-picture
+navigation history is retained;
 videos are streamed/ranged by the existing player, not downloaded into this cache.
 The feed has a bounded cache and independent cursor for each of the app, wallpaper
 and screen saver, so they cannot consume each other's ranked items. Unselected

@@ -327,3 +327,45 @@ func TestControlClientConstructionDoesNotEvictActiveFeedCache(t *testing.T) {
 		t.Fatal("restarted runner did not begin a fresh traversal")
 	}
 }
+
+func TestOrderedFeedImageCacheHasAHardByteBudget(t *testing.T) {
+	data := twoTone(8, 4)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/image" {
+			w.Write(data)
+			return
+		}
+		var items []any
+		for n := range 10 {
+			items = append(items, map[string]any{"id": fmt.Sprint(n), "attachments": []any{map[string]string{"url": "http://" + r.Host + fmt.Sprintf("/image?n=%d", n), "mime_type": "image/jpeg"}}})
+		}
+		json.NewEncoder(w).Encode(map[string]any{"version": "https://jsonfeed.org/version/1.1", "title": "x", "items": items})
+	}))
+	defer srv.Close()
+	cfg := feedConfig(srv.URL)
+	settings := &settings{cfg}
+	budget := int64(2 * len(data))
+	l := New(Options{Settings: settings, Dir: t.TempDir(), Keep: 2, BytesMost: budget})
+	for n := range 10 {
+		l.step(context.Background())
+		var held int64
+		for _, e := range l.feedLibrary.ready {
+			held += e.Size
+		}
+		if held > budget {
+			t.Fatalf("cache held %d bytes; budget %d", held, budget)
+		}
+		if _, ok := l.Source("app").Next(); !ok {
+			t.Fatalf("budget stalled ranked item %d", n)
+		}
+	}
+	defaults := New(Options{Settings: settings, Dir: t.TempDir()})
+	if defaults.o.Keep != 24 || defaults.feedLibrary.o.Keep != 4 {
+		t.Fatal("feed window changed legacy prefetch or ignored hardware bound")
+	}
+	tight := New(Options{Settings: settings, Dir: t.TempDir(), Keep: 4, BytesMost: 100})
+	tight.step(context.Background())
+	if tight.State("feed").Status != FeedPartial {
+		t.Fatal("over-budget image did not provide feedback")
+	}
+}
