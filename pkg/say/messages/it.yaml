@@ -2068,7 +2068,7 @@ features.smb.hint: SMB 2/3
 # Generic JSON Feed media source
 photos.group.feed: "JSON Feed"
 photos.setting.feed.enabled: "Enable JSON Feed"
-photos.setting.feed.url: "Feed URL (hidden)"
+photos.setting.feed.url: "Feed URL"
 photos.setting.feed.refresh: "Refresh feed (toggle)"
 photos.help.feed.refresh: "Changing either direction restarts the ranked list and renews media links. Automatic refresh: 15 minutes."
 photos.setting.app.source: "Photos app sources"

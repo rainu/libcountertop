@@ -3,9 +3,10 @@
 JSON Feed 1.1 is an optional provider in the **existing Photos application**.
 It does not import an external media library or require a service-specific API.
 
-Configure Photos → JSON Feed on the device, or the Photos settings in the web UI:
+Configure Photos → JSON Feed on the device, or **Settings → Display → JSON Feed** in the web UI:
 1. Enter an absolute HTTP(S) feed URL (ordinary query parameters are opaque).
-   The URL is a masked secret; it is not displayed in status or published to HA.
+   The URL is an ordinary readable/writable text setting, including in Home Assistant
+   and the Node settings API. Anyone granted access to those settings can read it.
 2. Enable the provider. Existing Immich and Google Photos settings are untouched.
 3. Explicitly choose **JSON Feed** or **Existing + JSON Feed** independently for
    the Photos app, wallpaper and screen saver. All three default to existing
@@ -14,10 +15,10 @@ Configure Photos → JSON Feed on the device, or the Photos settings in the web 
    small cache and restart the ranked traversal with renewed media URLs.
 
 The same fields are exposed through the shared settings API. Home Assistant gets
-source selects, enable/refresh switches, a password-mode URL editor and a status
+source selects, enable/refresh switches, a text URL editor and a status
 sensor. Long URLs (up to 4096 bytes) should be entered on-device or via the web UI;
 the existing HA text transport only accepts 255 characters. Privileged Node settings
-may control selection/enabling/refresh, but intentionally cannot read the URL.
+may read and write the URL and control selection/enabling/refresh.
 
 ## Feed shape
 

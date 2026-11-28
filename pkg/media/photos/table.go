@@ -38,7 +38,6 @@ func NewTable() *Table {
 		listMost,
 		func(c *schema.Photos) *string { return &c.Feed.URL },
 	)
-	feedURL.Kind = setting.Secret
 	writeURL := feedURL.Write
 	feedURL.Write = func(c *schema.Photos, v string) error {
 		if v != "" && !validFeedURL(v) {

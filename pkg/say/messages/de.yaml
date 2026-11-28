@@ -2069,7 +2069,7 @@ features.smb.hint: SMB 2/3
 # Generic JSON Feed media source
 photos.group.feed: "JSON Feed"
 photos.setting.feed.enabled: "JSON Feed aktivieren"
-photos.setting.feed.url: "Feed-URL (verborgen)"
+photos.setting.feed.url: "Feed-URL"
 photos.setting.feed.refresh: "Feed neu laden (umschalten)"
 photos.help.feed.refresh: "Jeder Wechsel startet die Rangliste neu und erneuert Medienlinks. Automatisch alle 15 Minuten."
 photos.setting.app.source: "Quellen der Fotos-App"

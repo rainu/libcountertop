@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	setting "github.com/ygelfand/libcountertop/pkg/settings"
 	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 )
 
@@ -159,8 +160,8 @@ func TestJSONFeedExplicitSelectionPreservesOtherProviders(t *testing.T) {
 		t.Fatal("selection missing")
 	}
 	row, _ := table.Find("feed.url")
-	if row.Visible(&c) != "set" {
-		t.Fatal("feed URL exposed to UI/entity")
+	if row.Kind != setting.Text || row.Visible(&c) != c.Feed.URL {
+		t.Fatal("feed URL must be an ordinary readable text setting")
 	}
 }
 func TestJSONFeedValidationLimitsAndPrivacy(t *testing.T) {
