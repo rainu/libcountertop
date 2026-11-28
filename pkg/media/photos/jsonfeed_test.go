@@ -300,3 +300,30 @@ func TestEachSurfaceRetainsTheWholeRankedFeed(t *testing.T) {
 		}
 	}
 }
+
+func TestControlClientConstructionDoesNotEvictActiveFeedCache(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/image" {
+			w.Write(twoTone(8, 4))
+			return
+		}
+		fmt.Fprintf(w, `{"version":"https://jsonfeed.org/version/1.1","title":"x","items":[{"id":"1","attachments":[{"url":%q,"mime_type":"image/jpeg"}]}]}`, "http://"+r.Host+"/image")
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	cfg := feedConfig(srv.URL)
+	active, _ := library(t, cfg, dir)
+	active.step(context.Background())
+	client, _ := library(t, cfg, dir) // Same constructors used by an independent CLI.
+	if _, ok := active.Source("app").Next(); !ok {
+		t.Fatal("a control client deleted the active image cache")
+	}
+	if _, ok := client.Source("app").Next(); ok {
+		t.Fatal("a restart restored a partial ranked cache instead of the feed")
+	}
+	// An actual new runner resets ephemeral leftovers and starts at the first item.
+	client.step(context.Background())
+	if _, ok := client.Source("app").Next(); !ok {
+		t.Fatal("restarted runner did not begin a fresh traversal")
+	}
+}

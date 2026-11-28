@@ -86,6 +86,8 @@ wallpaper/saver feed sessions do not fetch. Existing provider order is not distu
 Automatic refresh becomes eligible after 15 minutes but waits until the ranked
 traversal is drained; a long ranked list is never cut short by that timer.
 The final cache does not silently loop as though it were the whole feed.
-A restart starts the feed from the first page; private remote video URLs are not
+Only a running provider resets its ephemeral cache, never a read-only control
+client constructing the same components. A restart starts the feed from the first
+page; private remote video URLs are not
 persisted in the photo index. Manual refresh starts over immediately on the next tick.
 Fetches use the application's existing certificate/routing policy.

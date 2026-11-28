@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -105,6 +106,7 @@ type Library struct {
 	knobs        *Controls
 	feedLibrary  *Library
 	feedSurfaces map[string]*Library
+	cacheStarted bool
 	feeds        []*feed
 
 	mu    sync.Mutex
@@ -256,6 +258,18 @@ func (l *Library) Next() (Picture, bool) {
 }
 
 func (l *Library) step(ctx context.Context) {
+	// Constructors are also used by read-only control clients. They must never
+	// delete files owned by the running feed. Only the session runner resets its
+	// ephemeral cache once, before beginning a fresh ordered traversal.
+	if l.o.Ordered && !l.cacheStarted {
+		l.cacheStarted = true
+		files, _ := os.ReadDir(l.o.Dir)
+		for _, file := range files {
+			if !file.IsDir() && strings.HasPrefix(file.Name(), "feed-") && strings.HasSuffix(file.Name(), ".jpg") {
+				_ = os.Remove(filepath.Join(l.o.Dir, file.Name()))
+			}
+		}
+	}
 	cfg := l.o.Settings.Read()
 	if l.feedLibrary != nil {
 		for _, surface := range []string{"app", "wallpaper", "saver"} {
@@ -573,6 +587,9 @@ func (l *Library) file(e entry) string {
 }
 
 func (l *Library) load() {
+	if l.o.Ordered {
+		return
+	}
 	var saved []entry
 	if data, err := os.ReadFile(filepath.Join(l.o.Dir, index)); err == nil {
 		_ = json.Unmarshal(data, &saved)
