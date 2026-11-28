@@ -1,9 +1,10 @@
 package photosview
 
 import (
-	"github.com/ygelfand/libcountertop/pkg/media/photos"
 	"sync/atomic"
 	"time"
+
+	"github.com/ygelfand/libcountertop/pkg/media/photos"
 
 	gogui "github.com/go-gui-org/go-gui/gui"
 
@@ -142,16 +143,22 @@ func (v *View) build(w *gogui.Window) gogui.View {
 		if v.o.PlayVideo == nil {
 			label = say.T("photos.feed.no_player")
 		}
-		content = append(content, widgets.Placed(ui.Rect{X: vw / 4, Y: vh / 3, W: vw / 2, H: vh / 3},
-			v.presses.Pressable(gogui.Column, gogui.ContainerCfg{
-				ID: "photos-feed-play", Sizing: gogui.FillFill, HAlign: gogui.HAlignCenter, VAlign: gogui.VAlignMiddle,
-				Content: []gogui.View{gogui.Label(label, widgets.Secondary())},
-			}, func(e gogui.EventCtx) {
-				if v.o.PlayVideo != nil {
-					_ = v.o.PlayVideo(pic)
-				}
-				e.Consume()
-			})))
+		content = append(
+			content,
+			widgets.Placed(ui.Rect{X: vw / 4, Y: vh / 3, W: vw / 2, H: vh / 3},
+				v.presses.Pressable(gogui.Column, gogui.ContainerCfg{
+					ID:      "photos-feed-play",
+					Sizing:  gogui.FillFill,
+					HAlign:  gogui.HAlignCenter,
+					VAlign:  gogui.VAlignMiddle,
+					Content: []gogui.View{gogui.Label(label, widgets.Secondary())},
+				}, func(e gogui.EventCtx) {
+					if v.o.PlayVideo != nil {
+						_ = v.o.PlayVideo(pic)
+					}
+					e.Consume()
+				})),
+		)
 	}
 	level := v.o.Shell.Controls()
 	if _, ok := v.frame.Current(); !ok {

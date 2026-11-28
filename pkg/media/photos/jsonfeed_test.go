@@ -35,13 +35,25 @@ func TestJSONFeedRankedPaginationThroughSharedLibrary(t *testing.T) {
 		items := []any{}
 		for i := range 30 {
 			n := page*30 + i
-			items = append(items, map[string]any{"id": fmt.Sprint(n), "attachments": []any{map[string]any{"url": fmt.Sprintf("%s/image/%d?signature=opaque", srv.URL, n), "mime_type": "image/jpeg"}}})
+			items = append(
+				items,
+				map[string]any{
+					"id": fmt.Sprint(n),
+					"attachments": []any{
+						map[string]any{
+							"url":       fmt.Sprintf("%s/image/%d?signature=opaque", srv.URL, n),
+							"mime_type": "image/jpeg",
+						},
+					},
+				},
+			)
 		}
 		next := ""
 		if page < 3 {
 			next = fmt.Sprintf("%s/page/%d", srv.URL, page+1)
 		}
-		json.NewEncoder(w).Encode(map[string]any{"version": "https://jsonfeed.org/version/1.1", "title": "Ranked", "items": items, "next_url": next})
+		json.NewEncoder(w).
+			Encode(map[string]any{"version": "https://jsonfeed.org/version/1.1", "title": "Ranked", "items": items, "next_url": next})
 	}))
 	defer srv.Close()
 	l, _ := library(t, feedConfig(srv.URL+"/page/0?query=ordinary"), t.TempDir())
@@ -86,12 +98,18 @@ func TestJSONFeedMixedMediaAndBadLinks(t *testing.T) {
 			json.NewEncoder(w).Encode(map[string]any{
 				"version": "https://jsonfeed.org/version/1.1", "title": "Mixed", "items": []any{
 					map[string]any{"id": "x", "attachments": []any{
-						map[string]string{"url": srv.URL + "/expired?secret=hidden", "mime_type": "image/jpeg"},
+						map[string]string{
+							"url":       srv.URL + "/expired?secret=hidden",
+							"mime_type": "image/jpeg",
+						},
 						map[string]string{"url": srv.URL + "/bad", "mime_type": "image/png"},
 						map[string]string{"url": "file:///secret", "mime_type": "image/jpeg"},
 						map[string]string{"url": srv.URL + "/gif", "mime_type": "image/gif"},
 						map[string]string{"url": srv.URL + "/good", "mime_type": "image/jpeg"},
-						map[string]string{"url": srv.URL + "/movie?token=hidden", "mime_type": "video/mp4"},
+						map[string]string{
+							"url":       srv.URL + "/movie?token=hidden",
+							"mime_type": "video/mp4",
+						},
 					}},
 				},
 			})
@@ -107,7 +125,8 @@ func TestJSONFeedMixedMediaAndBadLinks(t *testing.T) {
 		t.Fatalf("image missing %+v", first)
 	}
 	second, ok := app.Next()
-	if !ok || second.URL != srv.URL+"/movie?token=hidden" || second.MIME != "video/mp4" || len(second.Data) != 0 {
+	if !ok || second.URL != srv.URL+"/movie?token=hidden" || second.MIME != "video/mp4" ||
+		len(second.Data) != 0 {
 		t.Fatalf("video missing")
 	}
 	if l.State("feed").Status != FeedPartial {
@@ -158,7 +177,11 @@ func TestJSONFeedValidationLimitsAndPrivacy(t *testing.T) {
 		case "/bad":
 			w.Write([]byte("{invalid"))
 		case "/cycle":
-			fmt.Fprintf(w, `{"version":"https://jsonfeed.org/version/1.1","title":"x","items":[],"next_url":%q}`, srv.URL+"/cycle")
+			fmt.Fprintf(
+				w,
+				`{"version":"https://jsonfeed.org/version/1.1","title":"x","items":[],"next_url":%q}`,
+				srv.URL+"/cycle",
+			)
 		case "/redirect":
 			http.Redirect(w, r, "file:///secret", 302)
 		default:
@@ -168,7 +191,8 @@ func TestJSONFeedValidationLimitsAndPrivacy(t *testing.T) {
 	defer srv.Close()
 	for _, path := range []string{"/oversize", "/bad", "/old", "/redirect"} {
 		_, _, e := JSONFeed().Open(context.Background(), feedConfig(srv.URL+path+"?token=do-not-leak"))
-		if e == nil || strings.Contains(e.Error(), "do-not-leak") || strings.Contains(e.Error(), srv.URL) {
+		if e == nil || strings.Contains(e.Error(), "do-not-leak") ||
+			strings.Contains(e.Error(), srv.URL) {
 			t.Fatalf("unsafe error %v", e)
 		}
 	}
@@ -191,7 +215,11 @@ func TestJSONFeedRefreshClearsOnlyItsOwnCache(t *testing.T) {
 			w.Write(twoTone(8, 4))
 			return
 		}
-		fmt.Fprintf(w, `{"version":"https://jsonfeed.org/version/1.1","title":"x","items":[{"id":"1","attachments":[{"url":%q,"mime_type":"image/jpeg"}]}]}`, "http://"+r.Host+"/image")
+		fmt.Fprintf(
+			w,
+			`{"version":"https://jsonfeed.org/version/1.1","title":"x","items":[{"id":"1","attachments":[{"url":%q,"mime_type":"image/jpeg"}]}]}`,
+			"http://"+r.Host+"/image",
+		)
 	}))
 	defer srv.Close()
 	l, c := library(t, feedConfig(srv.URL), t.TempDir())
@@ -224,7 +252,10 @@ func TestJSONFeedWallpaperAndSaverNeverDecodeVideo(t *testing.T) {
 		l, _ := library(t, c, t.TempDir())
 		child := l.feedSurfaces[consumer]
 		os.MkdirAll(child.o.Dir, 0700)
-		child.ready = []entry{{Source: "feed", ID: "video", URL: "https://example.com/v.mp4", MIME: "video/mp4"}, {Source: "feed", ID: "image"}}
+		child.ready = []entry{
+			{Source: "feed", ID: "video", URL: "https://example.com/v.mp4", MIME: "video/mp4"},
+			{Source: "feed", ID: "image"},
+		}
 		if err := os.WriteFile(child.file(child.ready[1]), twoTone(8, 4), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -239,7 +270,10 @@ func TestJSONFeedDefaultDoesNotMixAndMixedKeepsFeedOrder(t *testing.T) {
 	c.AppSource = schema.SourceExisting
 	l, settings := library(t, c, t.TempDir())
 	l.ready = []entry{{Source: "immich", ID: "old"}}
-	l.feedLibrary.ready = []entry{{Source: "feed", ID: "one", URL: "https://example.com/1", MIME: "video/mp4"}, {Source: "feed", ID: "two", URL: "https://example.com/2", MIME: "video/mp4"}}
+	l.feedLibrary.ready = []entry{
+		{Source: "feed", ID: "one", URL: "https://example.com/1", MIME: "video/mp4"},
+		{Source: "feed", ID: "two", URL: "https://example.com/2", MIME: "video/mp4"},
+	}
 	if e := os.WriteFile(l.file(l.ready[0]), twoTone(8, 4), 0600); e != nil {
 		t.Fatal(e)
 	}
@@ -264,7 +298,11 @@ func TestJSONFeedDefaultDoesNotMixAndMixedKeepsFeedOrder(t *testing.T) {
 
 func TestUnsupportedOnlyFeedReportsPartialRatherThanHidingTheProblem(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"version":"https://jsonfeed.org/version/1.1","title":"Unsupported","items":[{"id":"1","attachments":[{"url":"https://example.com/a.gif","mime_type":"image/gif"}]}]}`))
+		w.Write(
+			[]byte(
+				`{"version":"https://jsonfeed.org/version/1.1","title":"Unsupported","items":[{"id":"1","attachments":[{"url":"https://example.com/a.gif","mime_type":"image/gif"}]}]}`,
+			),
+		)
 	}))
 	defer srv.Close()
 	l, _ := library(t, feedConfig(srv.URL), t.TempDir())
@@ -307,7 +345,11 @@ func TestControlClientConstructionDoesNotEvictActiveFeedCache(t *testing.T) {
 			w.Write(twoTone(8, 4))
 			return
 		}
-		fmt.Fprintf(w, `{"version":"https://jsonfeed.org/version/1.1","title":"x","items":[{"id":"1","attachments":[{"url":%q,"mime_type":"image/jpeg"}]}]}`, "http://"+r.Host+"/image")
+		fmt.Fprintf(
+			w,
+			`{"version":"https://jsonfeed.org/version/1.1","title":"x","items":[{"id":"1","attachments":[{"url":%q,"mime_type":"image/jpeg"}]}]}`,
+			"http://"+r.Host+"/image",
+		)
 	}))
 	defer srv.Close()
 	dir := t.TempDir()
@@ -337,9 +379,21 @@ func TestOrderedFeedImageCacheHasAHardByteBudget(t *testing.T) {
 		}
 		var items []any
 		for n := range 10 {
-			items = append(items, map[string]any{"id": fmt.Sprint(n), "attachments": []any{map[string]string{"url": "http://" + r.Host + fmt.Sprintf("/image?n=%d", n), "mime_type": "image/jpeg"}}})
+			items = append(
+				items,
+				map[string]any{
+					"id": fmt.Sprint(n),
+					"attachments": []any{
+						map[string]string{
+							"url":       "http://" + r.Host + fmt.Sprintf("/image?n=%d", n),
+							"mime_type": "image/jpeg",
+						},
+					},
+				},
+			)
 		}
-		json.NewEncoder(w).Encode(map[string]any{"version": "https://jsonfeed.org/version/1.1", "title": "x", "items": items})
+		json.NewEncoder(w).
+			Encode(map[string]any{"version": "https://jsonfeed.org/version/1.1", "title": "x", "items": items})
 	}))
 	defer srv.Close()
 	cfg := feedConfig(srv.URL)

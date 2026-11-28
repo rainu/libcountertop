@@ -2,8 +2,9 @@ package schema
 
 import (
 	"encoding/json"
-	"github.com/ygelfand/libcountertop/pkg/say"
 	"strings"
+
+	"github.com/ygelfand/libcountertop/pkg/say"
 )
 
 type Photos struct {

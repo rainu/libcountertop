@@ -1,8 +1,9 @@
 package photos
 
 import (
-	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 	"sync"
+
+	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 )
 
 // Source reuses the normal photo pipeline, with explicit independent choices

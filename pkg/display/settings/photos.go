@@ -88,7 +88,10 @@ func (p *BasicPages) Photos() *shell.Page {
 				}
 				name := field
 				at := c.Read()
-				rows = append(rows, menu.Row{Label: s.Title(), Kind: menu.Chevron, Value: s.LabelOf(s.Read(&at))})
+				rows = append(
+					rows,
+					menu.Row{Label: s.Title(), Kind: menu.Chevron, Value: s.LabelOf(s.Read(&at))},
+				)
 				acts = append(acts, p.open(func() shell.View {
 					return Choose(s.Title(), config.PhotoSources(), func() config.PhotoSource {
 						at := c.Read()

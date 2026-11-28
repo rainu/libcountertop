@@ -268,7 +268,8 @@ func (l *Library) step(ctx context.Context) {
 		l.cacheStarted = true
 		files, _ := os.ReadDir(l.o.Dir)
 		for _, file := range files {
-			if !file.IsDir() && strings.HasPrefix(file.Name(), "feed-") && strings.HasSuffix(file.Name(), ".jpg") {
+			if !file.IsDir() && strings.HasPrefix(file.Name(), "feed-") &&
+				strings.HasSuffix(file.Name(), ".jpg") {
 				_ = os.Remove(filepath.Join(l.o.Dir, file.Name()))
 			}
 		}
@@ -321,7 +322,8 @@ func (l *Library) draw(ctx context.Context, f *feed, cfg schema.Photos) {
 	low := len(f.deck) < l.o.Keep
 	drained := l.next >= len(l.ready) && len(f.deck) == 0
 	l.mu.Unlock()
-	if s, ok := f.session.(interface{ RefreshDue(time.Time) bool }); ok && drained && s.RefreshDue(l.o.Now()) {
+	if s, ok := f.session.(interface{ RefreshDue(time.Time) bool }); ok && drained &&
+		s.RefreshDue(l.o.Now()) {
 		l.restart(f, cfg)
 		l.drop(f.p.Key())
 		l.set(f, State{Status: Connecting})

@@ -1,9 +1,10 @@
 package photoframe
 
 import (
-	"github.com/ygelfand/libcountertop/pkg/media/photos"
 	"testing"
 	"time"
+
+	"github.com/ygelfand/libcountertop/pkg/media/photos"
 )
 
 type feedTestSource struct{}

@@ -64,7 +64,9 @@ func validFeedURL(raw string) bool {
 		return false
 	}
 	u, e := url.Parse(raw)
-	return e == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" && u.User == nil && u.Fragment == ""
+	return e == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" &&
+		u.User == nil &&
+		u.Fragment == ""
 }
 
 type feedDocument struct {
@@ -95,7 +97,13 @@ func (f feedSource) Open(ctx context.Context, c schema.Photos) (Session, string,
 	if !validFeedURL(c.Feed.URL) {
 		return nil, "", errFeedInvalid
 	}
-	s := &feedSession{src: f, next: c.Feed.URL, urls: map[string]feedMedia{}, seen: map[string]bool{}, opened: time.Now()}
+	s := &feedSession{
+		src:    f,
+		next:   c.Feed.URL,
+		urls:   map[string]feedMedia{},
+		seen:   map[string]bool{},
+		opened: time.Now(),
+	}
 	if err := s.page(ctx); err != nil {
 		return nil, "", err
 	}
@@ -123,7 +131,10 @@ func (s *feedSession) page(ctx context.Context) error {
 		return errFeedRequest
 	}
 	var doc feedDocument
-	if json.Unmarshal(body, &doc) != nil || doc.Version != "https://jsonfeed.org/version/1.1" || doc.Title == "" || doc.Items == nil || len(doc.Items) > feedItems {
+	if json.Unmarshal(body, &doc) != nil || doc.Version != "https://jsonfeed.org/version/1.1" ||
+		doc.Title == "" ||
+		doc.Items == nil ||
+		len(doc.Items) > feedItems {
 		return errFeedInvalid
 	}
 	s.next = doc.Next
@@ -177,7 +188,11 @@ func (s *feedSession) Draw(ctx context.Context, now time.Time, low bool) ([]Foun
 		s.pending = s.pending[1:]
 		s.sequence++
 		sum := sha256.Sum256([]byte(a.url))
-		id := hex.EncodeToString(sum[:8]) + "-" + hex.EncodeToString([]byte{byte(s.sequence >> 16), byte(s.sequence >> 8), byte(s.sequence)})
+		id := hex.EncodeToString(
+			sum[:8],
+		) + "-" + hex.EncodeToString(
+			[]byte{byte(s.sequence >> 16), byte(s.sequence >> 8), byte(s.sequence)},
+		)
 		s.urls[id] = a
 		found := Found{ID: id}
 		if strings.HasPrefix(a.mime, "video/") {
@@ -202,7 +217,8 @@ func (s *feedSession) Fetch(ctx context.Context, id string) ([]byte, error) {
 		return nil, ErrGone
 	}
 	cfg, _, e := image.DecodeConfig(bytes.NewReader(data))
-	if e != nil || cfg.Width < 2 || cfg.Height < 2 || cfg.Width > 8192 || cfg.Height > 8192 || int64(cfg.Width)*int64(cfg.Height) > 8*1024*1024 {
+	if e != nil || cfg.Width < 2 || cfg.Height < 2 || cfg.Width > 8192 || cfg.Height > 8192 ||
+		int64(cfg.Width)*int64(cfg.Height) > 8*1024*1024 {
 		s.notice = "invalid or oversized image"
 		return nil, ErrGone
 	}
@@ -239,5 +255,6 @@ func (f feedSource) get(ctx context.Context, raw string, most int64) ([]byte, er
 
 // An automatic refresh never truncates an active ranked traversal.
 func (s *feedSession) RefreshDue(now time.Time) bool {
-	return now.Sub(s.opened) >= feedRefresh && s.next == "" && len(s.pending) == 0 && len(s.urls) == 0
+	return now.Sub(s.opened) >= feedRefresh && s.next == "" && len(s.pending) == 0 &&
+		len(s.urls) == 0
 }
