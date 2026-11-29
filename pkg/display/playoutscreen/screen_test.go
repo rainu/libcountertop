@@ -193,3 +193,14 @@ func TestACastPageWakesTheScreenWhenItsSessionDoes(t *testing.T) {
 		t.Fatal("controls without a say woke the screen")
 	}
 }
+
+func TestOwnershipRejectsOtherVideoPages(t *testing.T) {
+	s := New(Options{})
+	if s.Owns(nil) {
+		t.Fatal("nil view owned")
+	}
+	s.view = &videopage.Page{}
+	if !s.Owns(s.view) || s.Owns(&videopage.Page{}) {
+		t.Fatal("video page identity lost")
+	}
+}

@@ -56,9 +56,13 @@ is already playing; return to Photos and refresh before reopening that item.
 
 Feed images use the same Photos frame/history, timing, fit (including slow pan),
 transitions, wallpaper and screen-saver rendering as other providers.
-Videos appear as navigable **Play video** cards; they do not auto-play or advance
-on an image timer. Play opens the existing video player with its pause, seek,
-volume and close controls. Closing returns to Photos. Wallpaper and screen saver
+EchoLocal automatically starts video entries in the existing video player and
+advances to the next entry after natural completion. Pause keeps the current
+video paused. Manual stop returns to its card without immediately restarting it;
+tap **Play video** to retry explicitly or navigate to another entry. Playback
+errors are skipped after a five-second delay, not reloaded every UI tick.
+The shared view enables this through an optional scoped autoplay integration;
+hosts that only supply the older play callback retain manual play cards. Wallpaper and screen saver
 skip video cards and use images only. A video-only feed leaves those image surfaces
 empty; it is not decoded as a still image.
 

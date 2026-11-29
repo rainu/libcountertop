@@ -41,7 +41,8 @@ type Remote interface {
 }
 
 type Player struct {
-	o Options
+	o     Options
+	scope *playbackScope
 
 	mu       sync.Mutex
 	cur      *track
@@ -122,6 +123,7 @@ func (p *Player) fresh() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.counted = 0
+	p.scope = &playbackScope{}
 	p.failed = false
 	p.failure = ""
 	p.live = nil
@@ -225,9 +227,11 @@ func (p *Player) Frames() int64 {
 	return counted + t.shownBy(at)
 }
 
-func (p *Player) recount(n int64) {
+func (p *Player) recountCurrent(t *track, n int64) {
 	p.mu.Lock()
-	p.counted = n
+	if p.cur == t && p.scope == t.scope {
+		p.counted = n
+	}
 	p.mu.Unlock()
 }
 
@@ -319,8 +323,16 @@ func (p *Player) pause(only *track) error {
 }
 
 func (p *Player) stop(only *track, give func(playback.Source)) bool {
+	return p.stopScoped(only, nil, give)
+}
+
+func (p *Player) stopScoped(only *track, scope *playbackScope, give func(playback.Source)) bool {
 	p.mu.Lock()
 	t := p.cur
+	if scope != nil && p.scope != scope {
+		p.mu.Unlock()
+		return false
+	}
 	if only != nil && only != t {
 		p.mu.Unlock()
 		return true
@@ -370,8 +382,13 @@ func (p *Player) seek(only *track, to time.Duration) error {
 	if refused || t.media.Streaming() {
 		return fmt.Errorf("urlplayer: %s cannot seek", t.media.URL())
 	}
-	p.recount(p.Frames())
-	p.swap(p.track(t.media, t.feed, max(to, 0)), paused)
+	p.recountCurrent(t, p.Frames())
+	if t.scope != nil {
+		t.scope.ended.Store(false)
+	}
+	next := p.track(t.media, t.feed, max(to, 0))
+	next.scope = t.scope
+	p.swapCurrent(t, next, paused)
 	return nil
 }
 
@@ -461,22 +478,33 @@ func (p *Player) Report() string {
 }
 
 func (p *Player) track(m cast.Media, f *Feed, at time.Duration) *track {
+	p.mu.Lock()
+	scope := p.scope
+	p.mu.Unlock()
 	ctx, cancel := context.WithCancel(context.Background())
 	return &track{
-		player: p, media: m, feed: f, at: at, client: p.o.HTTP, resample: p.o.Resample,
+		player: p, scope: scope, media: m, feed: f, at: at, client: p.o.HTTP, resample: p.o.Resample,
 		screen: p.o.Screen, target: p.o.Target, ctx: ctx, cancel: cancel,
 	}
 }
 
-func (p *Player) swap(t *track, paused bool) {
+func (p *Player) swap(t *track, paused bool) { p.swapCurrent(nil, t, paused) }
+
+func (p *Player) swapCurrent(only, t *track, paused bool) bool {
 	p.mu.Lock()
 	old := p.cur
+	if only != nil && (old != only || p.scope != only.scope) {
+		p.mu.Unlock()
+		t.close()
+		return false
+	}
 	p.cur, p.paused = t, paused
 	p.mu.Unlock()
 	if old != nil && old != p.showing() {
 		old.close()
 	}
 	safe.Go("urlplayer open", func() { p.show(t) })
+	return true
 }
 
 func (p *Player) show(t *track) {

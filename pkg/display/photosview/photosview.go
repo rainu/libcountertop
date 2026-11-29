@@ -1,6 +1,7 @@
 package photosview
 
 import (
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -28,13 +29,14 @@ const (
 )
 
 type Options struct {
-	Shell     *shell.Shell
-	Photos    photoframe.Source
-	Settings  storage.Section[schema.Photos]
-	Page      func() shell.View
-	GPU       *gpu.Renderer
-	Display   photoframe.Display
-	PlayVideo func(photos.Picture) error
+	Shell         *shell.Shell
+	Photos        photoframe.Source
+	Settings      storage.Section[schema.Photos]
+	Page          func() shell.View
+	GPU           *gpu.Renderer
+	Display       photoframe.Display
+	PlayVideo     func(photos.Picture) error
+	AutoplayVideo func(photos.Picture) (VideoSession, error)
 }
 
 // A nonzero-sized identity is required: pointers to empty structs may alias.
@@ -45,22 +47,31 @@ func (*App) Covers() bool { return true }
 func (*App) Timeout() time.Duration { return forever }
 
 type View struct {
-	o       Options
-	app     *App
-	frame   *photoframe.Frame
-	stage   *photoframe.Stage
-	presses *interaction.Presses
-	ticking atomic.Bool
+	o            Options
+	app          *App
+	frame        *photoframe.Frame
+	stage        *photoframe.Stage
+	presses      *interaction.Presses
+	ticking      atomic.Bool
+	stepMu       sync.Mutex
+	starting     bool
+	videoMu      sync.Mutex
+	video        VideoSession
+	handledVideo int
+	advanceVideo bool
+	videoFailed  time.Time
 }
 
 func New(o Options) *View {
 	v := &View{
-		o:       o,
-		app:     &App{},
-		frame:   photoframe.New("app", o.Photos),
-		presses: interaction.New(),
+		o:            o,
+		app:          &App{},
+		frame:        photoframe.New("app", o.Photos),
+		presses:      interaction.New(),
+		handledVideo: -1,
 	}
-	v.frame.Changed.Listen(func(int) { o.Shell.Redraw() })
+	v.frame.Changed.Listen(func(int) { o.Shell.Redraw(); v.run() })
+	o.Shell.Changed.Listen(func(shell.Change) { v.run() })
 	v.stage = photoframe.NewStage(v.frame, photoframe.StageOptions{
 		GPU:     o.GPU,
 		Display: o.Display,
@@ -95,14 +106,8 @@ func (v *View) run() {
 	}
 	time.AfterFunc(tick, func() {
 		v.ticking.Store(false)
-		if !v.o.Shell.Visible(v.app) {
+		if !v.step(time.Now()) {
 			return
-		}
-		pic, _ := v.frame.Showing()
-		if every := v.o.Settings.Read().AppEvery.After(); every > 0 && pic.URL == "" {
-			if now := time.Now(); v.frame.Due(now, every) {
-				v.frame.Next(now)
-			}
 		}
 		v.run()
 	})
@@ -140,7 +145,7 @@ func (v *View) build(w *gogui.Window) gogui.View {
 	})...)
 	if pic, ok := v.frame.Showing(); ok && pic.URL != "" {
 		label := say.T("photos.feed.play")
-		if v.o.PlayVideo == nil {
+		if v.o.PlayVideo == nil && v.o.AutoplayVideo == nil {
 			label = say.T("photos.feed.no_player")
 		}
 		content = append(
@@ -153,7 +158,10 @@ func (v *View) build(w *gogui.Window) gogui.View {
 					VAlign:  gogui.VAlignMiddle,
 					Content: []gogui.View{gogui.Label(label, widgets.Secondary())},
 				}, func(e gogui.EventCtx) {
-					if v.o.PlayVideo != nil {
+					if v.o.AutoplayVideo != nil {
+						shot, _ := v.frame.Current()
+						v.startVideo(pic, shot.Version, time.Now(), true)
+					} else if v.o.PlayVideo != nil {
 						_ = v.o.PlayVideo(pic)
 					}
 					e.Consume()

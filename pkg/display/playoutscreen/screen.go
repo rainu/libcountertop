@@ -329,3 +329,11 @@ func (m marked) Marks() []videopage.Mark {
 	}
 	return out
 }
+
+// Owns reports the exact page held by this output, not just its view type.
+func (s *Screen) Owns(view any) bool {
+	page, ok := view.(*videopage.Page)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return ok && page != nil && page == s.view
+}

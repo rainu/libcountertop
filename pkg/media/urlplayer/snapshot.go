@@ -8,6 +8,7 @@ import (
 
 // Snapshot is a URL-free view suitable for a local playback control interface.
 type Snapshot struct {
+	Ended    bool    `json:"ended,omitempty"`
 	State    string  `json:"state"`
 	Position float64 `json:"position"`
 	Duration float64 `json:"duration"`
@@ -45,6 +46,9 @@ func (p *Player) Snapshot() Snapshot {
 	}
 	if t == nil {
 		return s
+	}
+	if t.scope != nil {
+		s.Ended = t.scope.ended.Load()
 	}
 	meta := t.snapshot.Load()
 	if meta == nil {
