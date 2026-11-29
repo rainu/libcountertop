@@ -256,3 +256,36 @@ func TestJSONFeedEmptyRoundAfterSuccessBacksOff(t *testing.T) {
 		t.Fatal("previous successful round bypassed empty backoff")
 	}
 }
+
+func TestVideoCapableSaverPreservesVideoOrderAndLoops(t *testing.T) {
+	var requests atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		_, _ = fmt.Fprintf(
+			w,
+			`{"version":"https://jsonfeed.org/version/1.1","title":"Video","items":[
+{"id":"one","attachments":[{"url":"https://media.example/one.mp4","mime_type":"video/mp4"}]},
+{"id":"two","attachments":[{"url":"https://media.example/two.mp4","mime_type":"video/mp4"}]}]}`,
+		)
+	}))
+	defer srv.Close()
+	c := feedConfig(srv.URL)
+	c.SaverSource = schema.SourceFeed
+	l, _ := library(t, c, t.TempDir())
+	child := l.feedSurfaces["saver"]
+	src := l.Source("saver").AllowVideos()
+	child.step(context.Background())
+	first, ok := src.Next()
+	if !ok || first.URL != "https://media.example/one.mp4" {
+		t.Fatal("first video lost")
+	}
+	second, ok := src.Next()
+	if !ok || second.URL != "https://media.example/two.mp4" {
+		t.Fatal("second video lost")
+	}
+	child.step(context.Background())
+	again, ok := src.Next()
+	if !ok || again.URL != first.URL || requests.Load() != 2 {
+		t.Fatal("video saver traversal did not reload")
+	}
+}

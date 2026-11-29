@@ -17,6 +17,19 @@ type Selection struct {
 	library  *Library
 	consumer string
 	turn     bool
+	videos   bool
+}
+
+// AllowVideos opts a video-capable consumer into ordered video entries.
+// Wallpaper and legacy still-only consumers keep filtering them.
+func (s *Selection) AllowVideos() *Selection {
+	s.mu.Lock()
+	s.videos = s.consumer != "wallpaper"
+	if child := s.library.feedSurfaces[s.consumer]; s.videos && child != nil {
+		child.allowVideos.Store(true)
+	}
+	s.mu.Unlock()
+	return s
 }
 
 func (s *Selection) Next() (Picture, bool) {
@@ -43,7 +56,7 @@ func (s *Selection) Next() (Picture, bool) {
 			if !ok {
 				return p, false
 			}
-			if s.consumer == "app" || p.URL == "" {
+			if s.consumer == "app" || s.videos || p.URL == "" {
 				return p, true
 			}
 		}

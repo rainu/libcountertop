@@ -514,6 +514,9 @@ func (o *Output) pump(ctx context.Context, p *playing) {
 	if r, ok := p.src.(playback.ReadAhead); ok {
 		most = r.ReadAhead()
 	}
+	if o.options.MaxAhead > 0 {
+		most = min(most, o.options.MaxAhead)
+	}
 	ahead := int(most * time.Duration(o.options.Rate) / time.Second)
 
 	if p.seen != nil {
@@ -944,6 +947,7 @@ type Media interface {
 type Options struct {
 	Queue          Queue
 	Rate, Channels int
+	MaxAhead       time.Duration
 	DuckDB         func() float64
 	Media          func() Media
 	Took, Gave     func(pcm.Producer)

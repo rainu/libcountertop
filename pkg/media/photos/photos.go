@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	esphome "github.com/ygelfand/go-esphome-device"
@@ -107,6 +108,7 @@ type Library struct {
 	feedLibrary  *Library
 	feedSurfaces map[string]*Library
 	cacheStarted bool
+	allowVideos  atomic.Bool
 	feeds        []*feed
 
 	mu    sync.Mutex
@@ -314,7 +316,10 @@ func (l *Library) draw(ctx context.Context, f *feed, cfg schema.Photos) {
 	drained := l.next >= len(l.ready) && len(f.deck) == 0
 	l.mu.Unlock()
 	if s, ok := f.session.(interface{ RefreshDue(time.Time, bool) bool }); ok && drained &&
-		s.RefreshDue(l.o.Now(), l.o.consumer == "wallpaper" || l.o.consumer == "saver") {
+		s.RefreshDue(
+			l.o.Now(),
+			l.o.consumer == "wallpaper" || (l.o.consumer == "saver" && !l.allowVideos.Load()),
+		) {
 		l.restart(f, cfg)
 		l.set(f, State{Status: Connecting})
 	}

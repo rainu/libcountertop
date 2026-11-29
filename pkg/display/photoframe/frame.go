@@ -100,6 +100,19 @@ func (f *Frame) Previous(now time.Time) bool {
 	return f.show(pic, at, now)
 }
 
+// Reset discards navigation history when a consumer changes media source.
+func (f *Frame) Reset() {
+	f.mu.Lock()
+	f.history = nil
+	f.at = -1
+	f.img = nil
+	f.shownAt = time.Time{}
+	f.version++
+	version := f.version
+	f.mu.Unlock()
+	f.Changed.Emit(version)
+}
+
 func (f *Frame) Drop() {
 	f.mu.Lock()
 	had := f.img != nil

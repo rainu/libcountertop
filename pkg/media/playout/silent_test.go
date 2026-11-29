@@ -1,0 +1,32 @@
+package playout
+
+import (
+	"testing"
+	"time"
+)
+
+func TestSilentQueueUsesElapsedTimeAndRetainsPauseTail(t *testing.T) {
+	now := time.Unix(100, 0)
+	q := &silentQueue{now: func() time.Time { return now }}
+	q.Play(make([]int16, 9600))
+	if q.Queued() != 4800 {
+		t.Fatal("wrong frame count")
+	}
+	now = now.Add(25 * time.Millisecond)
+	if q.Queued() != 3600 {
+		t.Fatal("clock did not consume frames")
+	}
+	tail := q.Take()
+	if len(tail) != 7200 || q.Queued() != 0 {
+		t.Fatal("pause tail was not taken")
+	}
+	now = now.Add(time.Hour)
+	q.Play(tail)
+	if q.Queued() != 3600 {
+		t.Fatal("resume did not preserve tail")
+	}
+	q.Drain()
+	if q.Queued() != 0 {
+		t.Fatal("drain failed")
+	}
+}
