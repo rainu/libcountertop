@@ -283,3 +283,18 @@ func TestFailedVideoAlsoWaitsForALateNextBatch(t *testing.T) {
 		t.Fatal("error handoff stalled or retried broken clip")
 	}
 }
+
+func TestStaleVideoCardCannotPlayAnEntryAfterTheFrameAdvanced(t *testing.T) {
+	v, _ := autoplayView(t, autoplayVideo(), autoplayImage(t))
+	now := time.Now()
+	v.frame.Next(now)
+	old, _ := v.frame.Showing()
+	v.frame.Next(now)
+	current, _ := v.frame.Current()
+	calls := 0
+	installAutoplay(v, &calls)
+	v.startVideo(old, current.Version, now, true)
+	if calls != 0 {
+		t.Fatal("stale card started a video over a later image")
+	}
+}

@@ -110,6 +110,10 @@ func (v *View) cancelVideo() {
 }
 
 func (v *View) startVideo(pic photos.Picture, version int, now time.Time, manual bool) {
+	current, ok := v.frame.Current()
+	if !ok || pic.URL == "" || current.Version != version || current.ID != pic.ID {
+		return
+	}
 	v.videoMu.Lock()
 	if (!manual && v.handledVideo == version) || v.video != nil || v.starting {
 		v.videoMu.Unlock()
