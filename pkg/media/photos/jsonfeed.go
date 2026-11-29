@@ -27,7 +27,6 @@ const (
 	feedAttachments = 8192
 	feedURLBytes    = 4096
 	feedBatch       = 24
-	feedRefresh     = 15 * time.Minute
 )
 
 var (
@@ -89,6 +88,7 @@ type feedSession struct {
 	urls                   map[string]feedMedia
 	seen                   map[string]bool
 	pages, count, sequence int
+	usable, images         int
 	opened                 time.Time
 	notice                 string
 }
@@ -253,8 +253,16 @@ func (f feedSource) get(ctx context.Context, raw string, most int64) ([]byte, er
 	return data, nil
 }
 
-// An automatic refresh never truncates an active ranked traversal.
-func (s *feedSession) RefreshDue(now time.Time) bool {
-	return now.Sub(s.opened) >= feedRefresh && s.next == "" && len(s.pending) == 0 &&
-		len(s.urls) == 0
+// Refresh only after all pages and media have drained. Successful traversals
+// restart immediately; unusable/empty feeds use the normal retry backoff.
+// Image-only surfaces must not keep reloading a video-only feed every tick.
+func (s *feedSession) RefreshDue(now time.Time, imagesOnly bool) bool {
+	if s.next != "" || len(s.pending) != 0 || len(s.urls) != 0 {
+		return false
+	}
+	usable := s.usable
+	if imagesOnly {
+		usable = s.images
+	}
+	return usable > 0 || now.Sub(s.opened) >= retryAfter
 }

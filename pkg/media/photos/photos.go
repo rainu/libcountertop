@@ -309,6 +309,15 @@ func (l *Library) draw(ctx context.Context, f *feed, cfg schema.Photos) {
 	if !failed.IsZero() && l.o.Now().Sub(failed) < retryAfter {
 		return
 	}
+	l.mu.Lock()
+	low := len(f.deck) < l.o.Keep
+	drained := l.next >= len(l.ready) && len(f.deck) == 0
+	l.mu.Unlock()
+	if s, ok := f.session.(interface{ RefreshDue(time.Time, bool) bool }); ok && drained &&
+		s.RefreshDue(l.o.Now(), l.o.consumer == "wallpaper" || l.o.consumer == "saver") {
+		l.restart(f, cfg)
+		l.set(f, State{Status: Connecting})
+	}
 	if f.session == nil {
 		s, version, err := f.p.Open(ctx, cfg)
 		f.version = version
@@ -317,17 +326,6 @@ func (l *Library) draw(ctx context.Context, f *feed, cfg schema.Photos) {
 			return
 		}
 		f.session = s
-	}
-	l.mu.Lock()
-	low := len(f.deck) < l.o.Keep
-	drained := l.next >= len(l.ready) && len(f.deck) == 0
-	l.mu.Unlock()
-	if s, ok := f.session.(interface{ RefreshDue(time.Time) bool }); ok && drained &&
-		s.RefreshDue(l.o.Now()) {
-		l.restart(f, cfg)
-		l.drop(f.p.Key())
-		l.set(f, State{Status: Connecting})
-		return
 	}
 	front, back, err := f.session.Draw(ctx, l.o.Now(), low)
 	if err != nil {
@@ -418,6 +416,14 @@ func (l *Library) prefetch(ctx context.Context) {
 			continue
 		}
 
+		// Count only media accepted into the cache, not decoded images later
+		// rejected by the byte budget. Unusable traversals must keep backoff.
+		if s, ok := f.session.(*feedSession); ok {
+			s.usable++
+			if e.URL == "" {
+				s.images++
+			}
+		}
 		e.Size = int64(len(data))
 		if ff, ok := f.session.(faceFinder); ok {
 			e.Faces = ff.Faces(ctx, e.ID)
@@ -492,6 +498,7 @@ func (l *Library) drop(source string) {
 	l.mu.Lock()
 	kept := l.ready[:0]
 	removed := false
+	consumed := l.next
 	for i, e := range l.ready {
 		if e.Source != source {
 			kept = append(kept, e)
@@ -499,7 +506,7 @@ func (l *Library) drop(source string) {
 		}
 		_ = os.Remove(l.file(e))
 		removed = true
-		if i < l.next {
+		if i < consumed {
 			l.next--
 		}
 	}

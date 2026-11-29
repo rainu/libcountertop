@@ -87,9 +87,11 @@ The feed has a bounded cache and independent cursor for each of the app, wallpap
 and screen saver, so they cannot consume each other's ranked items. Unselected
 wallpaper/saver feed sessions do not fetch. Existing provider order is not disturbed.
 
-Automatic refresh becomes eligible after 15 minutes but waits until the ranked
-traversal is drained; a long ranked list is never cut short by that timer.
-The final cache does not silently loop as though it were the whole feed.
+After a successful complete traversal, the provider reloads the feed from its
+first page on the next provider tick (at most five seconds), renewing media links
+and repeating the full ranked list rather than just replaying its final cache.
+Unread items and pagination are never cut short. Empty or unusable feeds retry
+after one minute; image-only surfaces also back off for video-only feeds.
 Only a running provider resets its ephemeral cache, never a read-only control
 client constructing the same components. A restart starts the feed from the first
 page; private remote video URLs are not

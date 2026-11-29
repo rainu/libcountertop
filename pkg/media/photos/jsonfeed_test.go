@@ -78,10 +78,10 @@ func TestJSONFeedRankedPaginationThroughSharedLibrary(t *testing.T) {
 		}
 	}
 	l.step(context.Background())
-	if _, ok := app.Next(); ok {
-		t.Fatal("ranked list silently looped its final cache")
+	if first, ok := app.Next(); !ok || !strings.HasSuffix(first.ID, "-000001") {
+		t.Fatal("complete ranked traversal did not restart from the first page")
 	}
-	if pages != 4 || downloads != 120 {
+	if pages != 5 || downloads != 124 {
 		t.Fatalf("pages %d downloads %d", pages, downloads)
 	}
 }
@@ -206,7 +206,7 @@ func TestJSONFeedValidationLimitsAndPrivacy(t *testing.T) {
 	if e != nil || s.next != "" || s.Notice() == "" {
 		t.Fatal("cycle not stopped")
 	}
-	if !s.RefreshDue(time.Now().Add(feedRefresh + time.Second)) {
+	if !s.RefreshDue(time.Now().Add(retryAfter+time.Second), false) {
 		t.Fatal("automatic refresh missing")
 	}
 }
