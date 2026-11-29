@@ -33,6 +33,9 @@ type Placer interface {
 	Place() (at time.Duration, ok bool)
 }
 
+// Completer is notified only after natural EOF has drained, never on Stop or failure.
+type Completer interface{ Completed() }
+
 type Failer interface {
 	Fail(err error)
 }

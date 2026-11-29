@@ -193,3 +193,40 @@ func TestACastPageWakesTheScreenWhenItsSessionDoes(t *testing.T) {
 		t.Fatal("controls without a say woke the screen")
 	}
 }
+
+func TestOwnershipRejectsOtherVideoPages(t *testing.T) {
+	s := New(Options{})
+	if s.Owns(nil) {
+		t.Fatal("nil view owned")
+	}
+	s.view = &videopage.Page{}
+	if !s.Owns(s.view) || s.Owns(&videopage.Page{}) {
+		t.Fatal("video page identity lost")
+	}
+}
+
+func TestInlinePlaybackNeverOpensOrWakesAPlayerPage(t *testing.T) {
+	opened := 0
+	played := false
+	s := New(Options{Inline: true,
+		NewPage:  func(videopage.Controls) *videopage.Page { opened++; return nil },
+		NewUnder: func() *video.Beneath { return &video.Beneath{} },
+		Video: func(ctx context.Context, b *video.Beneath, st video.Stream) (video.Report, error) {
+			played = true
+			st.Started()
+			return video.Report{}, nil
+		},
+	})
+	s.Hold(nil)
+	s.Open(nil)
+	s.Standby(nil, "", nil, 0)
+	f, _ := feed()
+	if err := s.Play(context.Background(), nil, sparse{}, f); err != nil {
+		t.Fatal(err)
+	}
+	s.Release(false)
+	s.Leave()
+	if !played || opened != 0 || s.Held() {
+		t.Fatal("inline playback claimed foreground page")
+	}
+}

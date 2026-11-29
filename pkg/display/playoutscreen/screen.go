@@ -28,6 +28,7 @@ const (
 var errNoPicture = errors.New("playout: no picture")
 
 type Options struct {
+	Inline   bool // Render beneath the caller without opening or waking a player page.
 	NewPage  func(videopage.Controls) *videopage.Page
 	NewUnder func() *video.Beneath
 	Video    func(context.Context, *video.Beneath, video.Stream) (video.Report, error)
@@ -50,9 +51,16 @@ var _ playout.Screen = (*Screen)(nil)
 
 func New(o Options) *Screen { return &Screen{options: o} }
 
-func (s *Screen) Hold(c playout.Controls) { s.hold(c) }
+func (s *Screen) Hold(c playout.Controls) {
+	if !s.options.Inline {
+		s.hold(c)
+	}
+}
 
 func (s *Screen) Open(c playout.Controls) {
+	if s.options.Inline {
+		return
+	}
 	s.mu.Lock()
 	view := s.view
 	s.mu.Unlock()
@@ -127,6 +135,9 @@ func (s *Screen) Backdrop(img *image.RGBA) {
 }
 
 func (s *Screen) Standby(c playout.Controls, note string, raw []byte, id uint64) {
+	if s.options.Inline {
+		return
+	}
 	view, _ := s.hold(c)
 	view.SetPicture(false)
 	view.SetLoading(false)
@@ -142,6 +153,19 @@ func (s *Screen) Play(
 	pics playback.Pictures,
 	f playout.Feed,
 ) error {
+	if s.options.Inline {
+		under := s.options.NewUnder()
+		defer under.Clear()
+		return s.once(
+			ctx,
+			pics,
+			f,
+			func(ctx context.Context, st video.Stream) (video.Report, error) {
+				return s.options.Video(ctx, under, st)
+			},
+			nil,
+		)
+	}
 	play := s.play
 	var view *videopage.Page
 	if play == nil {
@@ -328,4 +352,12 @@ func (m marked) Marks() []videopage.Mark {
 			Color: theme.Color{R: byte(k.RGB >> 16), G: byte(k.RGB >> 8), B: byte(k.RGB)}})
 	}
 	return out
+}
+
+// Owns reports the exact page held by this output, not just its view type.
+func (s *Screen) Owns(view any) bool {
+	page, ok := view.(*videopage.Page)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return ok && page != nil && page == s.view
 }

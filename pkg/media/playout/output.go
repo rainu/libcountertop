@@ -514,6 +514,9 @@ func (o *Output) pump(ctx context.Context, p *playing) {
 	if r, ok := p.src.(playback.ReadAhead); ok {
 		most = r.ReadAhead()
 	}
+	if o.options.MaxAhead > 0 {
+		most = min(most, o.options.MaxAhead)
+	}
 	ahead := int(most * time.Duration(o.options.Rate) / time.Second)
 
 	if p.seen != nil {
@@ -944,6 +947,7 @@ type Media interface {
 type Options struct {
 	Queue          Queue
 	Rate, Channels int
+	MaxAhead       time.Duration
 	DuckDB         func() float64
 	Media          func() Media
 	Took, Gave     func(pcm.Producer)
@@ -970,6 +974,11 @@ func (o *Output) completed(p *playing, err error, unseen bool) {
 			o.fail(err, unseen)
 		}
 		o.releaseLocked(p.src)
+		if err == nil {
+			if done, ok := p.src.(playback.Completer); ok {
+				done.Completed()
+			}
+		}
 		switch f, fails := p.src.(playback.Failer); {
 		case err == nil:
 		case fails:
@@ -985,4 +994,24 @@ func (o *Output) Active(src playback.Source) bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return o.cur != nil && o.cur.src == src
+}
+
+// DismissIdle removes the retired video page without stopping another active source.
+func (o *Output) DismissIdle() {
+	o.control.Lock()
+	defer o.control.Unlock()
+	o.mu.Lock()
+	idle := o.cur == nil && o.sess == nil
+	o.mu.Unlock()
+	if idle && o.options.Screen != nil {
+		o.options.Screen.Leave()
+	}
+}
+
+// OwnsPage allows a scoped caller to distinguish this player's page from others.
+func (o *Output) OwnsPage(view any) bool {
+	if screen, ok := o.options.Screen.(interface{ Owns(any) bool }); ok {
+		return screen.Owns(view)
+	}
+	return false
 }

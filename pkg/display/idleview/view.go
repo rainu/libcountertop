@@ -15,6 +15,7 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/display/theme"
 	"github.com/ygelfand/libcountertop/pkg/display/ui"
 	"github.com/ygelfand/libcountertop/pkg/display/visual"
+	"github.com/ygelfand/libcountertop/pkg/media/photos"
 	config "github.com/ygelfand/libcountertop/pkg/settings/schema"
 )
 
@@ -43,6 +44,16 @@ type View struct {
 
 	frames [2]*photoframe.Frame
 	stages [2]*photoframe.Stage
+	areas  [2]ui.Rect
+
+	mediaMu                 sync.Mutex
+	media                   VideoSession
+	mediaSlot, mediaVersion int
+	mediaFailed             [2]time.Time
+	mediaAdvance            [2]bool
+	mediaRound              int
+	mediaConfig             mediaConfig
+	mediaConfigured         bool
 }
 
 func New(options Dependencies) *View { return &View{options: options} }
@@ -115,6 +126,9 @@ func (v *View) Keep(w, h int) []config.IdleVisual {
 		}
 		vis[n] = v.vis[n]
 	}
+	for n, area := range Areas(w, h, len(slots)) {
+		v.areas[n] = area
+	}
 	v.shown = key(cfg, time.Now())
 	v.mu.Unlock()
 
@@ -136,6 +150,10 @@ func (v *View) Photo(n int, area ui.Rect, look photoframe.Look) bool {
 	f := v.Frame(n)
 	if f == nil {
 		return false
+	}
+	if pic, ok := f.Showing(); ok && pic.URL != "" {
+		v.unstage(n)
+		return true
 	}
 	v.mu.Lock()
 	s := v.stages[n]
@@ -181,18 +199,6 @@ func (v *View) Page(n int, forward bool) {
 		return
 	}
 	f.Previous(time.Now())
-}
-
-func (v *View) turnPhotos(cfg Settings, now time.Time) {
-	every := cfg.Idle.PhotoEvery.After()
-	for n, slot := range Chosen(cfg.Idle) {
-		if !slot.Photos() {
-			continue
-		}
-		if f := v.Frame(n); f != nil && f.Due(now, every) {
-			f.Next(now)
-		}
-	}
 }
 
 func visuals(slots []config.IdleVisual) int {
@@ -284,6 +290,7 @@ func (v *View) run(ctx context.Context) {
 		if release != nil {
 			release()
 		}
+		v.stopMedia()
 		v.unshadeAll()
 		v.mu.Lock()
 		v.running = false
@@ -385,6 +392,7 @@ type Settings struct {
 	Clock  config.Clock
 	Idle   config.Idle
 	Visual config.Visual
+	Photos config.Photos
 }
 type Visuals interface {
 	Hold() func()
@@ -392,12 +400,13 @@ type Visuals interface {
 }
 type Display interface{ Orientation() geometry.Orientation }
 type Dependencies struct {
-	Read    func() Settings
-	Visuals Visuals
-	GPU     *gpu.Renderer
-	Display Display
-	Shell   *shell.Shell
-	Photos  photoframe.Source
+	Read          func() Settings
+	Visuals       Visuals
+	GPU           *gpu.Renderer
+	Display       Display
+	Shell         *shell.Shell
+	Photos        photoframe.Source
+	AutoplayVideo func(photos.Picture, func() ui.Rect) (VideoSession, error)
 }
 
 func (v *View) Close() {
@@ -408,6 +417,7 @@ func (v *View) Close() {
 		stop()
 		<-done
 	}
+	v.stopMedia()
 	for n := range v.stages {
 		v.unstage(n)
 	}

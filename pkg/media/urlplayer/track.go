@@ -26,6 +26,7 @@ const (
 
 type track struct {
 	player   *Player
+	scope    *playbackScope
 	media    cast.Media
 	feed     *Feed
 	at       time.Duration
@@ -516,4 +517,12 @@ func firstOf(values ...string) string {
 		}
 	}
 	return ""
+}
+
+func (t *track) Completed() {
+	t.player.mu.Lock()
+	defer t.player.mu.Unlock()
+	if t.player.cur == t && t.scope != nil {
+		t.scope.ended.Store(true)
+	}
 }

@@ -10,6 +10,7 @@ import (
 type Beneath struct {
 	Rotation func() geometry.Orientation
 	Size     func() (int, int)
+	Area     func() geometry.Rect
 	Stalled  func()
 	Resumed  func()
 
@@ -23,6 +24,13 @@ type Spec struct {
 	Codec   uint32
 	W, H    int
 	Session uint32
+}
+
+func (b *Beneath) Viewport() geometry.Rect {
+	if b.Area != nil {
+		return b.Area()
+	}
+	return geometry.Rect{}
 }
 
 func (b *Beneath) Orientation() geometry.Orientation { return b.Rotation() }

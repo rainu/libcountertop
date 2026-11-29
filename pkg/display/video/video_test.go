@@ -108,3 +108,22 @@ func TestPausedStartingOrFinishedIsNotAStall(t *testing.T) {
 		t.Error("stalled at the end of the stream")
 	}
 }
+
+func TestInlineVideoFitsOnlyItsSaverSlot(t *testing.T) {
+	_, _, _, at := placementIn(
+		geometry.Rotate0,
+		1280,
+		800,
+		1920,
+		1080,
+		geometry.Rect{X: 640, W: 640, H: 800},
+	)
+	if at != (geometry.Rect{X: 640, Y: 220, W: 640, H: 360}) {
+		t.Fatalf("video escaped saver slot: %+v", at)
+	}
+	_, _, _, whole := placementIn(geometry.Rotate90, 800, 1280, 1920, 1080, geometry.Rect{})
+	_, _, _, prior := placement(geometry.Rotate90, 800, 1280, 1920, 1080)
+	if whole != prior {
+		t.Fatal("full-panel placement changed")
+	}
+}

@@ -37,8 +37,22 @@ func placement(
 	o geometry.Orientation,
 	fw, fh, w, h int,
 ) (x, y float32, m surface.Matrix, at geometry.Rect) {
+	return placementIn(o, fw, fh, w, h, geometry.Rect{})
+}
+
+func placementIn(
+	o geometry.Orientation,
+	fw, fh, w, h int,
+	area geometry.Rect,
+) (float32, float32, surface.Matrix, geometry.Rect) {
 	vw, vh := o.Size(fw, fh)
-	return o.Place(fw, fh, fit(vw, vh, w, h), w, h)
+	if area.W <= 0 || area.H <= 0 {
+		area = geometry.Rect{W: vw, H: vh}
+	}
+	at := fit(area.W, area.H, w, h)
+	at.X += area.X
+	at.Y += area.Y
+	return o.Place(fw, fh, at, w, h)
 }
 
 func codecOf(fourcc uint32) (uint32, error) {
@@ -158,8 +172,15 @@ func (pl Player) On(
 	fw, fh := p.Native()
 	var rep videostream.Report
 	visible := reused
+	viewport := func() geometry.Rect {
+		if p, ok := p.(interface{ Viewport() geometry.Rect }); ok {
+			return p.Viewport()
+		}
+		return geometry.Rect{}
+	}
+	area := viewport()
 	face := func(o geometry.Orientation) error {
-		x, y, m, at := placement(o, fw, fh, want.W, want.H)
+		x, y, m, at := placementIn(o, fw, fh, want.W, want.H, area)
 		rep.Orientation, rep.At = o, at
 		return c.VideoPlace(id, x, y, m, videoZ, visible)
 	}
@@ -307,7 +328,8 @@ func (pl Player) On(
 			played(pl)
 		}
 
-		if o := p.Orientation(); o != rep.Orientation {
+		if o := p.Orientation(); o != rep.Orientation || viewport() != area {
+			area = viewport()
 			if err := face(o); err != nil {
 				return rep, err
 			}
