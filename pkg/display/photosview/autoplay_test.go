@@ -210,7 +210,9 @@ func TestAsynchronousFailureAndDisabledFeedReleasePlayer(t *testing.T) {
 		v.step(now)
 		session.state = state
 		if state == "disabled" {
-			if err := v.o.Settings.Update(func(c *schema.Photos) { c.Feed.Enabled = false }); err != nil {
+			if err := v.o.Settings.Update(
+				func(c *schema.Photos) { c.Feed.Enabled = false },
+			); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -239,7 +241,9 @@ func TestManualImageTimingStillStaysOnImages(t *testing.T) {
 	v.frame.Next(now)
 	calls := 0
 	installAutoplay(v, &calls)
-	if err := v.o.Settings.Update(func(c *schema.Photos) { c.AppEvery = schema.Delay("never") }); err != nil {
+	if err := v.o.Settings.Update(
+		func(c *schema.Photos) { c.AppEvery = schema.Delay("never") },
+	); err != nil {
 		t.Fatal(err)
 	}
 	v.step(now.Add(time.Hour))

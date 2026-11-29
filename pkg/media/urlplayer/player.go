@@ -483,8 +483,17 @@ func (p *Player) track(m cast.Media, f *Feed, at time.Duration) *track {
 	p.mu.Unlock()
 	ctx, cancel := context.WithCancel(context.Background())
 	return &track{
-		player: p, scope: scope, media: m, feed: f, at: at, client: p.o.HTTP, resample: p.o.Resample,
-		screen: p.o.Screen, target: p.o.Target, ctx: ctx, cancel: cancel,
+		player:   p,
+		scope:    scope,
+		media:    m,
+		feed:     f,
+		at:       at,
+		client:   p.o.HTTP,
+		resample: p.o.Resample,
+		screen:   p.o.Screen,
+		target:   p.o.Target,
+		ctx:      ctx,
+		cancel:   cancel,
 	}
 }
 
