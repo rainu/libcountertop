@@ -62,9 +62,21 @@ video paused. Manual stop returns to its card without immediately restarting it;
 tap **Play video** to retry explicitly or navigate to another entry. Playback
 errors are skipped after a five-second delay, not reloaded every UI tick.
 The shared view enables this through an optional scoped autoplay integration;
-hosts that only supply the older play callback retain manual play cards. Wallpaper and screen saver
-skip video cards and use images only. A video-only feed leaves those image surfaces
-empty; it is not decoded as a still image.
+hosts that only supply the older play callback retain manual play cards.
+
+A video-capable native screen saver opts in through Selection.AllowVideos and an
+idleview autoplay callback. Images retain their interval/fit/transition behavior;
+videos run silently inside the selected Photos visual slot beneath the saver clock
+and wake targets. Natural EOF advances, failures skip after five seconds, and late
+next batches are retried. At most one saver video decoder runs at once, even with two
+Photos slots. Wake, a covering page, a source change, screen-off or quiet night mode
+stops the owned playback. Saver video uses isolated playout: no foreground player
+page, speaker audio, volume or now-playing session is claimed.
+
+Choose the native saver, a Photos visual and the feed/mixed saver source. No
+separate video toggle is required. Other saver implementations retain their own
+behavior. Legacy still-only saver hosts and wallpaper continue to filter videos;
+wallpaper cannot opt into video decoding.
 
 Supported attachment declarations: image/jpeg, image/png, image/webp, video/mp4,
 video/webm. Video container support is not a promise that every contained codec is
