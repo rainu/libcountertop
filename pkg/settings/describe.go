@@ -37,7 +37,7 @@ func (c *Controls[T]) Fields() []Field {
 			Group:   c.Table.Title(s.Group),
 			Kind:    s.Kind.String(),
 			Example: s.Example(),
-			Help:    s.OptionalText("help"), ResetLabel: s.OptionalText("reset"),
+			Help:    s.Help(), ResetLabel: s.OptionalText("reset"),
 			Unit: s.Unit,
 			Min:  s.Min,
 			Max:  s.Max,

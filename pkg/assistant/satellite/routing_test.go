@@ -1,13 +1,16 @@
 package satellite
 
-import "testing"
+import (
+	"github.com/ygelfand/libcountertop/pkg/inference/wake"
+	"testing"
+)
 
 func TestAlternateRouteNeverStartsHAPipeline(t *testing.T) {
 	s, _, _, _, _, _ := fixture("first", "second")
 	var slots []int
 	s.options.Route = func(slot int, heard bool) bool { slots = append(slots, slot); return true }
 	s.Start(0)
-	s.Heard(1)
+	s.Heard(wake.Detection{Slot: 1})
 	s.Action()
 	s.ActionHold(1)
 	if s.Turn().Pending() || s.Turn().Busy() {

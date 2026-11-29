@@ -23,7 +23,6 @@ import (
 	gogui "github.com/go-gui-org/go-gui/gui"
 
 	"github.com/ygelfand/libcountertop/pkg/assistant/timer"
-	"github.com/ygelfand/libcountertop/pkg/audio/volume"
 	"github.com/ygelfand/libcountertop/pkg/display/appearance"
 	"github.com/ygelfand/libcountertop/pkg/display/assistant"
 	"github.com/ygelfand/libcountertop/pkg/display/dashboard"
@@ -65,7 +64,6 @@ var esphomeLogo string
 const (
 	layerID    = 60
 	layerZ     = 5
-	busyZ      = 1000
 	helperWait = 200 * time.Millisecond
 )
 
@@ -124,6 +122,8 @@ type Mixer interface {
 	Picked() (schema.Stream, bool)
 	Level(schema.Stream) int
 	Set(schema.Stream, int)
+	Muted(schema.Stream) bool
+	Mute(schema.Stream, bool)
 }
 
 type Popup interface {
@@ -204,7 +204,6 @@ type Options struct {
 	PlayerPage       func() shell.View
 	BluetoothSources func() shell.View
 	Lyrics           playerview.Lyrics
-	MediaVolume      volume.Channel
 	Volume           Volume
 	Streams          []schema.Stream
 
@@ -237,6 +236,9 @@ type App struct {
 	wallpaper *photoframe.Stage
 	papered   atomic.Bool
 	papering  bool
+	homeDrawn bool
+
+	moves mover
 
 	mu sync.Mutex
 	w  *gogui.Window
@@ -284,11 +286,11 @@ func New(o Options) *App {
 	a.player = playerview.New(playerview.Dependencies{
 		Player:           o.Player,
 		Lyrics:           o.Lyrics,
-		Volume:           o.MediaVolume,
 		Shell:            o.Shell,
 		UI:               o.UI,
 		Dock:             func() schema.Edge { return o.Settings().Screen.Drawer },
 		Loud:             func() { o.Volume.Show(schema.StreamMedia) },
+		Muted:            func() bool { return o.Volume.Muted(schema.StreamMedia) },
 		BluetoothSources: o.BluetoothSources,
 		Mini:             func() bool { return o.Settings().Media.Mini },
 	})
@@ -550,7 +552,8 @@ func (a *App) Run(ctx context.Context) error {
 
 	stopShell := sh.Redrawn.Listen(func(struct{}) { redraw() })
 	defer stopShell()
-	stopMoved := sh.Changed.Listen(func(shell.Change) {
+	stopMoved := sh.Changed.Listen(func(c shell.Change) {
+		a.changed(c)
 		w.QueueCommand(func(w *gogui.Window) {
 			a.ui.Editor.Shift, a.ui.Editor.Symbols = false, false
 			w.ClearFocus()

@@ -96,12 +96,24 @@ func (w CastWriter) Bundle(url string) error {
 	return w.s.Update(func(c *Cast) { c.Bundle = url })
 }
 
+func (w CastWriter) Forecast(url string) error {
+	return w.s.Update(func(c *Cast) { c.Forecast = url })
+}
+
 type LoungeWriter struct{ s storage.Section[Lounge] }
 
 func NewLoungeWriter(s storage.Section[Lounge]) LoungeWriter { return LoungeWriter{s: s} }
 
 func (w LoungeWriter) Screens(device, music, video string) error {
 	return w.s.Update(func(l *Lounge) { l.Device, l.Music, l.Video = device, music, video })
+}
+
+type DialWriter struct{ s storage.Section[Dial] }
+
+func NewDialWriter(s storage.Section[Dial]) DialWriter { return DialWriter{s: s} }
+
+func (w DialWriter) Screens(device, music, video, tv string) error {
+	return w.s.Update(func(d *Dial) { d.Device, d.Music, d.Video, d.TV = device, music, video, tv })
 }
 
 type ClockWriter struct{ s storage.Section[Clock] }
@@ -494,6 +506,10 @@ func (w WakeWriter) WakeScreen(on bool) error {
 	return w.word(func(word *WakeWord) { word.WakeScreen = on })
 }
 
+func (w WakeWriter) KnownVoices(on bool) error {
+	return w.word(func(word *WakeWord) { word.KnownVoices = on })
+}
+
 func (w WakeWriter) Place(v LookPlace) error {
 	return w.word(func(word *WakeWord) { word.Look.Place = v })
 }
@@ -533,6 +549,10 @@ func NewWeatherWriter(s storage.Section[Weather]) WeatherWriter { return Weather
 
 func (w WeatherWriter) Entity(v string) error {
 	return w.s.Update(func(c *Weather) { c.Entity = v })
+}
+
+func (w WeatherWriter) Forecast(v string) error {
+	return w.s.Update(func(c *Weather) { c.Forecast = v })
 }
 
 func (w WeatherWriter) Look(v WeatherLook) error {

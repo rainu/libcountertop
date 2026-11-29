@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/ygelfand/libcountertop/pkg/assistant/turn"
+	"github.com/ygelfand/libcountertop/pkg/inference/wake"
 	"github.com/ygelfand/libcountertop/pkg/inference/wakeslots"
 	"github.com/ygelfand/libcountertop/pkg/runtime/safe"
 )
@@ -18,7 +19,8 @@ const Features = esphome.DefaultVoiceFeatures |
 	esphome.FeatureSpeaker |
 	esphome.FeatureAnnounce |
 	esphome.FeatureStartConversation |
-	esphome.FeatureTimers
+	esphome.FeatureTimers |
+	esphome.FeatureWakeWordAudio
 
 type Timers interface {
 	Event(esphome.TimerEvent)
@@ -78,11 +80,6 @@ func New(vs *esphome.VoiceSatellite, deps turn.Dependencies, options Options) *S
 	}
 
 	vs.OnTimer = options.Timers.Event
-	vs.OnSubscribed = func(subscribed bool) {
-		if !subscribed {
-			options.Timers.Forget()
-		}
-	}
 	return s
 }
 
@@ -94,7 +91,13 @@ func (s *Satellite) Handle(ctx context.Context, c *esphome.Conn, msg proto.Messa
 	return s.vs.Handle(ctx, c, msg)
 }
 
-func (s *Satellite) ConnClosed(c *esphome.Conn) { s.vs.ConnClosed(c) }
+func (s *Satellite) ConnClosed(c *esphome.Conn) {
+	held := s.vs.Subscribed()
+	s.vs.ConnClosed(c)
+	if held && !s.vs.Subscribed() {
+		s.options.Timers.Forget()
+	}
+}
 
 func (s *Satellite) Run(ctx context.Context) error {
 	s.turn.Run(ctx)
@@ -114,13 +117,14 @@ func (s *Satellite) Start(slot int) {
 	s.turn.Start(slot)
 }
 
-func (s *Satellite) Heard(slot int) {
+func (s *Satellite) Heard(d wake.Detection) {
+	slot := d.Slot
 	s.routeMu.Lock()
 	defer s.routeMu.Unlock()
 	if s.options.Route != nil && s.options.Route(slot, true) {
 		return
 	}
-	s.turn.Heard(slot)
+	s.turn.Heard(d)
 }
 
 func (s *Satellite) AfterTurn(fn func()) {

@@ -8,7 +8,6 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/display/clockview"
 	"github.com/ygelfand/libcountertop/pkg/display/dashboard"
 	"github.com/ygelfand/libcountertop/pkg/display/navigation"
-	"github.com/ygelfand/libcountertop/pkg/display/shell"
 	"github.com/ygelfand/libcountertop/pkg/display/theme"
 	"github.com/ygelfand/libcountertop/pkg/display/ui"
 	"github.com/ygelfand/libcountertop/pkg/display/widgets"
@@ -16,9 +15,12 @@ import (
 )
 
 func (a *App) root(w *gogui.Window) gogui.View {
-	a.papering = false
+	a.papering, a.homeDrawn = false, false
 	v := a.compose(w)
 	a.papered.Store(a.papering)
+	if a.o.Lovelace != nil {
+		a.o.Lovelace.Home.SetShown(a.homeDrawn)
+	}
 	return v
 }
 
@@ -39,7 +41,7 @@ func (a *App) compose(w *gogui.Window) gogui.View {
 		a.seeThrough(true)
 		return stack(overlaid(w, []gogui.View{blank()}, overlays))
 	}
-	layers := []gogui.View{a.base(w, covering)}
+	layers := []gogui.View{a.transition(w, covering)}
 	a.seeThrough(covering != nil && covering.Clear || a.papering)
 	if shown, _ := a.o.Shell.Dock(); shown && a.o.Shell.Docked() && a.o.Offering() == "" {
 		layers = append(layers, widgets.Floating(0, a.rail(w, covering)))
@@ -48,9 +50,6 @@ func (a *App) compose(w *gogui.Window) gogui.View {
 		layers = append(layers, widgets.Floating(0, s.Build(w)))
 	}
 	layers = overlaid(w, layers, overlays)
-	if v := a.busy(w, covering); v != nil {
-		layers = append(layers, widgets.Floating(busyZ, v))
-	}
 	if a.ui.Editor.Typing(w) || a.pageTyping(covering) {
 		if v := a.keyboard(w, covering); v != nil {
 			layers = append(
@@ -68,21 +67,6 @@ func (a *App) compose(w *gogui.Window) gogui.View {
 		}
 	}
 	return stack(layers)
-}
-
-func (a *App) busy(w *gogui.Window, covering *Screen) gogui.View {
-	if covering == nil {
-		return nil
-	}
-	p, ok := covering.View.(*shell.Page)
-	if !ok || p.Busy == nil {
-		return nil
-	}
-	b, shown := p.Busy()
-	if !shown {
-		return nil
-	}
-	return a.ui.Toolkit.Busy(w, b, a.ui.Palette())
 }
 
 func (a *App) base(w *gogui.Window, covering *Screen) gogui.View {
@@ -159,6 +143,7 @@ func (a *App) dashboard(w *gogui.Window) gogui.View {
 		if top := int(a.ui.Editor.Top); a.o.Lovelace.Home.Typing() && top > 0 && top < vh {
 			whole.H = top
 		}
+		a.homeDrawn = true
 		layers = []gogui.View{widgets.Placed(whole, a.o.Lovelace.Home.Draw(whole))}
 	case a.rings != nil && a.o.Home.Speaks() == schema.HomeRings:
 		whole := ui.Rect{W: vw, H: vh}
@@ -277,6 +262,7 @@ func (a *App) page(w *gogui.Window, p *Screen) gogui.View {
 		w,
 		widgets.FrameOptions{
 			Title:    p.Title,
+			Head:     p.Head,
 			Fixed:    fixed,
 			Build:    build,
 			Search:   field,

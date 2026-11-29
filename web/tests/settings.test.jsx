@@ -66,3 +66,12 @@ test("service cards retain the localized connected-services section and existing
   assert.equal(connected.groups[0].entries[0].domain, "cast");
   assert.deepEqual(connected.groups.map((g) => g.service).filter(Boolean), ["youtube"]);
 });
+
+test("field guidance is rendered once for text, secret and toggle settings", () => {
+  for (const kind of ["text", "secret", "toggle", "number"]) {
+    const s = section();
+    s.groups[0].entries[0].field = { ...field("guide", kind), help: "Unique field guidance" };
+    const html = renderToStaticMarkup(<MantineProvider forceColorScheme="light"><Settings section={s} focus="" change={async () => {}} /></MantineProvider>);
+    assert.equal(html.split("Unique field guidance").length - 1, 1, kind);
+  }
+});

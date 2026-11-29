@@ -45,14 +45,14 @@ func (view *Renderer) homeRows() ([]menu.Row, []func(int)) {
 	if title, _, _ := view.trouble(); title != "" {
 		return rows, taps
 	}
-	says := say.T("weather.off")
+	says := say.T("common.states.off")
 	if wc := view.options.Weather.Read(); wc.Entity != "" {
 		says = wc.Entity
 	}
 	rows = append(rows, menu.Row{Label: say.T("weather.title"), Kind: menu.Chevron, Value: says})
 	taps = append(taps, func(int) { view.options.Shell.Push(view.options.WeatherEntities()) })
 	if t := view.options.Todo; t != nil {
-		list := say.T("todo.off")
+		list := say.T("common.states.off")
 		switch lists := t.Lists(); len(lists) {
 		case 0:
 		case 1:
@@ -64,7 +64,7 @@ func (view *Renderer) homeRows() ([]menu.Row, []func(int)) {
 		taps = append(taps, func(int) { view.options.Shell.Push(view.TodoLists()) })
 	}
 	if c := view.options.Calendar; c != nil {
-		chosen := say.T("calendar.off")
+		chosen := say.T("common.states.off")
 		if n := len(c.Chosen()); n > 0 {
 			chosen = say.F("calendar.chosen", map[string]any{"N": n})
 		}
@@ -95,50 +95,6 @@ func (view *Renderer) homeRows() ([]menu.Row, []func(int)) {
 		taps = append(taps, func(int) { view.options.Shell.Push(page()) })
 	}
 	return rows, taps
-}
-
-func (view *Renderer) CalendarPage() *shell.Page {
-	c := view.options.Calendar
-	c.Fetch()
-	return &shell.Page{
-		Title: say.T("calendar.app"),
-		Build: func() ([]menu.Row, []func(int)) {
-			spans := schema.CalendarSpans()
-			steps := menu.Steps(len(spans))
-			span := c.Span()
-			rows := []menu.Row{{
-				Label: say.T("calendar.setting.span"),
-				Kind:  menu.Slider,
-				Level: steps.Level(slices.Index(spans, span)),
-				Snap:  steps.Snap,
-				Value: span.Label(),
-			}}
-			taps := []func(int){func(level int) { c.SetSpan(spans[steps.Index(level)]) }}
-			list, err, fetched := c.Offered()
-			switch {
-			case !fetched:
-				return append(rows, menu.Row{Label: say.T("home.loading")}), append(taps, nil)
-			case err != nil:
-				return append(rows,
-						menu.Row{Label: say.T("home.failed"), Hint: err.Error()},
-						menu.Row{Label: say.T("home.retry")},
-					),
-					append(taps, nil, func(int) { c.Fetch() })
-			case len(list) == 0:
-				return append(rows, menu.Row{Label: say.T("calendar.none")}), append(taps, nil)
-			}
-			chosen := c.Chosen()
-			for _, e := range list {
-				rows = append(rows, menu.Row{
-					Label:  e.Name,
-					Hint:   e.ID,
-					Chosen: slices.Contains(chosen, e.ID),
-				})
-				taps = append(taps, func(int) { c.Toggle(e.ID) })
-			}
-			return rows, taps
-		},
-	}
 }
 
 func (view *Renderer) Gate(w *gogui.Window) gogui.View {
@@ -300,7 +256,7 @@ func (view *Renderer) Picker(p *homecontrol.Picker) gogui.View {
 			view.options.UI.Row(
 				"retry",
 				"picker",
-				menu.Row{Glyph: gogui.IconSync, Label: say.T("home.retry")},
+				menu.Row{Glyph: gogui.IconSync, Label: say.T("common.actions.retry")},
 				func(int) { p.Retry() },
 				true,
 			),
@@ -776,7 +732,7 @@ func (view *Renderer) TodoLists() *shell.Page {
 			case err != nil:
 				return append(rows,
 						menu.Row{Label: say.T("home.failed"), Hint: err.Error()},
-						menu.Row{Label: say.T("home.retry")},
+						menu.Row{Label: say.T("common.actions.retry")},
 					),
 					append(taps, nil, func(int) { t.Fetch() })
 			case len(list) == 0:

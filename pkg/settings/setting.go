@@ -310,7 +310,21 @@ func (s Setting[T]) Object(domain string) string {
 func (s Setting[T]) Title() string { return s.messages.text(s.domain + ".setting." + s.Name) }
 
 func (s Setting[T]) Example() string {
-	key := s.domain + ".example." + s.Name
+	if text := s.about("example"); text != "" {
+		return text
+	}
+	return s.OptionalText("example")
+}
+
+func (s Setting[T]) Help() string {
+	if text := s.about("help"); text != "" {
+		return text
+	}
+	return s.OptionalText("help")
+}
+
+func (s Setting[T]) about(part string) string {
+	key := s.domain + ".setting." + s.Name + "." + part
 	if s.messages.missing(key) {
 		return ""
 	}

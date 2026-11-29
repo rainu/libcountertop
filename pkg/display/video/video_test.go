@@ -1,6 +1,7 @@
 package video
 
 import (
+	"image"
 	"testing"
 	"time"
 
@@ -8,8 +9,27 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/display/surface"
 )
 
+var hd = image.Pt(1920, 1080)
+
+func TestANewPictureSizeIsPlacedThroughTheOpenLayer(t *testing.T) {
+	x, y, m, at := placement(
+		geometry.Rotate0,
+		1280,
+		800,
+		image.Pt(1280, 800),
+		image.Pt(1066, 800),
+		0,
+	)
+	if x != 107 || y != 0 || m != (surface.Matrix{DsDx: 1066.0 / 1280, DsDy: 1}) {
+		t.Errorf("position %v,%v matrix %+v", x, y, m)
+	}
+	if at != (geometry.Rect{X: 107, Y: 0, W: 1066, H: 800}) {
+		t.Errorf("at %+v, want the 4:3 picture pillarboxed", at)
+	}
+}
+
 func TestUprightVideoIsScaledIntoPlace(t *testing.T) {
-	x, y, m, at := placement(geometry.Rotate0, 1200, 1920, 1920, 1080)
+	x, y, m, at := placement(geometry.Rotate0, 1200, 1920, hd, hd, 0)
 	if x != 0 || y != 622 || m != (surface.Matrix{DsDx: 0.625, DsDy: 0.625}) {
 		t.Errorf("position %v,%v matrix %+v", x, y, m)
 	}
@@ -19,12 +39,22 @@ func TestUprightVideoIsScaledIntoPlace(t *testing.T) {
 }
 
 func TestSidewaysVideoIsTurnedIntoPlace(t *testing.T) {
-	x, y, m, at := placement(geometry.Rotate90, 1200, 1920, 1920, 1080)
+	x, y, m, at := placement(geometry.Rotate90, 1200, 1920, hd, hd, 0)
 	if x != 60 || y != 1920 || m != (surface.Matrix{DtDx: -1, DtDy: 1}) {
 		t.Errorf("position %v,%v matrix %+v", x, y, m)
 	}
 	if at != (geometry.Rect{X: 60, Y: 0, W: 1080, H: 1920}) {
 		t.Errorf("at %+v", at)
+	}
+}
+
+func TestASlideMovesThePictureNotItsPlace(t *testing.T) {
+	x, y, _, at := placement(geometry.Rotate0, 1200, 1920, hd, hd, -300)
+	if x != 0 || y != 322 {
+		t.Errorf("slid position %v,%v, want 0,322", x, y)
+	}
+	if at != (geometry.Rect{X: 0, Y: 622, W: 1200, H: 675}) {
+		t.Errorf("at %+v, want the unslid place", at)
 	}
 }
 
@@ -114,16 +144,30 @@ func TestInlineVideoFitsOnlyItsSaverSlot(t *testing.T) {
 		geometry.Rotate0,
 		1280,
 		800,
-		1920,
-		1080,
+		hd,
+		hd,
+		0,
 		geometry.Rect{X: 640, W: 640, H: 800},
 	)
 	if at != (geometry.Rect{X: 640, Y: 220, W: 640, H: 360}) {
 		t.Fatalf("video escaped saver slot: %+v", at)
 	}
-	_, _, _, whole := placementIn(geometry.Rotate90, 800, 1280, 1920, 1080, geometry.Rect{})
-	_, _, _, prior := placement(geometry.Rotate90, 800, 1280, 1920, 1080)
+	_, _, _, whole := placementIn(geometry.Rotate90, 800, 1280, hd, hd, 0, geometry.Rect{})
+	_, _, _, prior := placement(geometry.Rotate90, 800, 1280, hd, hd, 0)
 	if whole != prior {
 		t.Fatal("full-panel placement changed")
+	}
+}
+
+func TestInlineViewportKeepsPictureAspectAndAnimationOffset(t *testing.T) {
+	layer, picture := image.Pt(1280, 800), image.Pt(1066, 800)
+	area := geometry.Rect{X: 640, W: 640, H: 800}
+	x, y, _, at := placementIn(geometry.Rotate0, 1280, 800, layer, picture, -100, area)
+	if at != (geometry.Rect{X: 640, Y: 160, W: 640, H: 480}) || x != 640 || y != 60 {
+		t.Fatalf("viewport/picture/slide integration: %v,%v %+v", x, y, at)
+	}
+	_, _, _, still := placementIn(geometry.Rotate0, 1280, 800, layer, picture, 0, area)
+	if at != still {
+		t.Fatal("animation moved the report rectangle")
 	}
 }

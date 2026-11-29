@@ -416,7 +416,7 @@ func (t *track) openNative(ctx context.Context) error {
 	}
 	d.hasAudio = binary.LittleEndian.Uint32(meta.data[12:]) != 0
 	d.length = time.Duration(length) * time.Microsecond
-	t.length = d.length
+	t.length.Store(int64(d.length))
 	t.seekable = s.ranged != nil
 	t.format = "native"
 	t.picture = playback.Picture{Codec: codec, Width: w, Height: h, Next: d.picture}

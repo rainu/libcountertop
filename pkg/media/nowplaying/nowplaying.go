@@ -38,6 +38,7 @@ type Now struct {
 	Shuffle bool
 	Repeat  Repeat
 	Liked   bool
+	Short   bool
 
 	Can Controls
 }
@@ -107,6 +108,7 @@ const (
 	CanShuffle
 	CanRepeat
 	CanLike
+	CanFast
 )
 
 func (c Controls) Has(want Controls) bool { return c&want == want }
@@ -118,6 +120,7 @@ const (
 	FromBluetooth
 	FromGroup
 	FromCast
+	FromApp
 )
 
 type Brand uint8

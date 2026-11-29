@@ -16,8 +16,13 @@ import (
 )
 
 const (
-	videoSkip  = 10 * time.Second
-	scrimAlpha = 170
+	videoSkip   = 10 * time.Second
+	scrimAlpha  = 170
+	nextColumns = 3
+	nextShare   = 0.4
+	flickSpeed  = 300
+	fastTimes   = 2
+	fastShare   = 2.0 / 3
 )
 
 var (
@@ -65,7 +70,7 @@ func (pv *Renderer) Video(w *gogui.Window, p *videoplayer.Page) gogui.View {
 				0,
 				float32(vw),
 				float32(vh),
-				widgets.Spinner(vw, vh, time.Since(look.Began)),
+				widgets.Spinner(vw, vh),
 			),
 		)
 	}
@@ -90,11 +95,21 @@ func (pv *Renderer) Video(w *gogui.Window, p *videoplayer.Page) gogui.View {
 			layers = append(layers, pv.ad(b))
 		}
 	}
+	if look.Times > 1 {
+		layers = append(layers, pv.fast(look.Times))
+	}
 
 	cfg := full
 	cfg.ID = "video"
 	cfg.Content = layers
-	cfg.OnClick = func(e gogui.EventCtx) {
+	cfg.OnGesture = func(e gogui.EventCtx) {
+		if hurried(e, p, vw) {
+			return
+		}
+		if !tapped(e) {
+			drag(e, p, vh)
+			return
+		}
 		if look.Shown {
 			p.Conceal()
 		} else {
@@ -104,6 +119,60 @@ func (pv *Renderer) Video(w *gogui.Window, p *videoplayer.Page) gogui.View {
 		e.Window.InvalidateLayout()
 	}
 	return gogui.Column(cfg)
+}
+
+func hurried(e gogui.EventCtx, p *videoplayer.Page, width int) bool {
+	ev := e.Event
+	if ev == nil || ev.GestureType != gogui.GestureLongPress {
+		return false
+	}
+	switch ev.GesturePhase {
+	case gogui.GesturePhaseBegan:
+		if ev.CentroidX < float32(width)*fastShare || !p.Hurry(fastTimes) {
+			return false
+		}
+	case gogui.GesturePhaseChanged:
+		return false
+	default:
+		if p.Look().Times == 1 {
+			return false
+		}
+		p.Hurry(1)
+	}
+	e.Consume()
+	e.Window.InvalidateLayout()
+	return true
+}
+
+func tapped(e gogui.EventCtx) bool {
+	return e.Event != nil && e.Event.GestureType == gogui.GestureTap
+}
+
+func drag(e gogui.EventCtx, p *videoplayer.Page, height int) {
+	ev := e.Event
+	if ev == nil || !p.Slides() {
+		return
+	}
+	switch {
+	case ev.GestureType == gogui.GestureSwipe:
+		fling := float32(0)
+		if ev.VelocityY*ev.VelocityY > ev.VelocityX*ev.VelocityX &&
+			ev.VelocityY*ev.VelocityY >= flickSpeed*flickSpeed {
+			fling = ev.VelocityY
+		}
+		p.DragTo(ev.CentroidY, height)
+		p.DragEnd(fling, height)
+	case ev.GestureType != gogui.GesturePan:
+		return
+	case ev.GesturePhase == gogui.GesturePhaseBegan:
+		p.DragStart(ev.CentroidY)
+	case ev.GesturePhase == gogui.GesturePhaseChanged:
+		p.DragTo(ev.CentroidY, height)
+	default:
+		p.DragTo(ev.CentroidY, height)
+		p.DragEnd(0, height)
+	}
+	e.Consume()
 }
 
 func (pv *Renderer) railRoom() float32 {
@@ -256,19 +325,19 @@ func (pv *Renderer) videoBand(
 	if now.LiveWithin > 0 {
 		rows = append(rows, pv.live(now, c, quiet))
 	}
-	side := reach() * 5
 	rows = append(rows, gogui.Row(gogui.ContainerCfg{
 		Sizing:  gogui.FillFit,
 		Padding: gogui.NoPadding,
 		VAlign:  gogui.VAlignMiddle,
+		HAlign:  gogui.HAlignCenter,
 		Content: []gogui.View{
-			pv.videoVolume(side),
 			pv.videoTransport(p, now, c),
-			gogui.Row(
-				gogui.ContainerCfg{Sizing: gogui.FixedFit, Width: side, Padding: gogui.NoPadding},
-			),
 		},
 	}))
+
+	if len(now.Queue) > 0 {
+		rows = append(rows, pv.videoNext(w, p, now.Queue, quiet))
+	}
 
 	return gogui.Column(gogui.ContainerCfg{
 		ID:      "video-band",
@@ -277,9 +346,113 @@ func (pv *Renderer) videoBand(
 		Spacing: gogui.SpacingMedium,
 		Color:   videoScrim,
 		Content: rows,
-		OnClick: func(e gogui.EventCtx) {
+		OnGesture: func(e gogui.EventCtx) {
+			if e.Event == nil {
+				return
+			}
+			switch e.Event.GestureType {
+			case gogui.GestureTap:
+				p.Linger()
+				e.Consume()
+			case gogui.GestureSwipe:
+				e.Consume()
+			}
+		},
+	})
+}
+
+func (pv *Renderer) videoNext(
+	w *gogui.Window,
+	p *videoplayer.Page,
+	queue []nowplaying.Track,
+	quiet gogui.TextStyle,
+) gogui.View {
+	vw, vh := w.WindowSize()
+	t := gogui.CurrentTheme()
+	gap := t.Cfg.SpacingMedium
+	bar := t.ScrollbarStyle
+	gutter := bar.Size + 2*bar.GapEdge
+	pad := t.Cfg.PaddingLarge
+	room := float32(vw) - pad.Left - pad.Right - gutter
+	cardW := (room - gap*(nextColumns-1)) / nextColumns
+	cardH := cardW * 9 / 16
+	ink := t.TextStyleDef
+	ink.Color = videoInk
+	cards := make([]gogui.View, 0, len(queue))
+	for i, tr := range queue {
+		box := gogui.ContainerCfg{
+			Width:   cardW,
+			Height:  cardH,
+			Sizing:  gogui.FixedFixed,
+			Padding: gogui.NoPadding,
+			Radius:  gogui.RadiusMedium,
+			Color:   videoScrim,
+			Clip:    true,
+			HAlign:  gogui.HAlignCenter,
+			VAlign:  gogui.VAlignMiddle,
+		}
+		if img := ui.Picture(tr.Art, tr.ArtID); img != nil {
+			iw, ih := img.Size()
+			fw, fh := cardW/float32(max(iw, 1)), cardH/float32(max(ih, 1))
+			s := max(fw, fh)
+			if ih > iw {
+				s, box.Color = min(fw, fh), gogui.ColorTransparent
+			}
+			box.Content = []gogui.View{gogui.Image(gogui.ImageCfg{
+				Src:    Still(img),
+				Width:  float32(iw) * s,
+				Height: float32(ih) * s,
+			})}
+		}
+		art := gogui.Column(box)
+		play := tr.Play
+		cards = append(cards, pv.options.UI.Presses.Pressable(gogui.Column, gogui.ContainerCfg{
+			ID:      fmt.Sprintf("video-next-%d", i),
+			Width:   cardW,
+			Sizing:  gogui.FixedFit,
+			Padding: gogui.NoPadding,
+			Spacing: gogui.SpacingSmall,
+			Content: []gogui.View{
+				art,
+				gogui.Label(widgets.Ellipsize(w, tr.Title, ink, cardW), ink),
+				gogui.Label(widgets.Ellipsize(w, tr.Artist, quiet, cardW), quiet),
+			},
+		}, func(gogui.EventCtx) {
 			p.Linger()
-			e.Consume()
+			if play != nil {
+				play()
+			}
+		}))
+	}
+	rows := make([]gogui.View, 0, (len(cards)+nextColumns-1)/nextColumns)
+	for len(cards) > 0 {
+		n := min(nextColumns, len(cards))
+		rows = append(rows, gogui.Row(gogui.ContainerCfg{
+			Sizing:  gogui.FillFit,
+			Padding: gogui.NoPadding,
+			Spacing: gogui.SpacingMedium,
+			Content: cards[:n],
+		}))
+		cards = cards[n:]
+	}
+	return gogui.Column(gogui.ContainerCfg{
+		Sizing:  gogui.FillFit,
+		Padding: gogui.NoPadding,
+		Spacing: gogui.SpacingSmall,
+		Content: []gogui.View{
+			gogui.Label(say.T("player.next"), quiet),
+			gogui.Column(gogui.ContainerCfg{
+				ID:         "video-next",
+				Sizing:     gogui.FillFit,
+				MaxHeight:  float32(vh) * nextShare,
+				Padding:    gogui.NewPadding(0, gutter, 0, 0),
+				Spacing:    gogui.SpacingMedium,
+				Scrollable: true,
+				ScrollMode: gogui.ScrollVerticalOnly,
+				Clip:       true,
+				OnGesture:  pv.options.UI.HoldStill,
+				Content:    rows,
+			}),
 		},
 	})
 }
@@ -343,6 +516,28 @@ func (pv *Renderer) ad(b *nowplaying.Break) gogui.View {
 		Radius:       gogui.RadiusLarge,
 		Padding:      gogui.PaddingSmall,
 		Content:      []gogui.View{gogui.Label(label, pill)},
+	})
+}
+
+func (pv *Renderer) fast(times int) gogui.View {
+	ink := gogui.CurrentTheme().TextStyleDef
+	ink.Color = videoInk
+	glyph := gogui.CurrentTheme().TextStyleIconLarge
+	glyph.Color, glyph.Size = videoInk, ink.Size
+	return gogui.Row(gogui.ContainerCfg{
+		Float:        true,
+		FloatAnchor:  gogui.FloatTopCenter,
+		FloatTieOff:  gogui.FloatTopCenter,
+		FloatOffsetY: reach() * 0.5,
+		Color:        videoScrim,
+		Radius:       gogui.RadiusLarge,
+		Padding:      gogui.PaddingSmall,
+		Spacing:      gogui.SpacingSmall,
+		VAlign:       gogui.VAlignMiddle,
+		Content: []gogui.View{
+			gogui.Label(fmt.Sprintf("%d×", times), ink),
+			gogui.Label(gogui.IconFastForward, glyph),
+		},
 	})
 }
 
@@ -422,39 +617,12 @@ func (pv *Renderer) videoTransport(
 	}
 	return gogui.Row(
 		gogui.ContainerCfg{
-			Sizing:  gogui.FillFit,
-			HAlign:  gogui.HAlignCenter,
+			Sizing:  gogui.FitFit,
 			VAlign:  gogui.VAlignMiddle,
 			Spacing: gogui.SpacingPx(reach()),
 			Content: buttons,
 		},
 	)
-}
-
-func (pv *Renderer) videoVolume(width float32) gogui.View {
-	speaker := gogui.CurrentTheme().TextStyleIconLarge
-	speaker.Color, speaker.Size = videoInk, reach()*0.7
-	return gogui.Row(gogui.ContainerCfg{
-		Sizing:  gogui.FixedFit,
-		Width:   width,
-		Padding: gogui.NoPadding,
-		VAlign:  gogui.VAlignMiddle,
-		Spacing: gogui.SpacingMedium,
-		Content: []gogui.View{
-			gogui.Label(gogui.IconSpeaker, speaker),
-			pv.options.UI.Grip(pv.kit.Slider(gogui.SliderCfg{
-				ID:     "media-volume",
-				Height: reach(),
-				Sizing: gogui.FillFit,
-				Value:  float32(pv.options.Volume.Level()),
-				Max:    100,
-				OnChange: func(v float32, e gogui.EventCtx) {
-					pv.options.Volume.Set(int(v + 0.5))
-					e.Window.InvalidateLayout()
-				},
-			})),
-		},
-	})
 }
 
 func nonEmpty(ss ...string) []string {

@@ -75,6 +75,35 @@ func TestIdlingKeepsWhatIsHeld(t *testing.T) {
 	}
 }
 
+func TestAnAppUnderAHeldPlayerOutlastsItsTimeout(t *testing.T) {
+	s := &Shell{}
+	app, player := &view{covers: true, wait: AppTimeout}, &view{covers: true}
+	s.Push(app)
+	h := s.Hold(player)
+	s.woke = time.Now().Add(-2 * AppTimeout)
+	s.idled(s.generation)
+	if got := s.Views(); len(got) != 2 || got[0] != app || got[1] != player {
+		t.Fatalf("left %v, want the app under the held player", got)
+	}
+
+	h.Release()
+	s.mu.Lock()
+	armed, since := s.timer != nil, time.Since(s.woke)
+	s.mu.Unlock()
+	if !armed || since > time.Second {
+		t.Fatalf(
+			"after the player went the app's time was not restarted: armed %v, idle %v",
+			armed,
+			since,
+		)
+	}
+	s.woke = time.Now().Add(-AppTimeout)
+	s.idled(s.generation)
+	if got := s.Views(); len(got) != 0 {
+		t.Errorf("the app outlived its own timeout once the player was gone: %v", got)
+	}
+}
+
 func TestQueuedOldIdleCannotCloseRefreshedStack(t *testing.T) {
 	s := New()
 	defer s.Close()
@@ -195,6 +224,34 @@ func TestTheTopViewsTimeoutRunsFirst(t *testing.T) {
 	s.Push(&view{covers: true})
 	if got, _ := s.next(); got != SettingsTimeout {
 		t.Errorf("timeout %v, want %v", got, SettingsTimeout)
+	}
+}
+
+func TestAChangeSaysWhetherItWentBackOrTimedOut(t *testing.T) {
+	s := &Shell{}
+	var heard []Change
+	s.Changed.Listen(func(c Change) { heard = append(heard, c) })
+	app, page := &view{wait: time.Hour, covers: true}, &view{covers: true}
+	s.Push(app)
+	s.Push(page)
+	s.Pop()
+	s.Push(page)
+	s.woke = time.Now().Add(-SettingsTimeout)
+	s.idled(s.generation)
+	want := []Change{
+		{To: app},
+		{From: app, To: page},
+		{From: page, To: app, Back: true},
+		{From: app, To: page},
+		{From: page, To: app, Back: true, Idle: true},
+	}
+	if len(heard) != len(want) {
+		t.Fatalf("heard %+v, want %+v", heard, want)
+	}
+	for i := range want {
+		if heard[i] != want[i] {
+			t.Errorf("change %d is %+v, want %+v", i, heard[i], want[i])
+		}
 	}
 }
 

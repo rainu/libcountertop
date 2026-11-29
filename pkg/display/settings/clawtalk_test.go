@@ -25,6 +25,15 @@ func TestAlternateConversationRowsReplaceOnlySelectedSlotsPipeline(t *testing.T)
 		if found != (slot == 1) {
 			t.Fatal("HA pipeline selection was removed from the wrong slot")
 		}
+		recognized := false
+		for _, row := range rows {
+			if row.Label == say.T("assistants.setting.known_voices") {
+				recognized = true
+			}
+		}
+		if recognized != (slot == 1) {
+			t.Fatal("HA voice verification leaked into alternate route")
+		}
 		if rows[2].Label != "synthetic route" {
 			t.Fatal("route was not integrated alongside wake word")
 		}

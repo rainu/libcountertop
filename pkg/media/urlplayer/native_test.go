@@ -177,7 +177,7 @@ func TestNativeFixtureMatrix(t *testing.T) {
 				tr.picture.Height,
 				count.Load(),
 				samples,
-				tr.length,
+				time.Duration(tr.length.Load()),
 			)
 			if tr.picture.Codec != playback.H264 && tr.picture.Codec != playback.HEVC &&
 				tr.picture.Codec != playback.VP9 && tr.picture.Codec != playback.RGBA {
