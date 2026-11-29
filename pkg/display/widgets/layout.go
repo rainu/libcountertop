@@ -7,6 +7,13 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/display/ui"
 )
 
+func ScrollID(w *gogui.Window, leaf string) string {
+	if ids := w.ResolveID(leaf); len(ids) > 0 {
+		return ids[0]
+	}
+	return leaf
+}
+
 type LivePreview struct{ feed shell.Feed }
 
 func (p *LivePreview) View(w *gogui.Window, watch func(ui.Rect) shell.Feed) gogui.View {
@@ -62,16 +69,35 @@ func Divider() gogui.View {
 
 func Beside(w *gogui.Window, aside, list gogui.View) gogui.View {
 	vw, vh := w.WindowSize()
-	cfg := gogui.ContainerCfg{
-		Sizing:  gogui.FillFit,
+	if vh > vw {
+		return gogui.Column(gogui.ContainerCfg{
+			ID:         "page-beside",
+			Sizing:     gogui.FillFill,
+			Padding:    gogui.NoPadding,
+			Spacing:    gogui.SpacingLarge,
+			Scrollable: true,
+			ScrollMode: gogui.ScrollVerticalOnly,
+			Clip:       true,
+			Content:    []gogui.View{aside, list},
+		})
+	}
+	return gogui.Row(gogui.ContainerCfg{
+		Sizing:  gogui.FillFill,
 		Padding: gogui.NoPadding,
 		Spacing: gogui.SpacingLarge,
-		Content: []gogui.View{aside, list},
-	}
-	if vh > vw {
-		return gogui.Column(cfg)
-	}
-	return gogui.Row(cfg)
+		Content: []gogui.View{
+			aside,
+			gogui.Column(gogui.ContainerCfg{
+				ID:         "page-list",
+				Sizing:     gogui.FillFill,
+				Padding:    gogui.NoPadding,
+				Scrollable: true,
+				ScrollMode: gogui.ScrollVerticalOnly,
+				Clip:       true,
+				Content:    []gogui.View{list},
+			}),
+		},
+	})
 }
 
 type Gestures struct {

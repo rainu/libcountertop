@@ -264,6 +264,7 @@ func (o *Output) releaseLocked(src playback.Source) bool {
 		o.options.Media().Release(p.card)
 	}
 	o.q.Drain()
+	o.q.Speed(1)
 	return true
 }
 
@@ -761,6 +762,9 @@ func (c *card) Now() nowplaying.Now {
 	if s.HasPrevious {
 		can |= nowplaying.CanPrevious
 	}
+	if c.fast(s) {
+		can |= nowplaying.CanFast
+	}
 	queue := make([]nowplaying.Track, 0, len(s.Upcoming))
 	var wanted []string
 	c.o.mu.Lock()
@@ -810,6 +814,7 @@ func (c *card) Now() nowplaying.Now {
 
 		LiveWithin: s.LiveWithin,
 		Break:      s.Break,
+		Short:      s.Short,
 		Can:        can,
 	}
 }
@@ -831,8 +836,17 @@ func (c *card) Playing() (playing, paused bool) {
 	return !paused, paused
 }
 
-func (c *card) Kind() nowplaying.Kind { return nowplaying.FromCast }
-func (c *card) Label() string         { return c.p.src.Label() }
+type kinded interface {
+	Kind() nowplaying.Kind
+}
+
+func (c *card) Kind() nowplaying.Kind {
+	if k, ok := c.p.src.(kinded); ok {
+		return k.Kind()
+	}
+	return nowplaying.FromCast
+}
+func (c *card) Label() string { return c.p.src.Label() }
 
 func (c *card) Play()  { c.p.src.Play() }
 func (c *card) Pause() { c.p.src.Pause() }
@@ -861,6 +875,23 @@ func (c *card) CanSeek() bool {
 	_, ok := c.p.src.(playback.Seeker)
 	s := c.p.src.Showing()
 	return ok && s.Break == nil && (s.Length > 0 || s.LiveWithin > 0)
+}
+
+func (c *card) fast(s playback.Showing) bool {
+	_, ok := c.p.src.(playback.Fast)
+	return ok && s.Break == nil && s.LiveWithin == 0
+}
+
+func (c *card) Speed(times int) {
+	if times > 1 && !c.fast(c.p.src.Showing()) {
+		return
+	}
+	c.o.mu.Lock()
+	cur := c.o.cur == c.p
+	c.o.mu.Unlock()
+	if cur {
+		c.o.q.Speed(times)
+	}
 }
 
 type standby struct{ o *Output }
@@ -912,6 +943,7 @@ func (b *standby) Wakes() bool {
 
 func (b *standby) Seek(time.Duration)     {}
 func (b *standby) CanSeek() bool          { return false }
+func (b *standby) Speed(int)              {}
 func (b *standby) Marks() []playback.Mark { return nil }
 
 func (b *standby) Label() string {
@@ -935,6 +967,7 @@ type Queue interface {
 	Queued() int
 	Drain()
 	Adjust(func([]int16))
+	Speed(times int)
 }
 type Media interface {
 	Began(nowplaying.Source)

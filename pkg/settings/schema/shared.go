@@ -17,6 +17,7 @@ type Shared struct {
 	Cast       Cast       `json:"cast"`
 	Clock      Clock      `json:"clock"`
 	Diag       Diag       `json:"diag"`
+	Dial       Dial       `json:"dial"`
 	Doorbell   Doorbell   `json:"doorbell"`
 	Feedback   Feedback   `json:"feedback"`
 	Frontend   Frontend   `json:"frontend"`
@@ -25,6 +26,7 @@ type Shared struct {
 	Idle       Idle       `json:"idle"`
 	Lock       Lock       `json:"lock"`
 	Lovelace   Lovelace   `json:"lovelace"`
+	Mealie     Mealie     `json:"mealie"`
 	Media      Media      `json:"media"`
 	Network    Network    `json:"network"`
 	Photos     Photos     `json:"photos"`
@@ -42,6 +44,9 @@ type Shared struct {
 	Voice      Voice      `json:"voice"`
 	Wake       Wake       `json:"wake"`
 	Weather    Weather    `json:"weather"`
+
+	YouTubeAccounts YouTubeAccounts `json:"youtube_accounts,omitzero"`
+	Plex            Plex            `json:"plex,omitzero"`
 }
 
 func DefaultShared() Shared {
@@ -64,6 +69,7 @@ func DefaultShared() Shared {
 		HomeAlarm:  DefaultHomeAlarm(),
 		Idle:       DefaultIdle(),
 		Lovelace:   DefaultLovelace(),
+		Mealie:     DefaultMealie(),
 		Media:      DefaultMedia(),
 		Network:    DefaultNetwork(),
 		Photos:     DefaultPhotos(),
@@ -95,6 +101,7 @@ func (s Shared) Clone() Shared {
 	s.Todo = s.Todo.Clone()
 	s.Radio = s.Radio.Clone()
 	s.Voice = s.Voice.Clone()
+	s.YouTubeAccounts = s.YouTubeAccounts.Clone()
 	return s
 }
 
@@ -112,6 +119,7 @@ type Sections[C any] struct {
 	Cast       storage.Binding[C, Cast]
 	Clock      storage.Binding[C, Clock]
 	Diag       storage.Binding[C, Diag]
+	Dial       storage.Binding[C, Dial]
 	Doorbell   storage.Binding[C, Doorbell]
 	Feedback   storage.Binding[C, Feedback]
 	Frontend   storage.Binding[C, Frontend]
@@ -120,6 +128,7 @@ type Sections[C any] struct {
 	Idle       storage.Binding[C, Idle]
 	Lock       storage.Binding[C, Lock]
 	Lovelace   storage.Binding[C, Lovelace]
+	Mealie     storage.Binding[C, Mealie]
 	Media      storage.Binding[C, Media]
 	Network    storage.Binding[C, Network]
 	Photos     storage.Binding[C, Photos]
@@ -138,6 +147,9 @@ type Sections[C any] struct {
 	AirPlay    storage.Binding[C, AirPlay]
 	Wake       storage.Binding[C, Wake]
 	Weather    storage.Binding[C, Weather]
+
+	YouTubeAccounts storage.Binding[C, YouTubeAccounts]
+	Plex            storage.Binding[C, Plex]
 }
 
 func NewSections[C any](store func() *storage.Store[C], shared func(*C) *Shared) Sections[C] {
@@ -155,6 +167,7 @@ func NewSections[C any](store func() *storage.Store[C], shared func(*C) *Shared)
 		Cast:      bind(store, shared, func(s *Shared) *Cast { return &s.Cast }),
 		Clock:     bind(store, shared, func(s *Shared) *Clock { return &s.Clock }),
 		Diag:      bind(store, shared, func(s *Shared) *Diag { return &s.Diag }),
+		Dial:      bind(store, shared, func(s *Shared) *Dial { return &s.Dial }),
 		Doorbell:  bind(store, shared, func(s *Shared) *Doorbell { return &s.Doorbell }),
 		Feedback:  bind(store, shared, func(s *Shared) *Feedback { return &s.Feedback }),
 		Frontend:  bind(store, shared, func(s *Shared) *Frontend { return &s.Frontend }),
@@ -163,6 +176,7 @@ func NewSections[C any](store func() *storage.Store[C], shared func(*C) *Shared)
 		Idle:      bind(store, shared, func(s *Shared) *Idle { return &s.Idle }),
 		Lock:      bind(store, shared, func(s *Shared) *Lock { return &s.Lock }),
 		Lovelace:  bind(store, shared, func(s *Shared) *Lovelace { return &s.Lovelace }),
+		Mealie:    bind(store, shared, func(s *Shared) *Mealie { return &s.Mealie }),
 		Media:     bind(store, shared, func(s *Shared) *Media { return &s.Media }),
 		Network:   bind(store, shared, func(s *Shared) *Network { return &s.Network }),
 		Photos:    bind(store, shared, func(s *Shared) *Photos { return &s.Photos }),
@@ -185,6 +199,12 @@ func NewSections[C any](store func() *storage.Store[C], shared func(*C) *Shared)
 		AirPlay: bind(store, shared, func(s *Shared) *AirPlay { return &s.AirPlay }),
 		Wake:    bind(store, shared, func(s *Shared) *Wake { return &s.Wake }),
 		Weather: bind(store, shared, func(s *Shared) *Weather { return &s.Weather }),
+		YouTubeAccounts: bind(
+			store,
+			shared,
+			func(s *Shared) *YouTubeAccounts { return &s.YouTubeAccounts },
+		),
+		Plex: bind(store, shared, func(s *Shared) *Plex { return &s.Plex }),
 	}
 }
 

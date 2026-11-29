@@ -23,8 +23,11 @@ const (
 	AppDoorbell   = "doorbell"
 	AppHomeAlarm  = "homealarm"
 	AppPhotos     = "photos"
+	AppPlex       = "plex"
+	AppRecipes    = "recipes"
 	AppThermostat = "thermostat"
 	AppTV         = "tv"
+	AppYouTube    = "youtube"
 )
 
 func DefaultApps() Apps { return Apps{Dock: []string{AppPlayer, AppCalls}} }

@@ -6,15 +6,19 @@ import (
 	"fmt"
 	"image"
 	"log/slog"
+	"net"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/libp2p/zeroconf/v2"
 	esphome "github.com/ygelfand/go-esphome-device"
 	"golang.org/x/sys/unix"
 
 	"github.com/ygelfand/libcountertop/pkg/media/playback"
+	"github.com/ygelfand/libcountertop/pkg/network/advertise"
 	"github.com/ygelfand/libcountertop/pkg/runtime/payload"
 	"github.com/ygelfand/libcountertop/pkg/runtime/service"
 	setting "github.com/ygelfand/libcountertop/pkg/settings"
@@ -25,6 +29,12 @@ import (
 var (
 	errVersion  = errors.New("airplay: helper speaks another protocol version")
 	errNoScreen = errors.New("airplay: screen size not known")
+)
+
+const (
+	raopService    = "_raop._tcp"
+	airplayService = "_airplay._tcp"
+	mdnsDomain     = "local."
 )
 
 type Options struct {
@@ -38,6 +48,8 @@ type Options struct {
 	Size      func() (width, height int)
 	Largest   image.Point
 	Output    func(ended func()) playback.Output
+	Video     func() playback.Target
+	Volume    Volume
 	OpenPorts func()
 	Latency   func() time.Duration
 	Rate      int
@@ -51,7 +63,20 @@ type Receiver struct {
 	mu     sync.Mutex
 	cancel context.CancelFunc
 	live   *screening
+	codes  func(client, code string) (release func())
 	wg     sync.WaitGroup
+}
+
+func (r *Receiver) ShowCodes(show func(client, code string) (release func())) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.codes = show
+}
+
+func (r *Receiver) shower() func(client, code string) (release func()) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.codes
 }
 
 func NewReceiver(o Options) *Receiver {
@@ -183,6 +208,7 @@ func (r *Receiver) session(ctx context.Context) error {
 			r.opts.Keyfile,
 			strconv.Itoa(sentW),
 			strconv.Itoa(sentH),
+			language(),
 		},
 		Files: []*os.File{theirs},
 	})
@@ -223,6 +249,11 @@ func (r *Receiver) session(ctx context.Context) error {
 		"size",
 		fmt.Sprintf("%dx%d", sentW, sentH),
 	)
+	var announcing sync.WaitGroup
+	defer announcing.Wait()
+	shown, unshow := context.WithCancel(live)
+	defer unshow()
+	announcing.Go(func() { r.announce(shown, rd) })
 
 	s := &screening{r: r, conn: ours, width: w, height: h, restart: restart}
 	r.mu.Lock()
@@ -236,6 +267,12 @@ func (r *Receiver) session(ctx context.Context) error {
 		r.mu.Unlock()
 	}()
 	defer s.over()
+	defer s.hideCode()
+	if vol := r.opts.Volume; vol != nil {
+		s.tellLevel()
+		stop := vol.Listen(func(int) { s.tellLevel() })
+		defer stop()
+	}
 	for {
 		m, err := readMessage(ours)
 		if err != nil {
@@ -246,6 +283,45 @@ func (r *Receiver) session(ctx context.Context) error {
 		}
 		s.handle(ctx, m)
 	}
+}
+
+func (r *Receiver) announce(ctx context.Context, rd ready) {
+	host := strings.ReplaceAll(
+		r.opts.Name(),
+		" ",
+		"-",
+	) + "-" + strings.ReplaceAll(
+		r.opts.MAC(),
+		":",
+		"",
+	)
+	advertise.Advertise(ctx, "airplay", func(ips []net.IP) (func(), error) {
+		addrs := advertise.Strings(ips)
+		raop, err := zeroconf.RegisterProxy(
+			rd.raop.instance, raopService, mdnsDomain, int(rd.port), host, addrs, rd.raop.text, nil,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("airplay: announcing raop: %w", err)
+		}
+		air, err := zeroconf.RegisterProxy(
+			rd.airplay.instance,
+			airplayService,
+			mdnsDomain,
+			int(rd.port),
+			host,
+			addrs,
+			rd.airplay.text,
+			nil,
+		)
+		if err != nil {
+			raop.Shutdown()
+			return nil, fmt.Errorf("airplay: announcing airplay: %w", err)
+		}
+		return func() {
+			raop.Shutdown()
+			air.Shutdown()
+		}, nil
+	})
 }
 
 type screening struct {
@@ -260,6 +336,35 @@ type screening struct {
 	mu      sync.Mutex
 	playing source
 	output  playback.Output
+	video   *video
+	code    func()
+}
+
+func (s *screening) showCode(code string) {
+	show := s.r.shower()
+	if show == nil {
+		slog.Warn("airplay asked for a code with nowhere to show it", "client", s.client)
+		return
+	}
+	slog.Info("airplay code", "client", s.client)
+	release := show(s.client, code)
+	s.mu.Lock()
+	old := s.code
+	s.code = release
+	s.mu.Unlock()
+	if old != nil {
+		old()
+	}
+}
+
+func (s *screening) hideCode() {
+	s.mu.Lock()
+	release := s.code
+	s.code = nil
+	s.mu.Unlock()
+	if release != nil {
+		release()
+	}
 }
 
 type source interface {
@@ -322,7 +427,41 @@ func (s *screening) handle(ctx context.Context, m message) {
 			return
 		}
 		s.hear(a)
+	case msgPlay:
+		p, err := playOf(m.payload)
+		if err != nil {
+			slog.Warn("airplay video dropped", "err", err)
+			return
+		}
+		s.stream(p)
+	case msgScrub:
+		if at, err := scrubOf(m.payload); err == nil {
+			s.scrub(at)
+		}
+	case msgRate:
+		if playing, err := rateOf(m.payload); err == nil {
+			s.rate(playing)
+		}
+	case msgVolume:
+		if db, err := dbOf(m.payload); err == nil {
+			s.loudness(db)
+		}
+	case msgMute:
+		if on, err := rateOf(m.payload); err == nil {
+			s.muted(on)
+		}
+	case msgPin:
+		s.showCode(string(m.payload))
+	case msgPaired:
+		slog.Info("airplay paired", "client", string(m.payload))
+		s.hideCode()
+	case msgStop:
+		s.between()
 	case msgEnded:
+		if s.streaming() != nil {
+			slog.Debug("airplay connection closed during a video", "client", s.client)
+			return
+		}
 		slog.Info("airplay over", "client", s.client)
 		s.over()
 	}
@@ -362,20 +501,24 @@ func (s *screening) ended(src source) {
 
 func (s *screening) over() {
 	s.mu.Lock()
-	src, out := s.playing, s.output
-	s.playing, s.output = nil, nil
+	src, out, v := s.playing, s.output, s.video
+	s.playing, s.output, s.video = nil, nil, nil
 	s.mu.Unlock()
-	if src == nil {
-		return
+	if v != nil {
+		v.stop()
 	}
-	src.end()
-	out.Stop(src)
-	s.resized()
+	if src != nil {
+		src.end()
+		out.Stop(src)
+	}
+	if src != nil || v != nil {
+		s.resized()
+	}
 }
 
 func (s *screening) resized() {
 	s.mu.Lock()
-	showing := s.playing != nil
+	showing := s.playing != nil || s.video != nil
 	s.mu.Unlock()
 	if showing || s.r.opts.Size == nil {
 		return

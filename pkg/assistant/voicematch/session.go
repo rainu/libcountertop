@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -147,6 +148,9 @@ func (s *Service) Accept() error {
 }
 
 func (s *Service) Save(p Profile) error {
+	if slices.ContainsFunc(s.Profiles(), func(q Profile) bool { return reflect.DeepEqual(q, p) }) {
+		return nil
+	}
 	profiles := slices.DeleteFunc(s.Profiles(), func(q Profile) bool { return q.ID == p.ID })
 	if err := s.SetProfiles(append(profiles, p)); err != nil {
 		return err

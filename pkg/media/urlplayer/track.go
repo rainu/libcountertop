@@ -37,23 +37,23 @@ type track struct {
 	ctx      context.Context
 	cancel   context.CancelFunc
 
-	mu          sync.Mutex
-	started     bool
-	failed      error
-	seekable    bool
-	dec         decoder
-	convert     func([]int16) []int16
-	left        []int16
-	drop        int64
-	picture     playback.Picture
-	length      time.Duration
-	knownLength atomic.Int64
-	snapshot    atomic.Pointer[trackSnapshot]
-	format      string
-	handed      atomic.Int64
-	waiting     atomic.Bool
-	skipping    atomic.Int64
-	skipped     atomic.Int64
+	mu       sync.Mutex
+	started  bool
+	failed   error
+	seekable bool
+	dec      decoder
+	convert  func([]int16) []int16
+	left     []int16
+	drop     int64
+	picture  playback.Picture
+	length   atomic.Int64
+	snapshot atomic.Pointer[trackSnapshot]
+	format   string
+	handed   atomic.Int64
+	waiting  atomic.Bool
+	skipping atomic.Int64
+	skipped  atomic.Int64
+	finished sync.Once
 
 	frameMu   sync.Mutex
 	queued    []time.Duration
@@ -74,13 +74,12 @@ func (t *track) ensure() error {
 func (t *track) ensureLocked() error {
 	if !t.started {
 		t.failed, t.started = t.begin(t.ctx), true
-		t.knownLength.Store(int64(t.length))
 		t.snapshot.Store(&trackSnapshot{
 			failed:   t.failed != nil,
 			message:  nativeMessage(t.failed),
 			width:    int(t.picture.Width),
 			height:   int(t.picture.Height),
-			duration: t.length,
+			duration: time.Duration(t.length.Load()),
 			seekable: t.seekable && !t.media.Streaming(),
 		})
 	}
@@ -112,6 +111,9 @@ func (t *track) Read(ctx context.Context, pcm []int16) (int, error) {
 		if err != nil {
 			if n > 0 && errors.Is(err, io.EOF) {
 				return n, nil
+			}
+			if errors.Is(err, io.EOF) {
+				t.finished.Do(func() { t.player.finished(t) })
 			}
 			return n, err
 		}
@@ -428,7 +430,7 @@ func (t *track) Showing() playback.Showing {
 	case !t.media.Streaming():
 		s.Length = t.media.Length()
 		if s.Length <= 0 {
-			s.Length = time.Duration(t.knownLength.Load())
+			s.Length = time.Duration(t.length.Load())
 		}
 	}
 	if followed {
@@ -496,6 +498,8 @@ func (t *track) Fail(err error) {
 
 func (t *track) Next()     {}
 func (t *track) Previous() {}
+
+func (t *track) Fast() {}
 
 func (t *track) Seek(to time.Duration) {
 	if r := t.player.o.Remote; r != nil {

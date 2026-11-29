@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"sync"
 	"sync/atomic"
@@ -34,25 +35,30 @@ func fit(fw, fh, w, h int) geometry.Rect {
 }
 
 func placement(
-	o geometry.Orientation,
-	fw, fh, w, h int,
-) (x, y float32, m surface.Matrix, at geometry.Rect) {
-	return placementIn(o, fw, fh, w, h, geometry.Rect{})
+	o geometry.Orientation, fw, fh int, layer, picture image.Point, dy int,
+) (float32, float32, surface.Matrix, geometry.Rect) {
+	return placementIn(o, fw, fh, layer, picture, dy, geometry.Rect{})
 }
 
 func placementIn(
-	o geometry.Orientation,
-	fw, fh, w, h int,
-	area geometry.Rect,
-) (float32, float32, surface.Matrix, geometry.Rect) {
+	o geometry.Orientation, fw, fh int, layer, picture image.Point, dy int, area geometry.Rect,
+) (x, y float32, m surface.Matrix, at geometry.Rect) {
 	vw, vh := o.Size(fw, fh)
 	if area.W <= 0 || area.H <= 0 {
 		area = geometry.Rect{W: vw, H: vh}
 	}
-	at := fit(area.W, area.H, w, h)
-	at.X += area.X
-	at.Y += area.Y
-	return o.Place(fw, fh, at, w, h)
+	r := fit(area.W, area.H, picture.X, picture.Y)
+	r.X += area.X
+	r.Y += area.Y
+	_, _, _, at = o.Place(fw, fh, r, layer.X, layer.Y)
+	r.Y += dy
+	x, y, m, _ = o.Place(fw, fh, r, layer.X, layer.Y)
+	return
+}
+
+type slider interface {
+	Offset() int
+	Moved() <-chan struct{}
 }
 
 func codecOf(fourcc uint32) (uint32, error) {
@@ -170,6 +176,8 @@ func (pl Player) On(
 	}()
 
 	fw, fh := p.Native()
+	layer := image.Pt(want.W, want.H)
+	picture := layer
 	var rep videostream.Report
 	visible := reused
 	viewport := func() geometry.Rect {
@@ -179,8 +187,17 @@ func (pl Player) On(
 		return geometry.Rect{}
 	}
 	area := viewport()
+	sl, slides := p.(slider)
+	var moved <-chan struct{}
+	if slides {
+		moved = sl.Moved()
+	}
 	face := func(o geometry.Orientation) error {
-		x, y, m, at := placementIn(o, fw, fh, want.W, want.H, area)
+		dy := 0
+		if slides {
+			dy = sl.Offset()
+		}
+		x, y, m, at := placementIn(o, fw, fh, layer, picture, dy, area)
 		rep.Orientation, rep.At = o, at
 		return c.VideoPlace(id, x, y, m, videoZ, visible)
 	}
@@ -288,6 +305,10 @@ func (pl Player) On(
 			select {
 			case <-ctx.Done():
 				return pl, ctx.Err()
+			case <-moved:
+				if err := face(rep.Orientation); err != nil {
+					return pl, err
+				}
 			case <-time.After(full):
 			}
 		}
@@ -306,6 +327,11 @@ func (pl Player) On(
 		case <-changed:
 			ctrl.update(p.Orientation())
 			continue
+		case <-moved:
+			if err := face(rep.Orientation); err != nil {
+				return rep, err
+			}
+			continue
 		case <-look.C:
 		case f, ok := <-next:
 			if !ok {
@@ -317,6 +343,12 @@ func (pl Player) On(
 			}
 			resume()
 			last = f.At
+			if size := image.Pt(f.Width, f.Height); size.X > 0 && size.Y > 0 && size != picture {
+				picture = size
+				if err := face(rep.Orientation); err != nil {
+					return rep, err
+				}
+			}
 			var flags uint32
 			if !s.Sparse && f.At < from {
 				flags = surface.SampleHide

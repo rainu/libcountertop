@@ -34,12 +34,13 @@ type silentQueue struct {
 	now     func() time.Time
 	touched time.Time
 	pending time.Duration
+	speed   int
 }
 
 func (q *silentQueue) update() {
 	now := q.now()
 	if !q.touched.IsZero() {
-		q.pending = max(0, q.pending-now.Sub(q.touched))
+		q.pending = max(0, q.pending-now.Sub(q.touched)*time.Duration(max(q.speed, 1)))
 	}
 	q.touched = now
 }
@@ -66,3 +67,11 @@ func (q *silentQueue) Take() []int16 {
 
 func (q *silentQueue) Drain()               { q.mu.Lock(); defer q.mu.Unlock(); q.pending = 0; q.touched = q.now() }
 func (q *silentQueue) Adjust(func([]int16)) {}
+
+// Speed changes only the discard clock; silent playback never touches a mixer.
+func (q *silentQueue) Speed(times int) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.update()
+	q.speed = max(times, 1)
+}

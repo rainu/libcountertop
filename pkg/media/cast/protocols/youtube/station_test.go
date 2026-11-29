@@ -145,6 +145,7 @@ func TestAVideoPlaysThroughToItsEnd(t *testing.T) {
 		ctx,
 		ThemeMusic,
 		cast.Env{HTTP: &http.Client{Timeout: time.Minute}, Output: out},
+		nil,
 	)
 	st.handle(
 		Message{
@@ -163,7 +164,7 @@ func TestAVideoPlaysThroughToItsEnd(t *testing.T) {
 	if !errors.Is(out.err, io.EOF) {
 		t.Errorf("the source ended with %v, want the end of the stream", out.err)
 	}
-	got := time.Duration(out.samples/channels) * time.Second / rate
+	got := time.Duration(out.samples/2) * time.Second / 48000
 	if got < 172*time.Second || got > 174*time.Second {
 		t.Errorf("played %s, want about 2m53s", got)
 	}
@@ -175,6 +176,7 @@ func TestTheStationPublishesToCast(t *testing.T) {
 		context.Background(),
 		ThemeYouTube,
 		cast.Env{Publish: func(_ cast.Controls, p *cast.Published) { got = append(got, p) }},
+		nil,
 	)
 	s.list, s.index = "PL1", 2
 	s.reportLoading("vid", 0)

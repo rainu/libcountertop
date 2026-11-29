@@ -181,7 +181,7 @@ func (editor *Editor) Keyboard(w *gogui.Window, opts KeyboardOptions) (ui.Rect, 
 			if editor.pairError != "" {
 				qr = gogui.Label(editor.pairError, gogui.CurrentTheme().Cfg.TextStyleDef)
 			} else if time.Now().Before(editor.pairUntil) {
-				qr = QR(editor.pairURL, side, side, gogui.RGB(0, 0, 0))
+				qr = QR(editor.pairURL, side, side)
 			} else {
 				qr = gogui.Label(
 					say.T("keyboard.code_expired"),
@@ -285,7 +285,7 @@ func keyboardGeometry(width float32, size KeyboardSize) (high, unit, gap, pad fl
 	unit = min(available, high*1.6)
 	if size == KeyboardFullWidth {
 		unit = available
-		high = unit / 1.6
+		high = max(high, unit/1.6)
 	}
 	return
 }

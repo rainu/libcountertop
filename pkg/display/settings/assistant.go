@@ -179,7 +179,7 @@ func (p *AssistantPages) Listening(slot int) string {
 	if id := p.options.Preferences.Wake.Read().Slot(slot).ID; id != "" {
 		return wake.Pick(p.options.Models(), id).Phrase
 	}
-	return say.T("assistants.off")
+	return say.T("common.states.off")
 }
 
 func (p *AssistantPages) Hearing(slot int) string {
@@ -198,7 +198,7 @@ func (p *AssistantPages) Hearing(slot int) string {
 
 func arbitrationRows(a arbitration.Setting) ([]menu.Row, []func(int)) {
 	now := a.Read()
-	waitValue := say.T("assistants.off")
+	waitValue := say.T("common.states.off")
 	if now.Arbitration > 0 {
 		waitValue = say.F("assistants.arbitration.value", map[string]any{"N": now.Arbitration})
 	}
@@ -306,14 +306,20 @@ func (p *AssistantPages) Slot(slot int) *shell.Page {
 				rows = append(rows[:4], rows[6:]...)
 				acts = append(acts[:4], acts[6:]...)
 			}
+			knownVoices := true
 			if extend := p.options.ConversationRows; extend != nil {
 				extra, taps, replace := extend(slot)
 				end := 2
 				if replace {
+					knownVoices = false
 					end = 3
 				}
 				rows = append(append(append([]menu.Row{}, rows[:2]...), extra...), rows[end:]...)
 				acts = append(append(append([]func(int){}, acts[:2]...), taps...), acts[end:]...)
+			}
+			if knownVoices {
+				rows = append(rows, menu.Row{Label: say.T("assistants.setting.known_voices"), Kind: menu.Toggle, On: saved.KnownVoices})
+				acts = append(acts, p.knownVoices(slot, !saved.KnownVoices))
 			}
 			return rows, acts
 		},
@@ -435,7 +441,7 @@ func (p *AssistantPages) Word(slot int) *shell.Page {
 			if now != "" {
 				current = p.Listening(slot)
 			}
-			rows := []menu.Row{{Label: say.T("assistants.off"), Chosen: current == ""}}
+			rows := []menu.Row{{Label: say.T("common.states.off"), Chosen: current == ""}}
 			acts := []func(int){p.UseWord(slot, "")}
 			for _, phrase := range p.options.Phrases() {
 				rows = append(rows, menu.Row{Label: phrase, Chosen: phrase == current})
@@ -485,6 +491,17 @@ func (p *AssistantPages) wakeScreen(slot int, on bool) func(int) {
 	}
 }
 
+func (p *AssistantPages) knownVoices(slot int, on bool) func(int) {
+	return func(int) {
+		if err := p.options.Preferences.Word(
+			slot,
+			func(w *config.WakeWord) { w.KnownVoices = on },
+		); err != nil {
+			slog.Error("saving recognized voices only failed", "slot", slot+1, "err", err)
+		}
+	}
+}
+
 func (p *AssistantPages) Phrases() string {
 	var names []string
 	for slot := range p.options.Slots {
@@ -493,7 +510,7 @@ func (p *AssistantPages) Phrases() string {
 		}
 	}
 	if len(names) == 0 {
-		return say.T("assistants.off")
+		return say.T("common.states.off")
 	}
 	return strings.Join(names, ", ")
 }

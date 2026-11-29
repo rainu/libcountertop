@@ -26,6 +26,8 @@ type Pages struct{ options Dependencies }
 
 func New(o Dependencies) *Pages { return &Pages{options: o} }
 
+func (p *Pages) Skips() string { return SkipSays(p.options.Settings.Read().YouTube.Skip) }
+
 func (p *Pages) Cast() *shell.Page {
 	return &shell.Page{
 		Title: say.T("features.cast"),

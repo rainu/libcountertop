@@ -54,6 +54,8 @@ const (
 	evAccepted
 	evListen
 	evRelease
+	evVoice
+	evRejected
 )
 
 type event struct {
@@ -66,6 +68,7 @@ type event struct {
 	code    string
 	msg     string
 	at      time.Time
+	woke    wake.Detection
 }
 
 type Conversation struct {
@@ -96,6 +99,7 @@ type Conversation struct {
 
 	stopAudio func()
 	deadline  *time.Timer
+	gate      *gate
 
 	holding bool
 
@@ -119,6 +123,7 @@ type nextTurn struct {
 	slot     int
 	followUp bool
 	heard    time.Time
+	woke     wake.Detection
 }
 
 type reply struct {
@@ -166,7 +171,9 @@ const (
 	outDepth  = 64
 	voiceRate = 16000
 	preRoll   = 250 * time.Millisecond
-	enrolling = 1e6
+	// ESPHome's default wake_word_audio.buffer_duration.
+	wakeWordAudio = 1500 * time.Millisecond
+	enrolling     = 1e6
 )
 
 func (c *Conversation) send(what string, fn func() error) {
@@ -256,7 +263,7 @@ func (c *Conversation) Run(ctx context.Context) {
 func (c *Conversation) handle(e event) {
 	switch e.kind {
 	case evStart:
-		c.start(nextTurn{slot: e.slot, heard: e.at})
+		c.start(nextTurn{slot: e.slot, heard: e.at, woke: e.woke})
 
 	case evSpeaking:
 		if c.followUp && c.phase == phaseListening {
@@ -264,17 +271,32 @@ func (c *Conversation) handle(e event) {
 		}
 
 	case evAccepted:
-		if c.phase == phaseListening {
-			c.present()
-			c.options.Words.Chime(c.slot)
-			if c.options.Words.Tones(c.slot) {
-				c.quietUntil.Store(
-					time.Now().
-						Add(c.options.Words.ChimeLength(c.slot) + c.options.HardwareTail).
-						UnixNano(),
-				)
-			}
+		if c.phase == phaseListening && c.gate == nil {
+			c.accept()
 		}
+
+	case evVoice:
+		if c.gate == nil || !c.gate.heard.Equal(e.at) || c.phase != phaseListening {
+			return
+		}
+		if e.text == "" {
+			slog.Info("unrecognized voice, turn dropped", "slot", c.slot+1)
+			c.clearPending()
+			c.idle("unrecognized voice", activity.Cancelled)
+			c.trouble()
+			return
+		}
+		slog.Info("recognized voice, turn sent", "slot", c.slot+1, "speaker", e.text)
+		c.send("start", c.gate.begin)
+		c.gate.release()
+
+	case evRejected:
+		if c.phase != phaseListening {
+			return
+		}
+		slog.Info("home assistant did not verify the wake word", "slot", c.slot+1)
+		c.clearPending()
+		c.idle("wake word not verified", activity.Cancelled)
 
 	case evContinue:
 		if c.phase != phaseIdle {
@@ -502,7 +524,13 @@ func (c *Conversation) start(n nextTurn) {
 	}
 	c.turn = c.log.Begin(slot+1, phrase)
 	c.options.Recorder.Opens(c.turn.ID(), slot)
-	c.send("start", func() error { return c.vs.StartTurn(phrase, audioSettings()) })
+	frames, unlisten := c.source.Listen("turn")
+	begin, pre := c.opening(n, phrase)
+	if c.recognizes(n) {
+		c.gate = &gate{heard: n.heard, begin: begin, send: c.sendAudio}
+	} else {
+		c.send("start", begin)
+	}
 
 	c.said, c.answer = "", ""
 	c.enter(phaseListening)
@@ -510,9 +538,32 @@ func (c *Conversation) start(n nextTurn) {
 	c.reply = reply{}
 
 	c.arm(c.listenFor(n))
-	c.startAudio(slot, n.heard)
-	slog.Info("turn started", "slot", slot+1, "phrase", phrase, "follow_up", n.followUp)
+	c.startAudio(slot, n.heard, frames, unlisten, pre)
+	if c.gate != nil {
+		c.accept()
+	}
+	slog.Info("turn started", "slot", slot+1, "phrase", phrase, "follow_up", n.followUp,
+		"recognized_only", c.gate != nil)
 }
+
+func (c *Conversation) recognizes(n nextTurn) bool {
+	return c.options.Voices != nil && !n.followUp && !n.heard.IsZero() &&
+		c.options.Words.KnownVoices(n.slot)
+}
+
+func (c *Conversation) accept() {
+	c.present()
+	c.options.Words.Chime(c.slot)
+	if c.options.Words.Tones(c.slot) {
+		c.quietUntil.Store(
+			time.Now().
+				Add(c.options.Words.ChimeLength(c.slot) + c.options.HardwareTail).
+				UnixNano(),
+		)
+	}
+}
+
+func (c *Conversation) reached() bool { return c.gate == nil || c.gate.opened() }
 
 func (c *Conversation) listenFor(n nextTurn) time.Duration {
 	if n.followUp {
@@ -570,9 +621,10 @@ func (c *Conversation) idle(why string, how activity.Outcome) {
 	c.stopStreaming()
 	c.disarm()
 
-	if was != phaseIdle {
+	if was != phaseIdle && c.reached() {
 		c.send("stop", c.vs.StopTurn)
 	}
+	c.gate = nil
 
 	kept := c.options.Recorder
 	kept.Closes()
@@ -709,6 +761,8 @@ func (c *Conversation) pipeline(e esphome.PipelineEvent) {
 		c.post(event{kind: evRunEnd})
 	case api.VoiceAssistantEvent_VOICE_ASSISTANT_ERROR:
 		c.post(event{kind: evError, code: e.Data["code"], msg: e.Data["message"]})
+	case api.VoiceAssistantEvent_VOICE_ASSISTANT_WAKE_WORD_REJECTED:
+		c.post(event{kind: evRejected})
 	}
 }
 
@@ -722,7 +776,8 @@ func (c *Conversation) tts(data []byte, end bool) {
 
 func (c *Conversation) Start(slot int) { c.post(event{kind: evStart, slot: slot}) }
 
-func (c *Conversation) Heard(slot int) {
+func (c *Conversation) Heard(d wake.Detection) {
+	slot := d.Slot
 	c.pendingStarts.Add(1)
 	async := false
 	defer func() {
@@ -740,7 +795,7 @@ func (c *Conversation) Heard(slot int) {
 		return
 	}
 	if c.options.Arbiter == nil || c.Busy() {
-		c.post(event{kind: evStart, slot: slot, at: at})
+		c.post(event{kind: evStart, slot: slot, at: at, woke: d})
 		return
 	}
 	phrase, _ := c.PhraseFor(slot)
@@ -754,7 +809,7 @@ func (c *Conversation) Heard(slot int) {
 			c.options.Presentation.Elsewhere()
 			return
 		}
-		c.post(event{kind: evStart, slot: slot, at: at})
+		c.post(event{kind: evStart, slot: slot, at: at, woke: d})
 	})
 }
 
@@ -776,18 +831,73 @@ func audioSettings() *api.VoiceAssistantAudioSettings {
 	}
 }
 
-func (c *Conversation) startAudio(slot int, heard time.Time) {
+func (c *Conversation) opening(n nextTurn, phrase string) (func() error, []int16) {
+	var since time.Duration
+	if !n.heard.IsZero() {
+		since = time.Since(n.heard)
+	}
+	plain := func() error { return c.vs.StartTurn(phrase, audioSettings()) }
+
+	id, named := "", false
+	if c.Word != nil {
+		id, named = c.Word(n.slot)
+	}
+	if named && !n.heard.IsZero() && !n.followUp && c.vs.WakeWordAudio() {
+		pre := c.source.Recent(wakeWordAudio + since)
+		w := esphome.WakeWordAudio{
+			ID:          id,
+			Probability: float32(n.woke.Score),
+			Cutoff:      float32(n.woke.Cutoff),
+			Bytes:       beforeDetection(pre, since),
+		}
+		return func() error { return c.vs.StartTurnFromWakeWord(phrase, audioSettings(), w) }, pre
+	}
+	if c.options.Words.Tones(n.slot) {
+		return plain, nil
+	}
+	return plain, c.source.Recent(preRoll + since)
+}
+
+func beforeDetection(pre []int16, since time.Duration) uint32 {
+	after := min(int(since*voiceRate/time.Second), len(pre))
+	return uint32(2 * (len(pre) - after))
+}
+
+func (c *Conversation) startAudio(
+	slot int,
+	heard time.Time,
+	frames <-chan []int16,
+	unlisten func(),
+	pre []int16,
+) {
+	g := c.gate
 	if c.options.Voices != nil && !heard.IsZero() {
 		t := c.turn
-		if c.options.Voices.Spoke(heard, t.Spoke) {
+		told := func(name, person string, score float64, err error) {
+			if err == nil {
+				t.Spoke(name, person, score)
+			} else {
+				t.Missed()
+			}
+			if g != nil {
+				c.post(event{kind: evVoice, at: g.heard, text: name})
+			}
+		}
+		if c.options.Voices.Spoke(heard, told) {
 			t.Awaits()
+		} else if g != nil {
+			c.post(event{kind: evVoice, at: g.heard})
 		}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	c.stopAudio = func() { cancel(); <-done }
 
-	safe.Go("turn audio", func() { defer close(done); c.stream(ctx, slot, heard) })
+	safe.Go("turn audio", func() {
+		defer close(done)
+		defer unlisten()
+		c.stream(ctx, slot, frames, pre, g)
+	})
 }
 
 func (c *Conversation) stopStreaming() {
@@ -797,30 +907,36 @@ func (c *Conversation) stopStreaming() {
 	c.stopAudio()
 	c.stopAudio = nil
 
-	c.send("end of audio", c.vs.EndAudio)
+	if c.reached() {
+		c.send("end of audio", c.vs.EndAudio)
+	}
 }
 
-func (c *Conversation) stream(ctx context.Context, slot int, heard time.Time) {
-	frames, unlisten := c.source.Listen("turn")
-	defer unlisten()
+func (c *Conversation) stream(
+	ctx context.Context,
+	slot int,
+	frames <-chan []int16,
+	pre []int16,
+	g *gate,
+) {
+	deliver := c.sendAudio
+	if g != nil {
+		deliver = g.pass
+	}
 
 	buf := make([]byte, 0, 320*2)
 
-	lead := preRoll
-	if !heard.IsZero() {
-		lead += time.Since(heard)
-	}
-	pre := c.source.Recent(lead)
-	if c.options.Words.Tones(slot) {
-		pre = nil
-	}
 	if len(pre) > 0 {
 		for _, s := range pre {
 			buf = append(buf, byte(s), byte(s>>8))
 		}
 		c.options.Recorder.Frame(buf)
 
-		c.sendAudio(buf)
+		for b := buf; len(b) > 0; {
+			n := min(len(b), releaseChunk)
+			deliver(b[:n])
+			b = b[n:]
+		}
 		slog.Debug("sent audio history", "ms", len(pre)*1000/voiceRate)
 	}
 
@@ -873,7 +989,7 @@ func (c *Conversation) stream(ctx context.Context, slot int, heard time.Time) {
 			}
 			c.options.Recorder.Frame(buf)
 
-			c.sendAudio(buf)
+			deliver(buf)
 		}
 	}
 }
