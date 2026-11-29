@@ -18,25 +18,36 @@ func TestJSONFeedReloadsCompleteTraversalForEachSurface(t *testing.T) {
 	for _, surface := range []string{"app", "wallpaper", "saver"} {
 		t.Run(surface, func(t *testing.T) {
 			var requests atomic.Int64
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path == "/image" {
-					_, _ = w.Write(twoTone(8, 4))
-					return
-				}
-				round := requests.Add(1)
-				var items []any
-				for n := range 2 {
-					items = append(items, map[string]any{
-						"id": fmt.Sprint(n), "attachments": []any{map[string]string{
-							"url":       fmt.Sprintf("http://%s/image?round=%d&n=%d", r.Host, round, n),
-							"mime_type": "image/jpeg",
-						}},
+			srv := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if r.URL.Path == "/image" {
+						_, _ = w.Write(twoTone(8, 4))
+						return
+					}
+					round := requests.Add(1)
+					var items []any
+					for n := range 2 {
+						items = append(items, map[string]any{
+							"id": fmt.Sprint(n), "attachments": []any{
+								map[string]string{
+									"url": fmt.Sprintf(
+										"http://%s/image?round=%d&n=%d",
+										r.Host,
+										round,
+										n,
+									),
+									"mime_type": "image/jpeg",
+								},
+							},
+						})
+					}
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"version": "https://jsonfeed.org/version/1.1",
+						"title":   "Loop",
+						"items":   items,
 					})
-				}
-				_ = json.NewEncoder(w).Encode(map[string]any{
-					"version": "https://jsonfeed.org/version/1.1", "title": "Loop", "items": items,
-				})
-			}))
+				}),
+			)
 			defer srv.Close()
 			c := feedConfig(srv.URL)
 			c.WallpaperSource, c.SaverSource = schema.SourceFeed, schema.SourceFeed
@@ -101,40 +112,44 @@ func TestJSONFeedUnusableTraversalBacksOff(t *testing.T) {
 	for _, mode := range []string{"empty", "unsupported", "broken", "overbudget", "unreachable", "invalid"} {
 		t.Run(mode, func(t *testing.T) {
 			var requests atomic.Int64
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path == "/image" {
-					if mode == "overbudget" {
-						_, _ = w.Write(twoTone(8, 4))
+			srv := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if r.URL.Path == "/image" {
+						if mode == "overbudget" {
+							_, _ = w.Write(twoTone(8, 4))
+							return
+						}
+						http.Error(w, "gone", 404)
 						return
 					}
-					http.Error(w, "gone", 404)
-					return
-				}
-				requests.Add(1)
-				if mode == "unreachable" {
-					http.Error(w, "retry", 503)
-					return
-				}
-				if mode == "invalid" {
-					_, _ = w.Write([]byte("not JSON"))
-					return
-				}
-				items := []any{}
-				if mode == "unsupported" || mode == "broken" || mode == "overbudget" {
-					mime := "image/jpeg"
-					if mode == "unsupported" {
-						mime = "image/gif"
+					requests.Add(1)
+					if mode == "unreachable" {
+						http.Error(w, "retry", 503)
+						return
 					}
-					items = append(items, map[string]any{
-						"id": "one", "attachments": []any{map[string]string{
-							"url": "http://" + r.Host + "/image", "mime_type": mime,
-						}},
+					if mode == "invalid" {
+						_, _ = w.Write([]byte("not JSON"))
+						return
+					}
+					items := []any{}
+					if mode == "unsupported" || mode == "broken" || mode == "overbudget" {
+						mime := "image/jpeg"
+						if mode == "unsupported" {
+							mime = "image/gif"
+						}
+						items = append(items, map[string]any{
+							"id": "one", "attachments": []any{map[string]string{
+								"url": "http://" + r.Host + "/image", "mime_type": mime,
+							}},
+						})
+					}
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"version": "https://jsonfeed.org/version/1.1",
+						"title":   "Retry",
+						"items":   items,
 					})
-				}
-				_ = json.NewEncoder(w).Encode(map[string]any{
-					"version": "https://jsonfeed.org/version/1.1", "title": "Retry", "items": items,
-				})
-			}))
+				}),
+			)
 			defer srv.Close()
 			l, _ := library(t, feedConfig(srv.URL), t.TempDir())
 			now := time.Now()
@@ -177,12 +192,14 @@ func TestJSONFeedVideoOnlyImageSurfacesBackOff(t *testing.T) {
 	for _, surface := range []string{"app", "wallpaper", "saver"} {
 		t.Run(surface, func(t *testing.T) {
 			var requests atomic.Int64
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				requests.Add(1)
-				_, _ = w.Write([]byte(`{"version":"https://jsonfeed.org/version/1.1",` +
-					`"title":"Video","items":[{"id":"v","attachments":[` +
-					`{"url":"https://example.com/video.mp4","mime_type":"video/mp4"}]}]}`))
-			}))
+			srv := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					requests.Add(1)
+					_, _ = w.Write([]byte(`{"version":"https://jsonfeed.org/version/1.1",` +
+						`"title":"Video","items":[{"id":"v","attachments":[` +
+						`{"url":"https://example.com/video.mp4","mime_type":"video/mp4"}]}]}`))
+				}),
+			)
 			defer srv.Close()
 			c := feedConfig(srv.URL)
 			c.WallpaperSource, c.SaverSource = schema.SourceFeed, schema.SourceFeed
