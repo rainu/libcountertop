@@ -1,6 +1,9 @@
 package schema
 
-import "github.com/ygelfand/libcountertop/pkg/settings/storage"
+import (
+	"github.com/ygelfand/libcountertop/pkg/settings/storage"
+	"maps"
+)
 
 type Shared struct {
 	Access     Access     `json:"access"`
@@ -90,6 +93,7 @@ func DefaultShared() Shared {
 }
 
 func (s Shared) Clone() Shared {
+	s.Calendar.Colors = maps.Clone(s.Calendar.Colors)
 	s.Wake = s.Wake.Clone()
 	s.Cast = s.Cast.Clone()
 	s.Camera = s.Camera.Clone()

@@ -104,3 +104,13 @@ func TestSectionsReachTheSharedFields(t *testing.T) {
 		t.Error("the write did not reach the file")
 	}
 }
+
+func TestSharedCloneOwnsCalendarColors(t *testing.T) {
+	original := DefaultShared()
+	original.Calendar.Colors = map[string]string{"calendar.synthetic": "#123456"}
+	copy := original.Clone()
+	copy.Calendar.Colors["calendar.synthetic"] = "#abcdef"
+	if original.Calendar.Colors["calendar.synthetic"] != "#123456" {
+		t.Fatal("calendar snapshot changed stored colors")
+	}
+}
