@@ -385,6 +385,9 @@ func (m *Stream) run(ctx context.Context, t *track, url string) error {
 		return err
 	}
 
+	// Radio servers may serve only a short clip to Go's generic client.
+	// Send an honest, device-independent player identity across redirects.
+	req.Header.Set("User-Agent", "libcountertop")
 	req.Header.Set("Icy-MetaData", "0")
 	watchRequest := time.AfterFunc(stall, giveUp)
 	resp, err := fetch.Client(0).Do(req)
