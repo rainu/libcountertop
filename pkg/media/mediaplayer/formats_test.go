@@ -12,6 +12,9 @@ func TestNativeFormatsBypassRegularConversionButKeepAnnouncements(t *testing.T) 
 	}
 	got := formats(48000, 2, true)
 	if len(got) != 1 || got[0] != base[1] || !got[0].Announcement {
-		t.Fatal("native playback must have no default transcoding target, while preserving WAV announcements", got)
+		t.Fatal(
+			"native playback must have no default transcoding target, while preserving WAV announcements",
+			got,
+		)
 	}
 }

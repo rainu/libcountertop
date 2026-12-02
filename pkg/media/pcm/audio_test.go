@@ -84,7 +84,7 @@ func TestRegularWAVRedirectAndMisleadingMIME(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "audio/mpeg")
-		w.Write(raw)
+		_, _ = w.Write(raw)
 	}))
 	defer srv.Close()
 	out := &testSink{}
@@ -130,7 +130,7 @@ func TestStopAndReplacementCancelPendingHTTP(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("stop did not cancel")
 	}
-	m.Close()
+	_ = m.Close()
 }
 
 func TestNativeAudioMatrix(t *testing.T) {
@@ -150,14 +150,16 @@ func TestNativeAudioMatrix(t *testing.T) {
 			}
 			// Missing and misleading MIME must not determine compressed format.
 			for _, mime := range []string{"", "application/octet-stream", "audio/wav"} {
-				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					if r.URL.Path == "/redirect" {
-						http.Redirect(w, r, "/audio", 302)
-						return
-					}
-					w.Header()["Content-Type"] = []string{mime}
-					w.Write(raw)
-				}))
+				srv := httptest.NewServer(
+					http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						if r.URL.Path == "/redirect" {
+							http.Redirect(w, r, "/audio", 302)
+							return
+						}
+						w.Header()["Content-Type"] = []string{mime}
+						_, _ = w.Write(raw)
+					}),
+				)
 				out := &testSink{}
 				m := New(Options{Sink: out, Arbitration: testArb{}, NativeAudio: helper})
 				ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
@@ -194,7 +196,10 @@ func TestNativeAudioRejectsDamageAndReaps(t *testing.T) {
 }
 
 func TestWAVHeaderBounded(t *testing.T) {
-	if err := Header(bufio.NewReader(bytes.NewReader(wave(fmtChunk(2, 48000, 16), nil))), Format{48000, 2}); err != nil {
+	if err := Header(
+		bufio.NewReader(bytes.NewReader(wave(fmtChunk(2, 48000, 16), nil))),
+		Format{48000, 2},
+	); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -284,7 +289,7 @@ func TestNativeAudioStallFailsWithoutRetry(t *testing.T) {
 	var requests atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
-		w.Write([]byte("ID3 followed by a stalled stream"))
+		_, _ = w.Write([]byte("ID3 followed by a stalled stream"))
 		w.(http.Flusher).Flush()
 		<-r.Context().Done()
 	}))
