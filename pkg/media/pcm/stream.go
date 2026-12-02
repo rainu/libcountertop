@@ -385,7 +385,10 @@ func (m *Stream) run(ctx context.Context, t *track, url string) error {
 		return err
 	}
 
+	req.Header.Set("Icy-MetaData", "0")
+	watchRequest := time.AfterFunc(stall, giveUp)
 	resp, err := fetch.Client(0).Do(req)
+	watchRequest.Stop()
 	if err != nil {
 		return err
 	}
@@ -395,9 +398,40 @@ func (m *Stream) run(ctx context.Context, t *track, url string) error {
 		return fmt.Errorf("%s: %s", url, resp.Status)
 	}
 
-	body := bufio.NewReaderSize(resp.Body, chunk)
+	source, err := icy(resp.Body, resp.Header.Get("icy-metaint"))
+	if err != nil {
+		return err
+	}
+	body := bufio.NewReaderSize(source, chunk)
 	watchHeader := time.AfterFunc(stall, giveUp)
-	err = Header(body, Format{Rate: m.options.Rate, Channels: m.options.Channels})
+	head, err := body.Peek(12)
+	var audio io.Reader = body
+	wave := err == nil && string(head[:4]) == "RIFF" && string(head[8:12]) == "WAVE"
+	native := m.options.NativeAudio != "" && m.options.Rate == 48000 && m.options.Channels == 2
+	// Retain the zero-process path for canonical HA PCM. Other WAV encodings
+	// and extra-chunk layouts can use the native decoder without consuming bytes.
+	direct := wave && !native
+	if wave && native {
+		h, e := body.Peek(36)
+		direct = e == nil && string(h[12:16]) == "fmt " &&
+			binary.LittleEndian.Uint32(h[16:20]) >= 16 &&
+			binary.LittleEndian.Uint16(h[20:22]) == 1 &&
+			binary.LittleEndian.Uint16(h[22:24]) == 2 &&
+			binary.LittleEndian.Uint32(h[24:28]) == 48000 &&
+			binary.LittleEndian.Uint16(h[34:36]) == 16
+	}
+	if direct {
+		err = Header(body, Format{Rate: m.options.Rate, Channels: m.options.Channels})
+	} else if native {
+		var dec *nativePCM
+		dec, err = openNativePCM(fetchCtx, m.options.NativeAudio, readCloser{body, resp.Body})
+		if err == nil {
+			defer dec.Close()
+			audio = dec
+		}
+	} else if err == nil {
+		err = fmt.Errorf("unsupported audio stream")
+	}
 	watchHeader.Stop()
 	if err != nil {
 		return err
@@ -410,7 +444,7 @@ func (m *Stream) run(ctx context.Context, t *track, url string) error {
 		}
 
 		watchdog := time.AfterFunc(stall, giveUp)
-		n, err := io.ReadFull(body, buf)
+		n, err := io.ReadFull(audio, buf)
 		watchdog.Stop()
 
 		frame := m.options.Channels * 2
@@ -610,6 +644,8 @@ type Arbitration interface {
 	Owns(Producer) bool
 }
 type Options struct {
+	// NativeAudio optionally enables the installed 48 kHz stereo decoder.
+	NativeAudio    string
 	Sink           Sink
 	Arbitration    Arbitration
 	Rate, Channels int

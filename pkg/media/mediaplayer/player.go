@@ -29,6 +29,7 @@ type Volume interface {
 }
 
 type Options[P Speaker] struct {
+	NativeAudio    string
 	Media          pcm.Sink
 	Sound          *sound.Driver[P]
 	Rate, Channels int
@@ -68,6 +69,18 @@ func Formats(rate, channels int) []esphome.MediaFormat {
 	}
 }
 
+// Home Assistant proxies every URL to the FIRST default format, even if the
+// source already matches another advertised format. Native audio accepts source
+// bytes directly: omit default conversion targets, retaining the existing WAV
+// announcement target. This is not a codec-capability enumeration.
+func formats(rate, channels int, native bool) []esphome.MediaFormat {
+	out := Formats(rate, channels)
+	if native && rate == 48000 && channels == 2 {
+		return out[1:]
+	}
+	return out
+}
+
 func New[P Speaker](o Options[P]) *Player[P] {
 	p := &Player[P]{
 		mp: &esphome.MediaPlayer{
@@ -81,7 +94,7 @@ func New[P Speaker](o Options[P]) *Player[P] {
 				esphome.MediaPlayerFeaturePause |
 				esphome.MediaPlayerFeatureStop |
 				esphome.MediaPlayerFeatureAnnounce,
-			SupportedFormats: Formats(o.Rate, o.Channels),
+			SupportedFormats: formats(o.Rate, o.Channels, o.NativeAudio != ""),
 			SupportsPause:    true,
 		},
 		title: &esphome.TextSensor{Base: esphome.Base{
@@ -110,6 +123,7 @@ func New[P Speaker](o Options[P]) *Player[P] {
 	p.mp.OnCommand = p.command
 	p.stream = pcm.New(pcm.Options{
 		Sink:        o.Media,
+		NativeAudio: o.NativeAudio,
 		Rate:        o.Rate,
 		Channels:    o.Channels,
 		Changed:     p.Changed,
