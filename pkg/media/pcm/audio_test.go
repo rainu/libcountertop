@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -300,7 +301,8 @@ func TestNativeAudioStallFailsWithoutRetry(t *testing.T) {
 	defer cancel()
 	start := time.Now()
 	err := runTest(m, ctx, srv.URL)
-	if err == nil || !strings.Contains(err.Error(), "nothing arrived") {
+	var failure *Failure
+	if !errors.As(err, &failure) || failure.Code != "network_error" {
 		t.Fatalf("stall: %v", err)
 	}
 	if time.Since(start) > stall+3*time.Second {

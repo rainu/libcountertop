@@ -3,7 +3,6 @@ package pcm
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"os/exec"
 	"sync"
@@ -28,12 +27,12 @@ func openNativePCM(ctx context.Context, helper string, source io.ReadCloser) (*n
 	output, err := cmd.StdoutPipe()
 	if err != nil {
 		cancel()
-		return nil, fmt.Errorf("audio decoder unavailable")
+		return nil, &Failure{Code: "decoder_unavailable", Message: "Audio decoder is unavailable."}
 	}
 	if err = cmd.Start(); err != nil {
 		cancel()
 		output.Close()
-		return nil, fmt.Errorf("audio decoder unavailable")
+		return nil, &Failure{Code: "decoder_unavailable", Message: "Audio decoder is unavailable."}
 	}
 	return &nativePCM{cmd: cmd, output: output, source: source, cancel: cancel}, nil
 }
@@ -50,7 +49,7 @@ func (d *nativePCM) Read(p []byte) (int, error) {
 	n, err := d.output.Read(p)
 	if errors.Is(err, io.EOF) {
 		if d.reap() != nil {
-			return n, fmt.Errorf("audio decode failed")
+			return n, &Failure{Code: "decode_error", Message: "Unsupported or damaged media, or audio decoder failure."}
 		}
 	}
 	return n, err

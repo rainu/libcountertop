@@ -120,7 +120,7 @@ func New[P Speaker](o Options[P]) *Player[P] {
 		}),
 	}
 	p.queue = &queue[P]{p: p}
-	p.mp.OnCommand = p.command
+	p.mp.OnCommand = func(c esphome.MediaCommand) { p.Command(c) }
 	p.stream = pcm.New(pcm.Options{
 		Sink:        o.Media,
 		NativeAudio: o.NativeAudio,
@@ -144,17 +144,18 @@ func (p *Player[P]) Start(ctx context.Context) { p.stream.Start(ctx) }
 
 func (p *Player[P]) Close() error { return p.stream.Close() }
 
-func (p *Player[P]) command(c esphome.MediaCommand) {
+func (p *Player[P]) Command(c esphome.MediaCommand) string {
+	var requestID string
 	if c.HasVolume {
 		p.volume.SetVolume(c.Volume)
 		p.Changed()
 	}
 
 	if c.HasMediaURL && c.MediaURL != "" {
-		p.play(c.MediaURL, c.Announcement)
+		requestID = p.play(c.MediaURL, c.Announcement)
 	}
 	if !c.HasCommand {
-		return
+		return requestID
 	}
 
 	switch c.Command {
@@ -182,16 +183,17 @@ func (p *Player[P]) command(c esphome.MediaCommand) {
 			p.Unpause()
 		}
 	}
+	return requestID
 }
 
 // Home Assistant serves the url as WAV, at the card's rate for music and the pipeline's for an announcement.
-func (p *Player[P]) play(url string, announcement bool) {
+func (p *Player[P]) play(url string, announcement bool) string {
 	if announcement {
 		p.announce(url)
-		return
+		return ""
 	}
 	p.Began(p.queue)
-	p.stream.Play(url)
+	return p.stream.PlayRequest(url)
 }
 
 func (p *Player[P]) announce(url string) {
@@ -211,7 +213,7 @@ func (p *Player[P]) announce(url string) {
 		p.Sounding(false)
 
 		if err := claim.Err(); err != nil {
-			slog.Error("playing the announcement failed", "url", url, "err", err)
+			slog.Error("playing the announcement failed")
 		}
 	})
 }

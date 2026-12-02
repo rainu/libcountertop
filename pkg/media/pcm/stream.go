@@ -15,6 +15,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/ygelfand/libcountertop/pkg/audio/background"
 	"github.com/ygelfand/libcountertop/pkg/audio/ducking"
 	"github.com/ygelfand/libcountertop/pkg/audio/noise"
@@ -41,8 +43,9 @@ type Stream struct {
 
 	bg Arbitration
 
-	mu    sync.Mutex
-	track *track
+	mu      sync.Mutex
+	track   *track
+	history []*track
 
 	down   bool
 	paused bool
@@ -60,6 +63,7 @@ type track struct {
 	item   string
 	sounds []string
 	cancel context.CancelFunc
+	result Result
 }
 
 func New(options Options) *Stream {
@@ -118,26 +122,34 @@ func (m *Stream) Duck(on bool) {
 	m.write.Unlock()
 }
 
-func (m *Stream) Play(url string) {
+// Play retains the existing fire-and-forget API.
+func (m *Stream) Play(url string) { m.PlayRequest(url) }
+
+// PlayRequest returns an acceptance receipt, never a playback-success claim.
+func (m *Stream) PlayRequest(url string) string {
 	if m == nil {
-		slog.Warn("asked to play media with no speaker", "url", url)
-		return
+		slog.Warn("asked to play media with no speaker")
+		return ""
 	}
 
-	t, ctx := m.start(&track{item: url})
+	t, ctx := m.start(&track{item: url, result: Result{RequestID: uuid.NewString(), State: "starting"}})
 	if t == nil {
-		return
+		return ""
 	}
-	slog.Info("playing media", "url", url)
+	slog.Info("starting media")
 
 	safe.Go("media", func() {
 		defer m.workers.Done()
 		err := m.run(ctx, t, url)
-		if err != nil && ctx.Err() == nil {
-			slog.Error("playing media failed", "err", err)
+		if ctx.Err() != nil {
+			err = ctx.Err()
 		}
-		m.finished(t)
+		if err != nil && ctx.Err() == nil {
+			slog.Error("playing media failed", "reason", failureOf(err).Code)
+		}
+		m.finished(t, err)
 	})
+	return t.result.RequestID
 }
 
 func (m *Stream) PlayNoise(sounds ...string) {
@@ -164,7 +176,7 @@ func (m *Stream) PlayNoise(sounds ...string) {
 		if ctx.Err() == nil {
 			slog.Error("playing noise failed", "err", err)
 		}
-		m.finished(t)
+		m.finished(t, err)
 	})
 }
 
@@ -192,6 +204,15 @@ func (m *Stream) start(t *track) (*track, context.Context) {
 	ctx, cancel := context.WithCancel(m.parent)
 	t.cancel = cancel
 	previous := m.track
+	if previous != nil {
+		m.endResult(previous, "stopped", "superseded", nil)
+	}
+	if t.result.RequestID != "" {
+		m.history = append(m.history, t)
+		if len(m.history) > resultLimit {
+			m.history = m.history[len(m.history)-resultLimit:]
+		}
+	}
 	m.track, m.paused, m.rewind = t, false, nil
 	m.workers.Add(1)
 	m.regate()
@@ -248,6 +269,9 @@ func (m *Stream) Stop() {
 
 	m.mu.Lock()
 	t := m.track
+	if t != nil {
+		m.endResult(t, "stopped", "stopped", nil)
+	}
 	m.track, m.paused, m.rewind = nil, false, nil
 	m.unblock()
 	m.mu.Unlock()
@@ -354,11 +378,22 @@ func (m *Stream) replay() {
 	m.out.Play(back)
 }
 
-func (m *Stream) finished(t *track) {
+func (m *Stream) finished(t *track, err error) {
 	m.mu.Lock()
 	if m.track != t {
 		m.mu.Unlock()
 		return
+	}
+	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			m.endResult(t, "stopped", "cancelled", nil)
+		} else {
+			m.endResult(t, "failed", "", failureOf(err))
+		}
+	} else if t.result.Frames == 0 && t.result.RequestID != "" {
+		m.endResult(t, "failed", "", &Failure{Code: "unavailable_media", Message: "Media contained no playable audio."})
+	} else {
+		m.endResult(t, "stopped", "completed", nil)
 	}
 	m.track, m.paused, m.rewind = nil, false, nil
 	m.unblock()
@@ -366,7 +401,7 @@ func (m *Stream) finished(t *track) {
 
 	m.bg.Gave(m)
 
-	slog.Info("media finished", "item", t.item)
+	slog.Info("media finished")
 	m.changed()
 }
 
@@ -398,12 +433,14 @@ func (m *Stream) run(ctx context.Context, t *track, url string) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("%s: %s", url, resp.Status)
+		return &Failure{Code: "http_error", Message: "Media server returned an HTTP error.", HTTPStatus: resp.StatusCode}
 	}
 
-	source, err := icy(resp.Body, resp.Header.Get("icy-metaint"))
+	m.stage(t, "buffering")
+	transport := &mediaReader{ReadCloser: resp.Body}
+	source, err := icy(transport, resp.Header.Get("icy-metaint"))
 	if err != nil {
-		return err
+		return &Failure{Code: "decode_error", Message: "Invalid audio stream metadata."}
 	}
 	body := bufio.NewReaderSize(source, chunk)
 	watchHeader := time.AfterFunc(stall, giveUp)
@@ -427,7 +464,7 @@ func (m *Stream) run(ctx context.Context, t *track, url string) error {
 		err = Header(body, Format{Rate: m.options.Rate, Channels: m.options.Channels})
 	} else if native {
 		var dec *nativePCM
-		dec, err = openNativePCM(fetchCtx, m.options.NativeAudio, readCloser{body, resp.Body})
+		dec, err = openNativePCM(fetchCtx, m.options.NativeAudio, readCloser{body, transport})
 		if err == nil {
 			defer dec.Close()
 			audio = dec
@@ -437,7 +474,13 @@ func (m *Stream) run(ctx context.Context, t *track, url string) error {
 	}
 	watchHeader.Stop()
 	if err != nil {
-		return err
+		if fetchCtx.Err() != nil {
+			return &Failure{Code: "network_error", Message: "Media request timed out."}
+		}
+		if transport.failure() != nil {
+			return transport.failure()
+		}
+		return failureOf(err)
 	}
 
 	buf := make([]byte, chunk)
@@ -454,12 +497,15 @@ func (m *Stream) run(ctx context.Context, t *track, url string) error {
 		if n >= frame {
 			m.feed(t, buf[:n-n%frame])
 		}
+		if transport.failure() != nil {
+			return transport.failure()
+		}
 		switch {
 		case err == nil:
 		case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
 			return m.settle(ctx)
 		case fetchCtx.Err() != nil && ctx.Err() == nil:
-			return fmt.Errorf("nothing arrived for %s", stall)
+			return &Failure{Code: "network_error", Message: "Media stream timed out."}
 		default:
 			return err
 		}
@@ -552,6 +598,14 @@ func (m *Stream) queue(t *track, samples []int16) {
 
 	m.attenuate(samples)
 	m.out.Play(samples)
+	m.mu.Lock()
+	if m.track == t {
+		t.result.Frames += int64(len(samples) / m.options.Channels)
+		if t.result.State != "playing" {
+			t.result.State = "playing"
+		}
+	}
+	m.mu.Unlock()
 }
 
 func (m *Stream) Requeue() {
