@@ -76,7 +76,7 @@ const youtubeAccountJS = `JSON.stringify((()=>{
  if(location.hostname!=="www.youtube.com" || !location.pathname.startsWith("/tv")) return {};
  const account=document.querySelector("ytlr-guide-account-entry-renderer")?.__instance?.props?.data;
  const entry=[...document.querySelectorAll("ytlr-guide-entry-renderer")].find(e=>e.__instance?.props?.data?.navigationEndpoint?.signalNavigationEndpoint?.signal==="ACCOUNT_SETTINGS");
- const signedIn=!!account?.navigationEndpoint?.browseEndpoint;
+ const signedIn=!!account?.navigationEndpoint?.browseEndpoint||account?.navigationEndpoint?.signalNavigationEndpoint?.signal==="ACCOUNT_SETTINGS";
  const signIn=!signedIn&&!!entry;
  const t=document.querySelector("ytlr-url-sign-in-renderer")?.innerText||"";
  const m=t.includes("yt.be/activate")?t.match(/\b[A-Z0-9]{3,5}(?:-[A-Z0-9]{3,5}){1,3}\b/):null;
@@ -88,7 +88,8 @@ const youtubeAccountJS = `JSON.stringify((()=>{
 // this once per navigation, and only for an explicit connect operation.
 const youtubeConnectJS = `(()=>{
  if(location.hostname!=="www.youtube.com" || !location.pathname.startsWith("/tv")) return false;
- if(document.querySelector("ytlr-guide-account-entry-renderer")?.__instance?.props?.data?.navigationEndpoint?.browseEndpoint) return false;
+ const account=document.querySelector("ytlr-guide-account-entry-renderer")?.__instance?.props?.data;
+ if(account?.navigationEndpoint?.browseEndpoint||account?.navigationEndpoint?.signalNavigationEndpoint?.signal==="ACCOUNT_SETTINGS") return false;
  const e=[...document.querySelectorAll("ytlr-guide-entry-renderer")].find(e=>e.__instance?.props?.data?.navigationEndpoint?.signalNavigationEndpoint?.signal==="ACCOUNT_SETTINGS");
  if(typeof e?.__instance?.props?.onSelect!=="function") return false;
  e.__instance.props.onSelect();
@@ -134,6 +135,17 @@ func youtubeNavigationFailed(raw json.RawMessage) bool {
 	return json.Unmarshal(raw, &nav) != nil || nav.ErrorText != ""
 }
 
+const youtubeCheckLimit = 20 * time.Second
+const youtubeStatusUnknown = "YouTube sign-in status could not be confirmed. Check again; your saved sign-in is unchanged."
+
+func checkedAccountState(p youtubeAccountProbe, linking bool, until, opened, now time.Time) YouTubeConnection {
+	s := accountState(p, linking, until, now)
+	if s.State == "checking" && !now.Before(opened.Add(youtubeCheckLimit)) {
+		return YouTubeConnection{State: "error", Error: youtubeStatusUnknown}
+	}
+	return s
+}
+
 func (a *YouTubeAccount) Run(ctx context.Context) {
 	var page *engine.Page
 	var linking, initiated bool
@@ -150,7 +162,8 @@ func (a *YouTubeAccount) Run(ctx context.Context) {
 	open := func() {
 		closePage()
 		a.set(YouTubeConnection{State: "checking"})
-		bounded, cancel := context.WithTimeout(ctx, 25*time.Second)
+		opened = time.Now()
+		bounded, cancel := context.WithTimeout(ctx, youtubeCheckLimit)
 		defer cancel()
 		p, err := a.host.Open(bounded, "youtube-account")
 		if err != nil {
@@ -182,7 +195,6 @@ func (a *YouTubeAccount) Run(ctx context.Context) {
 			}
 		}
 		initiated = false
-		opened = time.Now()
 		failures = youtubeProbeHealth{}
 	}
 	open()
@@ -195,6 +207,9 @@ func (a *YouTubeAccount) Run(ctx context.Context) {
 		case action := <-a.commands:
 			switch action {
 			case "connect", "refresh":
+				if a.Snapshot().State == "checking" {
+					continue
+				}
 				linking = action == "connect"
 				until = time.Time{}
 				code = ""
@@ -261,7 +276,8 @@ func (a *YouTubeAccount) Run(ctx context.Context) {
 				}
 				open()
 			}
-		case now := <-tick.C:
+		case <-tick.C:
+			now := time.Now()
 			if page == nil {
 				continue
 			}
@@ -332,7 +348,7 @@ func (a *YouTubeAccount) Run(ctx context.Context) {
 				)
 				continue
 			}
-			s := accountState(p, linking, until, now)
+			s := checkedAccountState(p, linking, until, opened, now)
 			if s.State == "connected" {
 				linking = false
 				until = time.Time{}
@@ -341,13 +357,6 @@ func (a *YouTubeAccount) Run(ctx context.Context) {
 			if s.State == "expired" || s.State == "error" {
 				closePage()
 				linking = false
-			}
-			if s.State == "checking" && now.Sub(opened) > 90*time.Second {
-				closePage()
-				s = YouTubeConnection{
-					State: "error",
-					Error: "YouTube did not finish loading. Try again.",
-				}
 			}
 			a.set(s)
 		}

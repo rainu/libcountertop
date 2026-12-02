@@ -106,6 +106,16 @@ try {
   assert.equal(await accountPage.evaluate(()=>!!document.querySelector("video")),false);
   assert.ok(!JSON.stringify(connected).includes("Synthetic"));
  }
+ // Live post-activation variant: the dedicated account renderer uses a
+ // signal endpoint, unlike the browse endpoint used by the earlier fixture.
+ await accountPage.evaluate(()=>{
+  document.querySelector("ytlr-guide-account-entry-renderer").__instance={props:{data:{navigationEndpoint:{signalNavigationEndpoint:{signal:"ACCOUNT_SETTINGS"}},hasUnlimitedEntitlement:true}}};
+ });
+ const afterLogin=await accountPage.evaluate(script=>JSON.parse((0,eval)(script)),query);
+ assert.equal(afterLogin.signedIn,true);
+ assert.equal(afterLogin.premium,true);
+ assert.equal(afterLogin.signIn,false);
+ assert.equal(await accountPage.evaluate(()=>youtubeTVReady()),true);
  await accountPage.close();
  console.log("PASS YouTube service placement, activation, cancel, expiry/retry, Premium, sign-out confirmation and mobile width");
  // The TV bridge drives a real HTML media element, never external services.

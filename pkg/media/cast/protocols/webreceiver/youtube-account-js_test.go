@@ -2,8 +2,10 @@ package webreceiver
 
 import (
 	"encoding/json"
+	"fmt"
 	"github.com/dop251/goja"
 	"testing"
+	"time"
 )
 
 func accountFixture(t *testing.T, setup string) *goja.Runtime {
@@ -99,5 +101,27 @@ func TestYouTubeBrowserErrorPageIsNotCodeTimeout(t *testing.T) {
 	p := probeFixture(t, vm)
 	if !p.LoadFailed || p.SignedIn || p.Code != "" {
 		t.Fatal("browser error page treated as pending activation")
+	}
+}
+
+func TestYouTubeAuthenticatedSignalAccountSurvivesStatusRefresh(t *testing.T) {
+	for _, premium := range []bool{false, true} {
+		vm := accountFixture(t, fmt.Sprintf(`account={__instance:{props:{data:{navigationEndpoint:{signalNavigationEndpoint:{signal:"ACCOUNT_SETTINGS"}},hasUnlimitedEntitlement:%t}}}};entries=[anonymous()]`, premium))
+		p := probeFixture(t, vm)
+		if !p.SignedIn || p.SignIn || p.Premium != premium {
+			t.Fatal("authenticated signal account classified as unknown")
+		}
+		v, err := vm.RunString(youtubeConnectJS)
+		if err != nil || v.ToBoolean() {
+			t.Fatal("authenticated account opened sign-in")
+		}
+		n, _ := vm.RunString("selected")
+		if n.ToInteger() != 0 {
+			t.Fatal("authenticated account action invoked")
+		}
+		s := checkedAccountState(p, false, time.Time{}, time.Unix(1, 0), time.Unix(100, 0))
+		if s.State != "connected" || s.Error != "" {
+			t.Fatal("refresh lost authenticated status")
+		}
 	}
 }

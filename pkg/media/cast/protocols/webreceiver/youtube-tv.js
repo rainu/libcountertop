@@ -10,7 +10,8 @@
  window.youtubeTVReady=()=>{
   if(location.hostname!=="www.youtube.com"||!location.pathname.startsWith("/tv")||document.readyState==="loading")return false;
   // Recommendation/channel avatars are not account authentication.
-  return !!document.querySelector("ytlr-guide-account-entry-renderer")?.__instance?.props?.data?.navigationEndpoint?.browseEndpoint;
+  const account=document.querySelector("ytlr-guide-account-entry-renderer")?.__instance?.props?.data;
+  return !!account?.navigationEndpoint?.browseEndpoint||account?.navigationEndpoint?.signalNavigationEndpoint?.signal==="ACCOUNT_SETTINGS";
  };
  window.youtubeTVLoad=(id,start,play)=>{
   window.__youtubeTVRequest={id,start,play,at:Date.now(),lastRoute:Date.now(),routes:1};
