@@ -72,26 +72,42 @@ func (a *YouTubeAccount) Command(action string) error {
 
 // The query intentionally returns no account names, IDs, cookies or tokens.
 const youtubeAccountJS = `JSON.stringify((()=>{
+ if(location.protocol==="chrome-error:") return {loadFailed:true};
  if(location.hostname!=="www.youtube.com" || !location.pathname.startsWith("/tv")) return {};
- const av=document.querySelector("ytlr-avatar-lockup")?.__instance?.props||{};
- const title=av.title;
- const label=typeof title==="string"?title:Array.isArray(title?.runs)?title.runs.map(r=>typeof r?.text==="string"?r.text:"").join(""):typeof title?.simpleText==="string"?title.simpleText:"";
- const signIn=/^(sign in|anmelden|accedi|đăng nhập|guest|gast|ospite|khách)$/i.test(label.trim());
- const signedIn=!!label&&!signIn;
- const logo=document.querySelector("ytlr-logo-entity");
- const t=document.body?.innerText||"";
+ const account=document.querySelector("ytlr-guide-account-entry-renderer")?.__instance?.props?.data;
+ const entry=[...document.querySelectorAll("ytlr-guide-entry-renderer")].find(e=>e.__instance?.props?.data?.navigationEndpoint?.signalNavigationEndpoint?.signal==="ACCOUNT_SETTINGS");
+ const signedIn=!!account?.navigationEndpoint?.browseEndpoint||account?.navigationEndpoint?.signalNavigationEndpoint?.signal==="ACCOUNT_SETTINGS";
+ const signIn=!signedIn&&!!entry;
+ const t=document.querySelector("ytlr-url-sign-in-renderer")?.innerText||"";
  const m=t.includes("yt.be/activate")?t.match(/\b[A-Z0-9]{3,5}(?:-[A-Z0-9]{3,5}){1,3}\b/):null;
- return {signedIn,signIn,premium:signedIn&&!!logo&&/premium/i.test(logo.outerHTML),code:m?m[0]:""};
+ return {signedIn,signIn,premium:signedIn&&account.hasUnlimitedEntitlement===true,code:m?m[0]:""};
 })())`
 
+// Invoke only the first-party guide's anonymous account action, never a
+// recommendation avatar or an authenticated account menu. The worker calls
+// this once per navigation, and only for an explicit connect operation.
+const youtubeConnectJS = `(()=>{
+ if(location.hostname!=="www.youtube.com" || !location.pathname.startsWith("/tv")) return false;
+ const account=document.querySelector("ytlr-guide-account-entry-renderer")?.__instance?.props?.data;
+ if(account?.navigationEndpoint?.browseEndpoint||account?.navigationEndpoint?.signalNavigationEndpoint?.signal==="ACCOUNT_SETTINGS") return false;
+ const e=[...document.querySelectorAll("ytlr-guide-entry-renderer")].find(e=>e.__instance?.props?.data?.navigationEndpoint?.signalNavigationEndpoint?.signal==="ACCOUNT_SETTINGS");
+ if(typeof e?.__instance?.props?.onSelect!=="function") return false;
+ e.__instance.props.onSelect();
+ return true;
+})()`
+
 type youtubeAccountProbe struct {
-	SignedIn bool   `json:"signedIn"`
-	SignIn   bool   `json:"signIn"`
-	Premium  bool   `json:"premium"`
-	Code     string `json:"code"`
+	SignedIn   bool   `json:"signedIn"`
+	LoadFailed bool   `json:"loadFailed"`
+	SignIn     bool   `json:"signIn"`
+	Premium    bool   `json:"premium"`
+	Code       string `json:"code"`
 }
 
 func accountState(p youtubeAccountProbe, linking bool, until, now time.Time) YouTubeConnection {
+	if p.LoadFailed {
+		return YouTubeConnection{State: "error", Error: "YouTube could not load. Check the network and try again."}
+	}
 	if p.SignedIn {
 		return YouTubeConnection{State: "connected", Premium: p.Premium}
 	}
@@ -112,9 +128,27 @@ func accountState(p youtubeAccountProbe, linking bool, until, now time.Time) You
 	return YouTubeConnection{State: "checking"}
 }
 
+// CDP can report navigation failure in a successful protocol response. Never
+// expose errorText: it may contain a private URL or other browser details.
+func youtubeNavigationFailed(raw json.RawMessage) bool {
+	var nav struct{ ErrorText string }
+	return json.Unmarshal(raw, &nav) != nil || nav.ErrorText != ""
+}
+
+const youtubeCheckLimit = 20 * time.Second
+const youtubeStatusUnknown = "YouTube sign-in status could not be confirmed. Check again; your saved sign-in is unchanged."
+
+func checkedAccountState(p youtubeAccountProbe, linking bool, until, opened, now time.Time) YouTubeConnection {
+	s := accountState(p, linking, until, now)
+	if s.State == "checking" && !now.Before(opened.Add(youtubeCheckLimit)) {
+		return YouTubeConnection{State: "error", Error: youtubeStatusUnknown}
+	}
+	return s
+}
+
 func (a *YouTubeAccount) Run(ctx context.Context) {
 	var page *engine.Page
-	var linking bool
+	var linking, initiated bool
 	var until, opened time.Time
 	var code string
 	var failures youtubeProbeHealth
@@ -128,7 +162,8 @@ func (a *YouTubeAccount) Run(ctx context.Context) {
 	open := func() {
 		closePage()
 		a.set(YouTubeConnection{State: "checking"})
-		bounded, cancel := context.WithTimeout(ctx, 25*time.Second)
+		opened = time.Now()
+		bounded, cancel := context.WithTimeout(ctx, youtubeCheckLimit)
 		defer cancel()
 		p, err := a.host.Open(bounded, "youtube-account")
 		if err != nil {
@@ -150,15 +185,16 @@ func (a *YouTubeAccount) Run(ctx context.Context) {
 			{"Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": "setInterval(()=>{for(const v of document.querySelectorAll('video,audio'))v.pause()},250)"}},
 			{"Page.navigate", map[string]any{"url": "https://www.youtube.com/tv"}},
 		} {
-			if _, err = page.Request(bounded, call.method, call.params); err != nil {
+			raw, err := page.Request(bounded, call.method, call.params)
+			if err != nil || (call.method == "Page.navigate" && youtubeNavigationFailed(raw)) {
 				closePage()
 				a.set(
-					YouTubeConnection{State: "error", Error: "Could not open YouTube. Try again."},
+					YouTubeConnection{State: "error", Error: "YouTube could not load. Check the network and try again."},
 				)
 				return
 			}
 		}
-		opened = time.Now()
+		initiated = false
 		failures = youtubeProbeHealth{}
 	}
 	open()
@@ -171,6 +207,9 @@ func (a *YouTubeAccount) Run(ctx context.Context) {
 		case action := <-a.commands:
 			switch action {
 			case "connect", "refresh":
+				if a.Snapshot().State == "checking" {
+					continue
+				}
 				linking = action == "connect"
 				until = time.Time{}
 				code = ""
@@ -237,7 +276,8 @@ func (a *YouTubeAccount) Run(ctx context.Context) {
 				}
 				open()
 			}
-		case now := <-tick.C:
+		case <-tick.C:
+			now := time.Now()
 			if page == nil {
 				continue
 			}
@@ -280,6 +320,18 @@ func (a *YouTubeAccount) Run(ctx context.Context) {
 				continue
 			}
 			failures.alive(now, nil)
+			if linking && !initiated && p.SignIn && !p.SignedIn && p.Code == "" {
+				bounded, cancel := context.WithTimeout(ctx, 3*time.Second)
+				raw, err := page.Request(bounded, "Runtime.evaluate", map[string]any{
+					"expression": youtubeConnectJS, "returnByValue": true,
+				})
+				cancel()
+				var started struct{ Result struct{ Value bool } }
+				if err == nil && json.Unmarshal(raw, &started) == nil {
+					initiated = started.Result.Value
+				}
+			}
+
 			// A code is an instruction to authorize, never evidence of a connection.
 			if linking && p.Code != "" && p.Code != code {
 				code = p.Code
@@ -296,22 +348,15 @@ func (a *YouTubeAccount) Run(ctx context.Context) {
 				)
 				continue
 			}
-			s := accountState(p, linking, until, now)
+			s := checkedAccountState(p, linking, until, opened, now)
 			if s.State == "connected" {
 				linking = false
 				until = time.Time{}
 				code = ""
 			}
-			if s.State == "expired" {
+			if s.State == "expired" || s.State == "error" {
 				closePage()
 				linking = false
-			}
-			if s.State == "checking" && now.Sub(opened) > 90*time.Second {
-				closePage()
-				s = YouTubeConnection{
-					State: "error",
-					Error: "YouTube did not finish loading. Try again.",
-				}
 			}
 			a.set(s)
 		}

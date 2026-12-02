@@ -9,9 +9,9 @@
  // Only classify readiness locally: never return an account label/identity.
  window.youtubeTVReady=()=>{
   if(location.hostname!=="www.youtube.com"||!location.pathname.startsWith("/tv")||document.readyState==="loading")return false;
-  const title=document.querySelector("ytlr-avatar-lockup")?.__instance?.props?.title;
-  const label=typeof title==="string"?title:Array.isArray(title?.runs)?title.runs.map(r=>typeof r?.text==="string"?r.text:"").join(""):typeof title?.simpleText==="string"?title.simpleText:"";
-  return !!label.trim()&&!/^(sign in|anmelden|accedi|đăng nhập|guest|gast|ospite|khách)$/i.test(label.trim());
+  // Recommendation/channel avatars are not account authentication.
+  const account=document.querySelector("ytlr-guide-account-entry-renderer")?.__instance?.props?.data;
+  return !!account?.navigationEndpoint?.browseEndpoint||account?.navigationEndpoint?.signalNavigationEndpoint?.signal==="ACCOUNT_SETTINGS";
  };
  window.youtubeTVLoad=(id,start,play)=>{
   window.__youtubeTVRequest={id,start,play,at:Date.now(),lastRoute:Date.now(),routes:1};
