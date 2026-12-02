@@ -72,6 +72,7 @@ func (a *YouTubeAccount) Command(action string) error {
 
 // The query intentionally returns no account names, IDs, cookies or tokens.
 const youtubeAccountJS = `JSON.stringify((()=>{
+ if(location.protocol==="chrome-error:") return {loadFailed:true};
  if(location.hostname!=="www.youtube.com" || !location.pathname.startsWith("/tv")) return {};
  const account=document.querySelector("ytlr-guide-account-entry-renderer")?.__instance?.props?.data;
  const entry=[...document.querySelectorAll("ytlr-guide-entry-renderer")].find(e=>e.__instance?.props?.data?.navigationEndpoint?.signalNavigationEndpoint?.signal==="ACCOUNT_SETTINGS");
@@ -95,13 +96,17 @@ const youtubeConnectJS = `(()=>{
 })()`
 
 type youtubeAccountProbe struct {
-	SignedIn bool   `json:"signedIn"`
-	SignIn   bool   `json:"signIn"`
-	Premium  bool   `json:"premium"`
-	Code     string `json:"code"`
+	SignedIn   bool   `json:"signedIn"`
+	LoadFailed bool   `json:"loadFailed"`
+	SignIn     bool   `json:"signIn"`
+	Premium    bool   `json:"premium"`
+	Code       string `json:"code"`
 }
 
 func accountState(p youtubeAccountProbe, linking bool, until, now time.Time) YouTubeConnection {
+	if p.LoadFailed {
+		return YouTubeConnection{State: "error", Error: "YouTube could not load. Check the network and try again."}
+	}
 	if p.SignedIn {
 		return YouTubeConnection{State: "connected", Premium: p.Premium}
 	}
@@ -120,6 +125,13 @@ func accountState(p youtubeAccountProbe, linking bool, until, now time.Time) You
 		return YouTubeConnection{State: "disconnected"}
 	}
 	return YouTubeConnection{State: "checking"}
+}
+
+// CDP can report navigation failure in a successful protocol response. Never
+// expose errorText: it may contain a private URL or other browser details.
+func youtubeNavigationFailed(raw json.RawMessage) bool {
+	var nav struct{ ErrorText string }
+	return json.Unmarshal(raw, &nav) != nil || nav.ErrorText != ""
 }
 
 func (a *YouTubeAccount) Run(ctx context.Context) {
@@ -160,10 +172,11 @@ func (a *YouTubeAccount) Run(ctx context.Context) {
 			{"Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": "setInterval(()=>{for(const v of document.querySelectorAll('video,audio'))v.pause()},250)"}},
 			{"Page.navigate", map[string]any{"url": "https://www.youtube.com/tv"}},
 		} {
-			if _, err = page.Request(bounded, call.method, call.params); err != nil {
+			raw, err := page.Request(bounded, call.method, call.params)
+			if err != nil || (call.method == "Page.navigate" && youtubeNavigationFailed(raw)) {
 				closePage()
 				a.set(
-					YouTubeConnection{State: "error", Error: "Could not open YouTube. Try again."},
+					YouTubeConnection{State: "error", Error: "YouTube could not load. Check the network and try again."},
 				)
 				return
 			}
@@ -325,7 +338,7 @@ func (a *YouTubeAccount) Run(ctx context.Context) {
 				until = time.Time{}
 				code = ""
 			}
-			if s.State == "expired" {
+			if s.State == "expired" || s.State == "error" {
 				closePage()
 				linking = false
 			}

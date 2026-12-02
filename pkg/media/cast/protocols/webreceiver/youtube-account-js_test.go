@@ -93,3 +93,11 @@ func TestYouTubeCodeIsScopedToFirstPartyActivationRenderer(t *testing.T) {
 		t.Fatal("off-origin code accepted")
 	}
 }
+
+func TestYouTubeBrowserErrorPageIsNotCodeTimeout(t *testing.T) {
+	vm := accountFixture(t, `location.protocol="chrome-error:"`)
+	p := probeFixture(t, vm)
+	if !p.LoadFailed || p.SignedIn || p.Code != "" {
+		t.Fatal("browser error page treated as pending activation")
+	}
+}

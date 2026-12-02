@@ -62,3 +62,22 @@ func TestYouTubeAccountAPIUsesPostAndNoStore(t *testing.T) {
 		t.Fatal("missing queued action")
 	}
 }
+
+func TestYouTubeNavigationAndCodeTimeoutAreDistinct(t *testing.T) {
+	for _, tc := range []struct {
+		raw    string
+		failed bool
+	}{
+		{`{"frameId":"synthetic"}`, false},
+		{`{"errorText":"net::ERR_NAME_NOT_RESOLVED"}`, true},
+		{"invalid", true},
+	} {
+		if youtubeNavigationFailed(json.RawMessage(tc.raw)) != tc.failed {
+			t.Fatal("navigation failure classification")
+		}
+	}
+	s := accountState(youtubeAccountProbe{LoadFailed: true}, true, time.Time{}, time.Now())
+	if s.State != "error" || s.Error != "YouTube could not load. Check the network and try again." || s.Code != "" {
+		t.Fatal("network failure confused with pending activation")
+	}
+}
