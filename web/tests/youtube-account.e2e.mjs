@@ -77,7 +77,7 @@ try {
  await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await page.close();
- // First-party labels are localized; none of these may claim authentication.
+ // Channel/recommendation avatars must never claim account authentication.
  const query=(await readFile(resolve(root,"pkg/media/cast/protocols/webreceiver/youtube-account.go"),"utf8")).match(/const youtubeAccountJS = \`([\s\S]*?)\`/)[1];
  const tvBridge=await readFile(resolve(root,"pkg/media/cast/protocols/webreceiver/youtube-tv.js"),"utf8");
  const accountPage=await browser.newPage();
@@ -92,6 +92,14 @@ try {
  }
  for(const title of ["Synthetic member",{runs:[{text:"Synthetic "},{text:"member"}]},{simpleText:"Synthetic member"}]){
   await accountPage.evaluate(title=>document.querySelector("ytlr-avatar-lockup").__instance={props:{title}},title);
+  await accountPage.evaluate(()=>document.querySelector("ytlr-guide-account-entry-renderer")?.remove());
+  assert.equal((await accountPage.evaluate(script=>JSON.parse((0,eval)(script)),query)).signedIn,false);
+  assert.equal(await accountPage.evaluate(()=>youtubeTVReady()),false);
+  await accountPage.evaluate(()=>{
+   let e=document.querySelector("ytlr-guide-account-entry-renderer");
+   if(!e){e=document.createElement("ytlr-guide-account-entry-renderer");document.body.append(e)}
+   e.__instance={props:{data:{navigationEndpoint:{browseEndpoint:{}},hasUnlimitedEntitlement:true}}};
+  });
   const connected=await accountPage.evaluate(script=>JSON.parse((0,eval)(script)),query);
   assert.equal(connected.signedIn,true);assert.equal(connected.premium,true);
   assert.equal(await accountPage.evaluate(()=>youtubeTVReady()),true);
