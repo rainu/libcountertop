@@ -193,7 +193,7 @@ func (p *Player[P]) play(url string, announcement bool) string {
 		return ""
 	}
 	p.Began(p.queue)
-	return p.stream.Play(url)
+	return p.stream.PlayRequest(url)
 }
 
 func (p *Player[P]) announce(url string) {

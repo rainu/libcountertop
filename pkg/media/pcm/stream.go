@@ -122,7 +122,11 @@ func (m *Stream) Duck(on bool) {
 	m.write.Unlock()
 }
 
-func (m *Stream) Play(url string) string {
+// Play retains the existing fire-and-forget API.
+func (m *Stream) Play(url string) { m.PlayRequest(url) }
+
+// PlayRequest returns an acceptance receipt, never a playback-success claim.
+func (m *Stream) PlayRequest(url string) string {
 	if m == nil {
 		slog.Warn("asked to play media with no speaker")
 		return ""

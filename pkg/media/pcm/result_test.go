@@ -39,7 +39,7 @@ func TestDelayedFailureHasReceiptAndNoPrivateURL(t *testing.T) {
 	defer srv.Close()
 	m := New(Options{Sink: &testSink{}, Arbitration: testArb{}})
 	defer m.Close()
-	id := m.Play(srv.URL + "/private-secret?token=credential")
+	id := m.PlayRequest(srv.URL + "/private-secret?token=credential")
 	<-entered
 	resultFor(t, m, id, "starting")
 	close(release)
@@ -79,7 +79,7 @@ func TestBufferingPlayingPauseCompletion(t *testing.T) {
 	defer srv.Close()
 	m := New(Options{Sink: &testSink{}, Arbitration: testArb{}})
 	defer m.Close()
-	id := m.Play(srv.URL)
+	id := m.PlayRequest(srv.URL)
 	<-header
 	resultFor(t, m, id, "buffering")
 	close(data)
@@ -102,7 +102,7 @@ func TestBufferingPlayingPauseCompletion(t *testing.T) {
 		w.Write(wave(fmtChunk(2, 48000, 16), []byte{1, 2, 3, 4}))
 	}))
 	defer finite.Close()
-	id = m.Play(finite.URL)
+	id = m.PlayRequest(finite.URL)
 	r = resultFor(t, m, id, "stopped")
 	if r.Reason != "completed" || r.Frames != 1 {
 		t.Fatal(r)
@@ -117,9 +117,9 @@ func TestReplacementCannotClobberNewRequest(t *testing.T) {
 	defer srv.Close()
 	m := New(Options{Sink: &testSink{}, Arbitration: testArb{}})
 	defer m.Close()
-	first := m.Play(srv.URL)
+	first := m.PlayRequest(srv.URL)
 	<-started
-	second := m.Play(srv.URL)
+	second := m.PlayRequest(srv.URL)
 	<-started
 	if first == second || first == "" {
 		t.Fatal("missing unique receipts")
@@ -137,7 +137,7 @@ func TestDecodeFailureEmptyAndNetworkAreSafe(t *testing.T) {
 	for _, body := range [][]byte{[]byte("ID3 secret unsupported source"), wave(fmtChunk(2, 48000, 16), nil)} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(body) }))
 		m := New(Options{Sink: &testSink{}, Arbitration: testArb{}})
-		id := m.Play(srv.URL)
+		id := m.PlayRequest(srv.URL)
 		r := resultFor(t, m, id, "failed")
 		if r.Error == nil || r.Frames != 0 {
 			t.Fatal(r)
@@ -150,7 +150,7 @@ func TestDecodeFailureEmptyAndNetworkAreSafe(t *testing.T) {
 	srv.Close()
 	m := New(Options{Sink: &testSink{}, Arbitration: testArb{}})
 	defer m.Close()
-	id := m.Play(u + "/secret")
+	id := m.PlayRequest(u + "/secret")
 	r := resultFor(t, m, id, "failed")
 	if r.Error.Code != "network_error" {
 		t.Fatal(r)
@@ -164,7 +164,7 @@ func TestResultHistoryBoundedCopiedAndShutdown(t *testing.T) {
 	defer srv.Close()
 	var id string
 	for i := 0; i < resultLimit+5; i++ {
-		id = m.Play(srv.URL)
+		id = m.PlayRequest(srv.URL)
 	}
 	if len(m.Snapshot().Recent) != resultLimit {
 		t.Fatal("unbounded history")
@@ -175,7 +175,7 @@ func TestResultHistoryBoundedCopiedAndShutdown(t *testing.T) {
 		t.Fatal(r)
 	}
 	m.Close()
-	if m.Play(srv.URL) != "" {
+	if m.PlayRequest(srv.URL) != "" {
 		t.Fatal("closed stream accepted request")
 	}
 }
@@ -189,7 +189,7 @@ func TestTruncatedHTTPBodyFailsAfterPlayback(t *testing.T) {
 	defer srv.Close()
 	m := New(Options{Sink: &testSink{}, Arbitration: testArb{}})
 	defer m.Close()
-	id := m.Play(srv.URL)
+	id := m.PlayRequest(srv.URL)
 	r := resultFor(t, m, id, "failed")
 	if r.Frames == 0 || r.Error.Code != "network_error" {
 		t.Fatal(r)
