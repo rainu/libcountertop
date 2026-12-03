@@ -49,6 +49,10 @@ else if(path.endsWith("/video/")){
   assert.equal(writes.at(-1).url,url);
   await page.getByRole("button",{name:"Stop",exact:true}).click();
  }
+ await page.getByLabel("Video or stream URL").fill("smb://media/first.mp4\nsmb://media/second.mp4");
+ await page.getByRole("button",{name:"Play on device",exact:true}).click();
+ assert.deepEqual(writes.at(-1),{action:"load",urls:["smb://media/first.mp4","smb://media/second.mp4"]});
+ await page.getByRole("button",{name:"Stop",exact:true}).click();
  state={...state,state:"error",error:"The owner does not allow this video in an embedded player"};
  await page.getByText(state.error,{exact:true}).waitFor();
  await page.getByRole("button",{name:"Stop",exact:true}).click();

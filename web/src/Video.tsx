@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Group, NumberInput, Paper, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Button, Group, NumberInput, Paper, Stack, Text, Textarea, Title } from "@mantine/core";
 import { api, type VideoState } from "./api";
 
 export function Video() {
@@ -16,7 +16,7 @@ export function Video() {
  },[]);
  const command=async(action:"load"|"play"|"pause"|"stop"|"seek")=>{
   setBusy(true);setError("");
-  try {await api.videoCommand({action,...(action==="load"?{url}:{}),...(action==="seek"?{position:Number(position)}:{})});setState(await api.video())}
+  try {await api.videoCommand({action,...(action==="load"?{...(url.includes("\n")?{urls:url.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}:{url:url.trim()})}:{}),...(action==="seek"?{position:Number(position)}:{})});setState(await api.video())}
   catch(e){setError(e instanceof Error?e.message:"Playback failed")}
   finally{setBusy(false)}
  };
@@ -27,11 +27,11 @@ export function Video() {
   <Paper withBorder p="md"><Stack>
    <form onSubmit={e=>{e.preventDefault();void command("load")}}>
     <Stack>
-     <TextInput label="Video or stream URL" placeholder="https://example.com/video.mp4" value={url} onChange={e=>setURL(e.currentTarget.value)} required type="url" autoComplete="off" />
+     <Textarea autosize minRows={2} maxRows={8} label="Video or stream URL" description="One URL for a video, or one URL per line for an ordered playlist (up to 100)." placeholder="https://example.com/video.mp4" value={url} onChange={e=>setURL(e.currentTarget.value)} required autoComplete="off" />
      <Button type="submit" loading={busy} disabled={!url.trim()}>Play on device</Button>
     </Stack>
    </form>
-   <Text size="sm" c="dimmed">Paste a YouTube or YouTube Music link to a video, song, podcast episode, Short or live stream, or a direct MP4 (H.264/AAC). Configure SMB under Connected services → SMB, then use smb://media/folder/video.mp4. YouTube uses its official player: manage your account under Connected services → YouTube. Eligible Premium benefits use the connected account; otherwise ads may play. Restricted content and playlists are not guaranteed. The device must be able to reach the URL.</Text>
+   <Text size="sm" c="dimmed">Paste a YouTube or YouTube Music link to a video, song, podcast episode, Short or live stream, or a direct MP4 (H.264/AAC). Configure SMB under Connected services → SMB, then use smb://media/folder/video.mp4. YouTube uses its official player: manage your account under Connected services → YouTube. Eligible Premium benefits use the connected account; otherwise ads may play. YouTube playlist-only links and restricted content are not supported. Multiple individual links play in the supplied order. Stop clears the queue; a new request replaces it. An unplayable item stops the queue with an error. The device must be able to reach the URL.</Text>
   </Stack></Paper>
   {(error||state.error)&&<Alert color="red" title="Playback error">{error||state.error}</Alert>}
   <Paper withBorder p="md"><Stack>

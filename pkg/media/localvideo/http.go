@@ -73,11 +73,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var cmd struct {
-		Action   string  `json:"action"`
-		URL      string  `json:"url"`
-		Position float64 `json:"position"`
+		Action   string          `json:"action"`
+		URL      json.RawMessage `json:"url"`
+		URLs     json.RawMessage `json:"urls"`
+		Position float64         `json:"position"`
 	}
-	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	d.DisallowUnknownFields()
 	if d.Decode(&cmd) != nil || d.Decode(new(any)) != io.EOF {
 		http.Error(w, "Invalid playback request", 400)
@@ -88,24 +89,30 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch cmd.Action {
 	case "load":
-		cmd.URL = strings.TrimSpace(cmd.URL)
-		if !ValidURL(cmd.URL) {
-			http.Error(
-				w,
-				"Use an HTTP(S) media URL or smb://media/folder/video.mp4 without embedded credentials",
-				400,
-			)
+		var links []string
+		if len(cmd.URL) > 0 && len(cmd.URLs) > 0 {
+			http.Error(w, "Supply url or urls, not both", 400)
 			return
 		}
-		err = h.player.Load(
-			cast.Media{
-				ContentID:  cmd.URL,
-				StreamType: cast.StreamBuffered,
-				Metadata:   cast.Metadata{Title: "Video"},
-			},
-			0,
-			true,
-		)
+		if len(cmd.URLs) > 0 {
+			if json.Unmarshal(cmd.URLs, &links) != nil {
+				http.Error(w, ErrPlaylist.Error(), 400)
+				return
+			}
+		} else {
+			var raw string
+			if json.Unmarshal(cmd.URL, &raw) != nil {
+				http.Error(w, ErrPlaylist.Error(), 400)
+				return
+			}
+			links = []string{raw}
+		}
+		links, err = ValidateLinks(links)
+		if err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		err = LoadLinks(h.player, links)
 	case "play":
 		err = h.player.Play()
 	case "pause":

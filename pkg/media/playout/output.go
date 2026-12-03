@@ -1006,12 +1006,13 @@ func (o *Output) completed(p *playing, err error, unseen bool) {
 		if err != nil {
 			o.fail(err, unseen)
 		}
-		o.releaseLocked(p.src)
 		if err == nil {
 			if done, ok := p.src.(playback.Completer); ok {
 				done.Completed()
 			}
 		}
+		// Publish natural EOF before inactive output can be observed by queue owners.
+		o.releaseLocked(p.src)
 		switch f, fails := p.src.(playback.Failer); {
 		case err == nil:
 		case fails:

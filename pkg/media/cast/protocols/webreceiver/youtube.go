@@ -228,15 +228,17 @@ func (y *YouTube) open(ctx context.Context, id string, at time.Duration, play bo
 			y.fail(ctx, "YouTube media could not be decoded on this device")
 			return
 		}
-		if !loaded && (decoded.State == "playing" || decoded.State == "paused") {
+		if !loaded && (decoded.State == "playing" || decoded.State == "paused" || decoded.Ended) {
 			loaded = true
 		}
 		s := decoded
+		s.Ended = false
 		if !loaded {
 			s.State = "loading"
 		}
-		if state.Ready && state.State == 0 {
+		if loaded && state.Ready && state.State == 0 {
 			s.State = "idle"
+			s.Ended = true
 		}
 		s.Duration = state.Duration
 		s.Seekable = loaded && state.Duration > 0
@@ -299,11 +301,15 @@ func (y *YouTube) monitor(ctx context.Context) {
 			y.op.Lock()
 			if ctx.Err() == nil {
 				y.stop()
+				y.mu.Lock()
+				y.status = urlplayer.Snapshot{State: "idle", Ended: true}
+				y.mu.Unlock()
 			}
 			y.op.Unlock()
 			return
 		}
 		s := y.r.player.Snapshot()
+		s.Ended = false
 		if s.State == "error" {
 			y.fail(ctx, "YouTube media could not be decoded on this device")
 			return
@@ -314,6 +320,7 @@ func (y *YouTube) monitor(ctx context.Context) {
 			s.Seekable = s.Duration > 0
 			if state.State == 0 {
 				s.State = "idle"
+				s.Ended = true
 				s.Seekable = false
 			}
 			y.status = s
