@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ygelfand/libcountertop/pkg/media/cast"
+	"github.com/ygelfand/libcountertop/pkg/media/playback"
 )
 
 func TestSnapshotTracksPauseFailureAndStopWithoutURLs(t *testing.T) {
@@ -154,5 +155,32 @@ func TestSeekDoesNotWaitForTheDecoderMutex(t *testing.T) {
 	case <-time.After(time.Second):
 		tr.mu.Unlock()
 		t.Fatal("seek blocked on the decoder mutex")
+	}
+}
+
+type finishingOutput struct {
+	fakeOutput
+	finish func()
+}
+
+func (o *finishingOutput) Active(playback.Source) bool { o.finish(); return false }
+
+// Interleave completion exactly between reading the EOF flag and observing
+// inactive output; this is the status/EOF race found by repeated device tests.
+func TestSnapshotRetainsEOFWhenOutputBecomesIdleDuringObservation(t *testing.T) {
+	for _, natural := range []bool{true, false} {
+		o := &finishingOutput{}
+		p := New(Options{Output: o})
+		tr := scopedTrack(p, "https://example.com/video.mp4")
+		if natural {
+			o.finish = tr.Completed
+		} else {
+			o.finish = func() { _ = p.Stop() }
+		}
+		s := p.Snapshot()
+		if s.State != "idle" || s.Ended != natural {
+			t.Fatalf("natural=%v, snapshot=%+v", natural, s)
+		}
+		_ = p.Stop()
 	}
 }

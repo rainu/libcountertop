@@ -72,6 +72,11 @@ func (p *Player) Snapshot() Snapshot {
 		if active, ok := p.o.Output.(interface{ Active(playback.Source) bool }); ok &&
 			!active.Active(t) {
 			s.State = "idle"
+			// Output publishes completion before becoming inactive. Re-read EOF
+			// after observing inactivity: the first read may predate completion.
+			if t.scope != nil {
+				s.Ended = t.scope.ended.Load()
+			}
 		} else if paused {
 			s.State = "paused"
 		} else if t.waiting.Load() {
