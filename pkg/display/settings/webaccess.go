@@ -66,7 +66,16 @@ func (w WebAccess) Page(address func() string) *shell.Page {
 				if url == "" {
 					url = webaccess.DAVPath
 				}
-				rows = append(rows, menu.Row{Glyph: gogui.IconGlobe, Label: say.T("webaccess.webdav_address"), Hint: say.T("webaccess.webdav_login"), Kind: menu.Plain, Value: url})
+				rows = append(
+					rows,
+					menu.Row{
+						Glyph: gogui.IconGlobe,
+						Label: say.T("webaccess.webdav_address"),
+						Hint:  say.T("webaccess.webdav_login"),
+						Kind:  menu.Plain,
+						Value: url,
+					},
+				)
 				acts = append(acts, nil)
 			}
 

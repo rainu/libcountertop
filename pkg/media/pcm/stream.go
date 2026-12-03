@@ -132,7 +132,9 @@ func (m *Stream) PlayRequest(url string) string {
 		return ""
 	}
 
-	t, ctx := m.start(&track{item: url, result: Result{RequestID: uuid.NewString(), State: "starting"}})
+	t, ctx := m.start(
+		&track{item: url, result: Result{RequestID: uuid.NewString(), State: "starting"}},
+	)
 	if t == nil {
 		return ""
 	}
@@ -391,7 +393,12 @@ func (m *Stream) finished(t *track, err error) {
 			m.endResult(t, "failed", "", failureOf(err))
 		}
 	} else if t.result.Frames == 0 && t.result.RequestID != "" {
-		m.endResult(t, "failed", "", &Failure{Code: "unavailable_media", Message: "Media contained no playable audio."})
+		m.endResult(
+			t,
+			"failed",
+			"",
+			&Failure{Code: "unavailable_media", Message: "Media contained no playable audio."},
+		)
 	} else {
 		m.endResult(t, "stopped", "completed", nil)
 	}
@@ -433,7 +440,11 @@ func (m *Stream) run(ctx context.Context, t *track, url string) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return &Failure{Code: "http_error", Message: "Media server returned an HTTP error.", HTTPStatus: resp.StatusCode}
+		return &Failure{
+			Code:       "http_error",
+			Message:    "Media server returned an HTTP error.",
+			HTTPStatus: resp.StatusCode,
+		}
 	}
 
 	m.stage(t, "buffering")

@@ -2,9 +2,10 @@ package webapi
 
 import (
 	"encoding/json"
-	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 )
 
 type infoMemory struct{ v schema.Frontend }

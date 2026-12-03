@@ -19,7 +19,11 @@ func TestGuardRunsAtQueuedExecutionAndRejectsPassword(t *testing.T) {
 		})
 		done := make(chan error, 1)
 		go func() {
-			_, err := c.CallGuarded(context.Background(), Request{Action: "type", Text: "x"}, func(v View) bool { return allowed && !v.Password })
+			_, err := c.CallGuarded(
+				context.Background(),
+				Request{Action: "type", Text: "x"},
+				func(v View) bool { return allowed && !v.Password },
+			)
 			done <- err
 		}()
 		f := <-queued
@@ -41,7 +45,12 @@ func TestGuardedEditUsesExistingInputHandler(t *testing.T) {
 		}
 		return View{}, nil
 	})
-	if _, err := c.CallGuarded(context.Background(), Request{Action: "type", Text: "x"}, func(View) bool { return true }); err != nil || edits != 1 {
+	if _, err := c.CallGuarded(
+		context.Background(),
+		Request{Action: "type", Text: "x"},
+		func(View) bool { return true },
+	); err != nil ||
+		edits != 1 {
 		t.Fatal("edit failed")
 	}
 }

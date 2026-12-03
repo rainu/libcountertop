@@ -25,7 +25,10 @@ func TestDate(t *testing.T) {
 		}
 	}
 	Use("de")
-	if got := Date(time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC), T("date.layout")); got != "Dienstag, 17. November" {
+	if got := Date(
+		time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC),
+		T("date.layout"),
+	); got != "Dienstag, 17. November" {
 		t.Fatal(got)
 	}
 	// Language changes must affect subsequent readings without restarting.

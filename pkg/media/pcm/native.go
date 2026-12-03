@@ -49,7 +49,10 @@ func (d *nativePCM) Read(p []byte) (int, error) {
 	n, err := d.output.Read(p)
 	if errors.Is(err, io.EOF) {
 		if d.reap() != nil {
-			return n, &Failure{Code: "decode_error", Message: "Unsupported or damaged media, or audio decoder failure."}
+			return n, &Failure{
+				Code:    "decode_error",
+				Message: "Unsupported or damaged media, or audio decoder failure.",
+			}
 		}
 	}
 	return n, err

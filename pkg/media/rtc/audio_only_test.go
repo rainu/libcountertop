@@ -19,7 +19,8 @@ func TestAudioOnlyOfferHasNoDataChannel(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if !strings.Contains(offer, "m=audio ") || strings.Contains(offer, "m=application ") || strings.Contains(offer, "m=video ") {
+	if !strings.Contains(offer, "m=audio ") || strings.Contains(offer, "m=application ") ||
+		strings.Contains(offer, "m=video ") {
 		t.Fatal("not an audio-only offer")
 	}
 	if e = l.Send("status", nil); e != ErrNotOpen {

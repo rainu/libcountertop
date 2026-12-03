@@ -7,8 +7,21 @@ func TestMetadataNeverReadsConfigurationOrOtherFields(t *testing.T) {
 	reads, saves, secretReads := 0, 0, 0
 	c := &Controls[cfg]{
 		Table: NewTable("test", []Group{"test"}, []Setting[cfg]{
-			{Name: "safe", Kind: Choice, Group: "test", Options: []Option{{Value: "wire", Label: "Localized"}}, Read: func(c *cfg) string { return c.Value }, Write: func(c *cfg, v string) error { c.Value = v; return nil }},
-			{Name: "private", Kind: Secret, Group: "test", Read: func(*cfg) string { secretReads++; return "synthetic" }, Write: func(*cfg, string) error { return nil }},
+			{
+				Name:    "safe",
+				Kind:    Choice,
+				Group:   "test",
+				Options: []Option{{Value: "wire", Label: "Localized"}},
+				Read:    func(c *cfg) string { return c.Value },
+				Write:   func(c *cfg, v string) error { c.Value = v; return nil },
+			},
+			{
+				Name:  "private",
+				Kind:  Secret,
+				Group: "test",
+				Read:  func(*cfg) string { secretReads++; return "synthetic" },
+				Write: func(*cfg, string) error { return nil },
+			},
 		}, Messages{}),
 		Read: func() cfg { reads++; return cfg{Value: "wire"} },
 		Save: func(Setting[cfg], string) error { saves++; return nil },
@@ -34,7 +47,18 @@ func TestRawChangeDoesNotInterpretWireValueAsALabel(t *testing.T) {
 	at := cfg{Value: "first"}
 	c := &Controls[cfg]{
 		Table: NewTable("test", []Group{"test"}, []Setting[cfg]{
-			{Name: "mode", Kind: Choice, Group: "test", NoEntity: true, Options: []Option{{Value: "first", Label: "second"}, {Value: "second", Label: "Other"}}, Read: func(c *cfg) string { return c.Value }, Write: func(c *cfg, v string) error { c.Value = v; return nil }},
+			{
+				Name:     "mode",
+				Kind:     Choice,
+				Group:    "test",
+				NoEntity: true,
+				Options: []Option{
+					{Value: "first", Label: "second"},
+					{Value: "second", Label: "Other"},
+				},
+				Read:  func(c *cfg) string { return c.Value },
+				Write: func(c *cfg, v string) error { c.Value = v; return nil },
+			},
 		}, Messages{}),
 		Read: func() cfg { return at },
 		Save: func(s Setting[cfg], v string) error { return s.Write(&at, v) },

@@ -318,7 +318,14 @@ func (p *AssistantPages) Slot(slot int) *shell.Page {
 				acts = append(append(append([]func(int){}, acts[:2]...), taps...), acts[end:]...)
 			}
 			if knownVoices {
-				rows = append(rows, menu.Row{Label: say.T("assistants.setting.known_voices"), Kind: menu.Toggle, On: saved.KnownVoices})
+				rows = append(
+					rows,
+					menu.Row{
+						Label: say.T("assistants.setting.known_voices"),
+						Kind:  menu.Toggle,
+						On:    saved.KnownVoices,
+					},
+				)
 				acts = append(acts, p.knownVoices(slot, !saved.KnownVoices))
 			}
 			return rows, acts

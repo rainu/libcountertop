@@ -113,7 +113,12 @@ func NewTable() *setting.Table[schema.Frontend] {
 		"access",
 		[]setting.Group{Group},
 		[]setting.Setting[schema.Frontend]{password, setting.Flag(
-			setting.Setting[schema.Frontend]{Name: "webdav", Group: Group, ID: "frontend_webdav", Icon: "mdi:folder-network"},
+			setting.Setting[schema.Frontend]{
+				Name:  "webdav",
+				Group: Group,
+				ID:    "frontend_webdav",
+				Icon:  "mdi:folder-network",
+			},
 			func(c *schema.Frontend) *bool { return &c.WebDAV },
 		)},
 		setting.Messages{Text: say.T, Missing: say.Missing},
@@ -202,7 +207,17 @@ func (a *API) Routes() map[string]http.Handler {
 		}
 		methods := []string{"GET", "HEAD", "POST", "PUT", "DELETE"}
 		if name == "webdav" {
-			methods = append(methods, "OPTIONS", "PROPFIND", "PROPPATCH", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK")
+			methods = append(
+				methods,
+				"OPTIONS",
+				"PROPFIND",
+				"PROPPATCH",
+				"MKCOL",
+				"COPY",
+				"MOVE",
+				"LOCK",
+				"UNLOCK",
+			)
 		}
 		for _, method := range methods {
 			routes[method+" "+at] = inner

@@ -110,7 +110,6 @@ func TestEnglishIsOfferedFirst(t *testing.T) {
 	}
 }
 
-
 func TestGermanCatalogueIsCompleteAndSelectable(t *testing.T) {
 	t.Cleanup(func() { Use(English.String()) })
 	if got := Name("de"); got != "Deutsch" {
@@ -132,7 +131,11 @@ func TestGermanCatalogueIsCompleteAndSelectable(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(left) != 0 {
-		t.Fatalf("German catalogue is missing %d English identifiers, e.g. %v", len(left), left[:min(5, len(left))])
+		t.Fatalf(
+			"German catalogue is missing %d English identifiers, e.g. %v",
+			len(left),
+			left[:min(5, len(left))],
+		)
 	}
 	englishRaw, err := files.ReadFile("messages/en.yaml")
 	if err != nil {

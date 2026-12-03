@@ -77,7 +77,9 @@ func TestYouTubeNavigationAndCodeTimeoutAreDistinct(t *testing.T) {
 		}
 	}
 	s := accountState(youtubeAccountProbe{LoadFailed: true}, true, time.Time{}, time.Now())
-	if s.State != "error" || s.Error != "YouTube could not load. Check the network and try again." || s.Code != "" {
+	if s.State != "error" ||
+		s.Error != "YouTube could not load. Check the network and try again." ||
+		s.Code != "" {
 		t.Fatal("network failure confused with pending activation")
 	}
 }
@@ -88,7 +90,13 @@ func TestYouTubeUnknownStatusCheckIsBoundedAndActionable(t *testing.T) {
 		after time.Duration
 		want  string
 	}{{0, "checking"}, {19 * time.Second, "checking"}, {20 * time.Second, "error"}, {90 * time.Second, "error"}} {
-		s := checkedAccountState(youtubeAccountProbe{}, false, time.Time{}, start, start.Add(tc.after))
+		s := checkedAccountState(
+			youtubeAccountProbe{},
+			false,
+			time.Time{},
+			start,
+			start.Add(tc.after),
+		)
 		if s.State != tc.want {
 			t.Fatal("status check bound", tc.after, s.State)
 		}
@@ -96,7 +104,13 @@ func TestYouTubeUnknownStatusCheckIsBoundedAndActionable(t *testing.T) {
 			t.Fatal("unknown status not actionable")
 		}
 	}
-	s := checkedAccountState(youtubeAccountProbe{Code: "TEST-CODE"}, true, start.Add(time.Minute), start, start.Add(25*time.Second))
+	s := checkedAccountState(
+		youtubeAccountProbe{Code: "TEST-CODE"},
+		true,
+		start.Add(time.Minute),
+		start,
+		start.Add(25*time.Second),
+	)
 	if s.State != "linking" {
 		t.Fatal("status-check deadline cut short active Google authorization")
 	}

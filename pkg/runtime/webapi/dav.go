@@ -2,11 +2,13 @@ package webapi
 
 import (
 	"context"
-	"github.com/go-chi/chi/v5"
-	"github.com/ygelfand/libcountertop/pkg/network/webaccess"
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/ygelfand/libcountertop/pkg/network/webaccess"
 
 	setting "github.com/ygelfand/libcountertop/pkg/settings"
 	"github.com/ygelfand/libcountertop/pkg/settings/schema"
@@ -102,5 +104,14 @@ func (a *API) webdavInfo(w http.ResponseWriter, r *http.Request) {
 	if enabled && a.o.Address != nil {
 		address = webaccess.DAVURL(a.o.Address())
 	}
-	reply(w, map[string]any{"enabled": enabled, "url": address, "path": webaccess.DAVPath, "root": "/", "username": "owner"})
+	reply(
+		w,
+		map[string]any{
+			"enabled":  enabled,
+			"url":      address,
+			"path":     webaccess.DAVPath,
+			"root":     "/",
+			"username": "owner",
+		},
+	)
 }

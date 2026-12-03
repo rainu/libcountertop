@@ -106,7 +106,10 @@ type youtubeAccountProbe struct {
 
 func accountState(p youtubeAccountProbe, linking bool, until, now time.Time) YouTubeConnection {
 	if p.LoadFailed {
-		return YouTubeConnection{State: "error", Error: "YouTube could not load. Check the network and try again."}
+		return YouTubeConnection{
+			State: "error",
+			Error: "YouTube could not load. Check the network and try again.",
+		}
 	}
 	if p.SignedIn {
 		return YouTubeConnection{State: "connected", Premium: p.Premium}
@@ -136,9 +139,14 @@ func youtubeNavigationFailed(raw json.RawMessage) bool {
 }
 
 const youtubeCheckLimit = 20 * time.Second
+
 const youtubeStatusUnknown = "YouTube sign-in status could not be confirmed. Check again; your saved sign-in is unchanged."
 
-func checkedAccountState(p youtubeAccountProbe, linking bool, until, opened, now time.Time) YouTubeConnection {
+func checkedAccountState(
+	p youtubeAccountProbe,
+	linking bool,
+	until, opened, now time.Time,
+) YouTubeConnection {
 	s := accountState(p, linking, until, now)
 	if s.State == "checking" && !now.Before(opened.Add(youtubeCheckLimit)) {
 		return YouTubeConnection{State: "error", Error: youtubeStatusUnknown}
@@ -189,7 +197,10 @@ func (a *YouTubeAccount) Run(ctx context.Context) {
 			if err != nil || (call.method == "Page.navigate" && youtubeNavigationFailed(raw)) {
 				closePage()
 				a.set(
-					YouTubeConnection{State: "error", Error: "YouTube could not load. Check the network and try again."},
+					YouTubeConnection{
+						State: "error",
+						Error: "YouTube could not load. Check the network and try again.",
+					},
 				)
 				return
 			}

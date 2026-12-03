@@ -201,7 +201,13 @@ func NewWithStreamID(
 func NewAudioOnly(m Media, report func(webrtc.PeerConnectionState)) (*Link, error) {
 	return newLink(m, report, "voice", false)
 }
-func newLink(m Media, report func(webrtc.PeerConnectionState), streamID string, data bool) (*Link, error) {
+
+func newLink(
+	m Media,
+	report func(webrtc.PeerConnectionState),
+	streamID string,
+	data bool,
+) (*Link, error) {
 	built, err := api(m.Control != nil)
 	if err != nil {
 		return nil, err
@@ -247,7 +253,10 @@ func newLink(m Media, report func(webrtc.PeerConnectionState), streamID string, 
 			l.talk, err = pc.CreateDataChannel(m.Control.Name, nil)
 		} else {
 			negotiated, id := true, uint16(0)
-			l.talk, err = pc.CreateDataChannel("status", &webrtc.DataChannelInit{Negotiated: &negotiated, ID: &id})
+			l.talk, err = pc.CreateDataChannel(
+				"status",
+				&webrtc.DataChannelInit{Negotiated: &negotiated, ID: &id},
+			)
 		}
 	}
 	if err != nil {
@@ -714,7 +723,8 @@ func NewControlledAudio(m Media, report func(webrtc.PeerConnectionState)) (*Link
 	return newLink(m, report, "voice", false)
 }
 func (l *Link) SendControl(value any) error {
-	if l.media.Control == nil || l.talk == nil || l.talk.ReadyState() != webrtc.DataChannelStateOpen {
+	if l.media.Control == nil || l.talk == nil ||
+		l.talk.ReadyState() != webrtc.DataChannelStateOpen {
 		return ErrNotOpen
 	}
 	b, err := json.Marshal(value)

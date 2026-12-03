@@ -1,9 +1,10 @@
 package settings
 
 import (
+	"testing"
+
 	"github.com/ygelfand/libcountertop/pkg/display/menu"
 	"github.com/ygelfand/libcountertop/pkg/say"
-	"testing"
 )
 
 func TestAlternateConversationRowsReplaceOnlySelectedSlotsPipeline(t *testing.T) {

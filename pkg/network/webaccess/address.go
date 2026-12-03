@@ -17,7 +17,8 @@ func DAVURL(address string) string {
 		address = "[" + address + "]"
 	}
 	u, e := url.Parse("https://" + address)
-	if e != nil || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+	if e != nil || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" ||
+		u.Fragment != "" {
 		return ""
 	}
 	return (&url.URL{Scheme: "https", Host: u.Host, Path: DAVPath}).String()

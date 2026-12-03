@@ -1,8 +1,9 @@
 package interaction
 
 import (
-	gogui "github.com/go-gui-org/go-gui/gui"
 	"testing"
+
+	gogui "github.com/go-gui-org/go-gui/gui"
 )
 
 func TestCancelNeverFiresPendingPress(t *testing.T) {

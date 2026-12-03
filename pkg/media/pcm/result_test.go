@@ -135,7 +135,9 @@ func TestReplacementCannotClobberNewRequest(t *testing.T) {
 }
 func TestDecodeFailureEmptyAndNetworkAreSafe(t *testing.T) {
 	for _, body := range [][]byte{[]byte("ID3 secret unsupported source"), wave(fmtChunk(2, 48000, 16), nil)} {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(body) }))
+		srv := httptest.NewServer(
+			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(body) }),
+		)
 		m := New(Options{Sink: &testSink{}, Arbitration: testArb{}})
 		id := m.PlayRequest(srv.URL)
 		r := resultFor(t, m, id, "failed")
@@ -160,7 +162,9 @@ func TestResultHistoryBoundedCopiedAndShutdown(t *testing.T) {
 	m := New(Options{Sink: &testSink{}, Arbitration: testArb{}})
 	ctx, cancel := context.WithCancel(context.Background())
 	m.Start(ctx)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+	srv := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }),
+	)
 	defer srv.Close()
 	var id string
 	for i := 0; i < resultLimit+5; i++ {

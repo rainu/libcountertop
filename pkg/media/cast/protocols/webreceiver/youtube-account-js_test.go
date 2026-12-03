@@ -3,9 +3,10 @@ package webreceiver
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/dop251/goja"
 	"testing"
 	"time"
+
+	"github.com/dop251/goja"
 )
 
 func accountFixture(t *testing.T, setup string) *goja.Runtime {
@@ -51,7 +52,10 @@ func TestYouTubeAccountUsesGuideNotRecommendationAvatars(t *testing.T) {
 			t.Fatal("recommendation claimed authentication")
 		}
 	}
-	vm := accountFixture(t, `account={__instance:{props:{data:{navigationEndpoint:{browseEndpoint:{}},hasUnlimitedEntitlement:true}}}};entries=[anonymous()]`)
+	vm := accountFixture(
+		t,
+		`account={__instance:{props:{data:{navigationEndpoint:{browseEndpoint:{}},hasUnlimitedEntitlement:true}}}};entries=[anonymous()]`,
+	)
 	p := probeFixture(t, vm)
 	if !p.SignedIn || !p.Premium || p.SignIn {
 		t.Fatal("authenticated guide not recognized")
@@ -81,7 +85,10 @@ func TestYouTubeConnectSelectsOnlyAnonymousAccountAction(t *testing.T) {
 	}
 }
 func TestYouTubeCodeIsScopedToFirstPartyActivationRenderer(t *testing.T) {
-	vm := accountFixture(t, `entries=[anonymous()];document.body={innerText:"yt.be/activate FAKE-RECO"}`)
+	vm := accountFixture(
+		t,
+		`entries=[anonymous()];document.body={innerText:"yt.be/activate FAKE-RECO"}`,
+	)
 	if probeFixture(t, vm).Code != "" {
 		t.Fatal("recommendation mistaken for activation")
 	}
@@ -106,7 +113,13 @@ func TestYouTubeBrowserErrorPageIsNotCodeTimeout(t *testing.T) {
 
 func TestYouTubeAuthenticatedSignalAccountSurvivesStatusRefresh(t *testing.T) {
 	for _, premium := range []bool{false, true} {
-		vm := accountFixture(t, fmt.Sprintf(`account={__instance:{props:{data:{navigationEndpoint:{signalNavigationEndpoint:{signal:"ACCOUNT_SETTINGS"}},hasUnlimitedEntitlement:%t}}}};entries=[anonymous()]`, premium))
+		vm := accountFixture(
+			t,
+			fmt.Sprintf(
+				`account={__instance:{props:{data:{navigationEndpoint:{signalNavigationEndpoint:{signal:"ACCOUNT_SETTINGS"}},hasUnlimitedEntitlement:%t}}}};entries=[anonymous()]`,
+				premium,
+			),
+		)
 		p := probeFixture(t, vm)
 		if !p.SignedIn || p.SignIn || p.Premium != premium {
 			t.Fatal("authenticated signal account classified as unknown")
