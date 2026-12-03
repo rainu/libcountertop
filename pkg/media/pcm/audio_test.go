@@ -154,7 +154,7 @@ func TestNativeAudioMatrix(t *testing.T) {
 				srv := httptest.NewServer(
 					http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 						if r.URL.Path == "/redirect" {
-							http.Redirect(w, r, "/audio", 302)
+							http.Redirect(w, r, "/audio", http.StatusFound)
 							return
 						}
 						w.Header()["Content-Type"] = []string{mime}

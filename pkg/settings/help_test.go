@@ -38,7 +38,9 @@ func TestOptionalGuidanceUsesTableMessages(t *testing.T) {
 		f.Example != "/custom.vrm" {
 		t.Fatal(f, m)
 	}
-	c.ChangeRaw("path", "/custom.vrm")
+	if err := c.ChangeRaw("path", "/custom.vrm"); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if err := c.ChangeRaw("path", ""); err != nil || at.Path != "" {
 		t.Fatal(at, err)
 	}

@@ -153,7 +153,7 @@ func TestGermanCatalogueIsCompleteAndSelectable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	variables := regexp.MustCompile("{{\\\\.[^{}]+}}")
+	variables := regexp.MustCompile(`{{\\.[^{}]+}}`)
 	for id, source := range english {
 		want := variables.FindAllString(source, -1)
 		got := variables.FindAllString(german[id], -1)

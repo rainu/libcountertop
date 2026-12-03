@@ -122,8 +122,17 @@ try {
  await page.getByRole("button", { name: "assets/", exact: true }).waitFor();
  // Navigation must preserve the actual native file selection, not only state.
  assert.equal(await page.getByLabel("Choose filesystem upload", { exact: true }).evaluate((input) => input.files?.[0]?.name), "no-space.bin");
- await page.setViewportSize({ width: 390, height: 844 });
- await page.screenshot({ path: resolve(import.meta.dirname,"../../filesystem-mobile.png"), fullPage: true });
+ // AppShell and ScrollArea reflow asynchronously after a viewport change.
+ // Keep the overflow requirement strict, but wait for the responsive layout.
+ for (const width of [390, 1200, 390]) {
+  await page.setViewportSize({ width, height: 844 });
+  await page.waitForFunction(
+   () => document.documentElement.scrollWidth <= window.innerWidth,
+   undefined,
+   { timeout: 5000 },
+  );
+ }
+ await page.screenshot({ path: resolve(import.meta.dirname,"../../filesystem-mobile.png"), fullPage: true, animations: "disabled" });
  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
  deny = true;
  await page.getByRole("button", { name: "Refresh directories", exact: true }).click();

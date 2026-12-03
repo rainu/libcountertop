@@ -10,7 +10,7 @@ import (
 
 const Host = "smb.media.invalid"
 
-var ErrURL = errors.New("Use smb://media/folder/video.mp4 without credentials, query, or traversal")
+var ErrURL = errors.New("use smb://media/folder/video.mp4 without credentials, query, or traversal")
 
 func Parse(raw string) (string, error) {
 	u, e := url.Parse(raw)

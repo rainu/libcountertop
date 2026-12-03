@@ -37,7 +37,9 @@ func TestClockDateCompatibility(t *testing.T) {
 	c.DatePattern = "dd.MM.yyyy"
 	b, _ := json.Marshal(c)
 	var restored Clock
-	json.Unmarshal(b, &restored)
+	if err := json.Unmarshal(b, &restored); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if restored.FormatDate(at) != "03.03.2026" || restored.Date {
 		t.Fatal("round trip changed settings")
 	}
