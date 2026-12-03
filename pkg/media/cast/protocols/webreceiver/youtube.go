@@ -495,9 +495,15 @@ func waitYouTubeTVReady(
 // The decoder may reach EOF for an ad or one MSE fragment. Only the official
 // player state ends the requested YouTube item.
 func youtubePlaybackStatus(s urlplayer.Snapshot, ended bool) urlplayer.Snapshot {
+	decoderEnded := s.Ended
 	s.Ended = ended
 	if ended {
 		s.State = "idle"
+		s.Seekable = false
+	} else if decoderEnded && s.State == "idle" {
+		// The official item is still active across ad/MSE decoder boundaries.
+		// This is buffering, not a native stop/output handoff or the item ending.
+		s.State = "loading"
 		s.Seekable = false
 	}
 	return s

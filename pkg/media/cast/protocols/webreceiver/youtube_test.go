@@ -197,3 +197,15 @@ func TestYouTubeCompletionRequiresOfficialEndState(t *testing.T) {
 		t.Fatal("explicit stop retained EOF")
 	}
 }
+
+func TestYouTubeDecoderOnlyEOFIsLoadingNotPlaylistCancellation(t *testing.T) {
+	decoded := urlplayer.Snapshot{State: "idle", Ended: true, Duration: 5, Frames: 60, Seekable: true}
+	s := youtubePlaybackStatus(decoded, false)
+	if s.Ended || s.State != "loading" {
+		t.Fatal("ad/segment EOF cancelled the remaining playlist", s)
+	}
+	decoded.Ended = false
+	if youtubePlaybackStatus(decoded, false).State != "idle" {
+		t.Fatal("output handoff was hidden")
+	}
+}
