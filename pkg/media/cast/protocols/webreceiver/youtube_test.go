@@ -199,7 +199,13 @@ func TestYouTubeCompletionRequiresOfficialEndState(t *testing.T) {
 }
 
 func TestYouTubeDecoderOnlyEOFIsLoadingNotPlaylistCancellation(t *testing.T) {
-	decoded := urlplayer.Snapshot{State: "idle", Ended: true, Duration: 5, Frames: 60, Seekable: true}
+	decoded := urlplayer.Snapshot{
+		State:    "idle",
+		Ended:    true,
+		Duration: 5,
+		Frames:   60,
+		Seekable: true,
+	}
 	s := youtubePlaybackStatus(decoded, false)
 	if s.Ended || s.State != "loading" {
 		t.Fatal("ad/segment EOF cancelled the remaining playlist", s)

@@ -74,7 +74,15 @@ func (p *Playlist) LoadLinks(links []string) error {
 		return err
 	}
 	p.remaining = valid[1:]
-	return p.start(cast.Media{ContentID: valid[0], StreamType: cast.StreamBuffered, Metadata: cast.Metadata{Title: "Video"}}, 0, true)
+	return p.start(
+		cast.Media{
+			ContentID:  valid[0],
+			StreamType: cast.StreamBuffered,
+			Metadata:   cast.Metadata{Title: "Video"},
+		},
+		0,
+		true,
+	)
 }
 func (p *Playlist) start(m cast.Media, at time.Duration, play bool) error {
 	p.started = time.Now()
@@ -127,7 +135,15 @@ func (p *Playlist) Tick() {
 		}
 		next := p.remaining[0]
 		p.remaining = p.remaining[1:]
-		_ = p.start(cast.Media{ContentID: next, StreamType: cast.StreamBuffered, Metadata: cast.Metadata{Title: "Video"}}, 0, true)
+		_ = p.start(
+			cast.Media{
+				ContentID:  next,
+				StreamType: cast.StreamBuffered,
+				Metadata:   cast.Metadata{Title: "Video"},
+			},
+			0,
+			true,
+		)
 	case s.State == "idle" || s.State == "replaced":
 		p.remaining = nil
 		p.active = false
@@ -168,5 +184,13 @@ func LoadLinks(p Player, links []string) error {
 	if len(links) != 1 {
 		return fmt.Errorf("playlist playback unavailable")
 	}
-	return p.Load(cast.Media{ContentID: links[0], StreamType: cast.StreamBuffered, Metadata: cast.Metadata{Title: "Video"}}, 0, true)
+	return p.Load(
+		cast.Media{
+			ContentID:  links[0],
+			StreamType: cast.StreamBuffered,
+			Metadata:   cast.Metadata{Title: "Video"},
+		},
+		0,
+		true,
+	)
 }

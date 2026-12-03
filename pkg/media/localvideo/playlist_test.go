@@ -26,6 +26,7 @@ func (f *queueFake) Load(m cast.Media, _ time.Duration, _ bool) error {
 	f.snapshot = urlplayer.Snapshot{State: "loading"}
 	return nil
 }
+
 func (f *queueFake) Stop() error                  { f.snapshot = urlplayer.Snapshot{State: "idle"}; return nil }
 func (f *queueFake) Play() error                  { f.snapshot.State = "playing"; return nil }
 func (f *queueFake) Pause() error                 { f.snapshot.State = "paused"; return nil }
@@ -51,7 +52,11 @@ func TestPlaylistOrderEndOnceAndSMB(t *testing.T) {
 	for range 4 {
 		q.Tick()
 	}
-	if strings.Join(f.urls, ",") != "smb://media/a.mp4,smb://media/b.mp4,https://example.com/c.mp4" || q.Snapshot().State != "idle" {
+	if strings.Join(
+		f.urls,
+		",",
+	) != "smb://media/a.mp4,smb://media/b.mp4,https://example.com/c.mp4" ||
+		q.Snapshot().State != "idle" {
 		t.Fatal("wrong ordering or stale EOF", f.urls, q.Snapshot())
 	}
 }
@@ -103,7 +108,8 @@ func TestPlaylistStopReplacementPauseAndFailure(t *testing.T) {
 				t.Fatal("cancelled queue resumed")
 			}
 			f.fail = false
-			if err := q.LoadLinks([]string{"https://example.com/recover.mp4"}); err != nil || q.Snapshot().State == "error" {
+			if err := q.LoadLinks([]string{"https://example.com/recover.mp4"}); err != nil ||
+				q.Snapshot().State == "error" {
 				t.Fatal("wedged after cancellation", err)
 			}
 		})
