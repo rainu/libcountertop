@@ -15,6 +15,7 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/display/ui"
 	"github.com/ygelfand/libcountertop/pkg/display/videopage"
 	"github.com/ygelfand/libcountertop/pkg/media/cenc"
+	"github.com/ygelfand/libcountertop/pkg/media/nowplaying"
 	"github.com/ygelfand/libcountertop/pkg/media/playback"
 	"github.com/ygelfand/libcountertop/pkg/media/playout"
 	video "github.com/ygelfand/libcountertop/pkg/media/videostream"
@@ -28,10 +29,11 @@ const (
 var errNoPicture = errors.New("playout: no picture")
 
 type Options struct {
-	Inline   bool // Render beneath the caller without opening or waking a player page.
-	NewPage  func(videopage.Controls) *videopage.Page
-	NewUnder func() *video.Beneath
-	Video    func(context.Context, *video.Beneath, video.Stream) (video.Report, error)
+	Navigation *playback.Navigation
+	Inline     bool // Render beneath the caller without opening or waking a player page.
+	NewPage    func(videopage.Controls) *videopage.Page
+	NewUnder   func() *video.Beneath
+	Video      func(context.Context, *video.Beneath, video.Stream) (video.Report, error)
 }
 
 type Screen struct {
@@ -186,7 +188,10 @@ func (s *Screen) current() *videopage.Page {
 }
 
 func (s *Screen) hold(c playout.Controls) (*videopage.Page, *video.Beneath) {
-	controls := marked{c}
+	var controls videopage.Controls = marked{c}
+	if s.options.Navigation != nil {
+		controls = navigating{marked{c}, s.options.Navigation}
+	}
 	s.mu.Lock()
 	s.viewGen++
 	if s.viewTimer != nil {
@@ -369,3 +374,24 @@ func (s *Screen) Owns(view any) bool {
 	defer s.mu.Unlock()
 	return ok && page != nil && page == s.view
 }
+
+// Wrap both new pages and Follow updates, keeping native seek/marks/speed intact.
+type navigating struct {
+	marked
+	navigation *playback.Navigation
+}
+
+func (c navigating) Now() nowplaying.Now {
+	n := c.marked.Now()
+	n.Can &^= nowplaying.CanNext | nowplaying.CanPrevious
+	next, previous := c.navigation.State()
+	if next {
+		n.Can |= nowplaying.CanNext
+	}
+	if previous {
+		n.Can |= nowplaying.CanPrevious
+	}
+	return n
+}
+func (c navigating) Next()     { c.navigation.Next() }
+func (c navigating) Previous() { c.navigation.Previous() }

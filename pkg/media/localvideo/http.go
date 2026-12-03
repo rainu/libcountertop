@@ -113,6 +113,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		err = LoadLinks(h.player, links)
+	case "next", "previous":
+		err = Navigate(h.player, cmd.Action == "previous")
 	case "play":
 		err = h.player.Play()
 	case "pause":
@@ -132,6 +134,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	default:
 		http.Error(w, "Unknown playback action", 400)
+		return
+	}
+	if errors.Is(err, ErrNavigation) {
+		http.Error(w, ErrNavigation.Error(), http.StatusConflict)
 		return
 	}
 	var public interface{ PlaybackError() string }

@@ -51,12 +51,13 @@ func ValidateLinks(links []string) ([]string, error) {
 // without HTTP clients. Only explicit natural EOF advances; idle (native stop
 // or output handoff) and errors cancel remaining items.
 type Playlist struct {
-	mu        sync.Mutex
-	player    Player
-	remaining []string
-	active    bool
-	failure   string
-	started   time.Time
+	mu      sync.Mutex
+	player  Player
+	items   []string
+	index   int
+	active  bool
+	failure string
+	started time.Time
 }
 
 func NewPlaylist(p Player) *Playlist { return &Playlist{player: p} }
@@ -67,13 +68,15 @@ func (p *Playlist) LoadLinks(links []string) error {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.remaining = nil
+	p.items = nil
+	p.index = 0
 	p.active = false
 	p.failure = ""
 	if err = p.player.Stop(); err != nil {
 		return err
 	}
-	p.remaining = valid[1:]
+	p.items = valid
+	p.index = 0
 	return p.start(
 		cast.Media{
 			ContentID:  valid[0],
@@ -89,7 +92,8 @@ func (p *Playlist) start(m cast.Media, at time.Duration, play bool) error {
 	err := p.player.Load(m, at, play)
 	p.active = err == nil
 	if err != nil {
-		p.remaining = nil
+		p.items = nil
+		p.index = 0
 		_ = p.player.Stop()
 		p.failure = "Video playlist stopped: an item could not be played."
 	}
@@ -98,7 +102,8 @@ func (p *Playlist) start(m cast.Media, at time.Duration, play bool) error {
 func (p *Playlist) Load(m cast.Media, at time.Duration, play bool) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.remaining = nil
+	p.items = nil
+	p.index = 0
 	p.active = false
 	p.failure = ""
 	if err := p.player.Stop(); err != nil {
@@ -119,22 +124,26 @@ func (p *Playlist) Tick() {
 	switch {
 	case s.State == "loading" && time.Since(p.started) > 100*time.Second:
 		p.failure = "Video playlist stopped: an item remained loading for 100 seconds."
-		p.remaining = nil
+		p.items = nil
+		p.index = 0
 		p.active = false
 		_ = p.player.Stop()
 	case s.State == "error":
 		p.failure = "Video playlist stopped: " + s.Error
-		p.remaining = nil
+		p.items = nil
+		p.index = 0
 		p.active = false
 		_ = p.player.Stop()
 	case s.Ended:
-		if len(p.remaining) == 0 {
+		if p.index+1 >= len(p.items) {
+			p.items = nil
+			p.index = 0
 			p.active = false
 			_ = p.player.Stop()
 			return
 		}
-		next := p.remaining[0]
-		p.remaining = p.remaining[1:]
+		p.index++
+		next := p.items[p.index]
 		_ = p.start(
 			cast.Media{
 				ContentID:  next,
@@ -145,7 +154,8 @@ func (p *Playlist) Tick() {
 			true,
 		)
 	case s.State == "idle" || s.State == "replaced":
-		p.remaining = nil
+		p.items = nil
+		p.index = 0
 		p.active = false
 	}
 }
@@ -153,6 +163,10 @@ func (p *Playlist) Snapshot() urlplayer.Snapshot {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	s := p.player.Snapshot()
+	if p.navigable(s) {
+		s.PlaylistIndex, s.PlaylistLength = p.index+1, len(p.items)
+		s.HasNext, s.HasPrevious = p.index+1 < len(p.items), p.index > 0
+	}
 	if p.failure != "" {
 		s.State = "error"
 		s.Error = p.failure
@@ -169,7 +183,8 @@ func (p *Playlist) Seek(at time.Duration) error {
 func (p *Playlist) Stop() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.remaining = nil
+	p.items = nil
+	p.index = 0
 	p.active = false
 	p.failure = ""
 	return p.player.Stop()
@@ -193,4 +208,59 @@ func LoadLinks(p Player, links []string) error {
 		0,
 		true,
 	)
+}
+
+// ErrNavigation does not alter current playback or wrap at playlist boundaries.
+var ErrNavigation = errors.New("no adjacent video in the active playlist")
+
+func (p *Playlist) navigable(s urlplayer.Snapshot) bool {
+	return p.active && len(p.items) > 0 && s.State != "error" && s.State != "replaced" &&
+		(s.State != "idle" || s.Ended)
+}
+
+// Bounds reports capabilities without exposing media URLs. Next is returned first.
+func (p *Playlist) Bounds() (bool, bool) {
+	s := p.Snapshot()
+	return s.HasNext, s.HasPrevious
+}
+
+// A manual step always starts the adjacent item at its beginning, playing.
+// Stop/load and EOF/step races are serialized by the same queue mutex.
+func (p *Playlist) step(delta int) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.navigable(p.player.Snapshot()) || p.index+delta < 0 || p.index+delta >= len(p.items) {
+		return ErrNavigation
+	}
+	if err := p.player.Stop(); err != nil {
+		p.items, p.active = nil, false
+		return err
+	}
+	p.index += delta
+	return p.start(
+		cast.Media{
+			ContentID:  p.items[p.index],
+			StreamType: cast.StreamBuffered,
+			Metadata:   cast.Metadata{Title: "Video"},
+		},
+		0,
+		true,
+	)
+}
+func (p *Playlist) Next() error     { return p.step(1) }
+func (p *Playlist) Previous() error { return p.step(-1) }
+
+// Navigate keeps the original Player interface compatible with non-queue players.
+func Navigate(p Player, previous bool) error {
+	q, ok := p.(interface {
+		Next() error
+		Previous() error
+	})
+	if !ok {
+		return ErrNavigation
+	}
+	if previous {
+		return q.Previous()
+	}
+	return q.Next()
 }

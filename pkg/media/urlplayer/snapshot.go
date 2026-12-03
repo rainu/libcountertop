@@ -8,15 +8,19 @@ import (
 
 // Snapshot is a URL-free view suitable for a local playback control interface.
 type Snapshot struct {
-	Ended    bool    `json:"ended,omitempty"`
-	State    string  `json:"state"`
-	Position float64 `json:"position"`
-	Duration float64 `json:"duration"`
-	Width    int     `json:"width"`
-	Height   int     `json:"height"`
-	Frames   int64   `json:"frames"`
-	Seekable bool    `json:"seekable"`
-	Error    string  `json:"error,omitempty"`
+	PlaylistIndex  int     `json:"playlist_index,omitempty"`
+	PlaylistLength int     `json:"playlist_length,omitempty"`
+	HasNext        bool    `json:"has_next"`
+	HasPrevious    bool    `json:"has_previous"`
+	Ended          bool    `json:"ended,omitempty"`
+	State          string  `json:"state"`
+	Position       float64 `json:"position"`
+	Duration       float64 `json:"duration"`
+	Width          int     `json:"width"`
+	Height         int     `json:"height"`
+	Frames         int64   `json:"frames"`
+	Seekable       bool    `json:"seekable"`
+	Error          string  `json:"error,omitempty"`
 }
 
 // Open-time decoder metadata is immutable once published. Status readers must

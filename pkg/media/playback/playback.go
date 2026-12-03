@@ -141,6 +141,14 @@ type Transport interface {
 	Stop()
 }
 
+// Navigation supplies host-owned queue controls to an otherwise unchanged player page.
+// State reports next/previous availability; callbacks must not block the UI thread.
+type Navigation struct {
+	State    func() (next, previous bool)
+	Next     func()
+	Previous func()
+}
+
 type Skipper interface {
 	Next()
 	Previous()

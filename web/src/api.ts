@@ -2,7 +2,7 @@ export type MicrophoneTestState = { phase:string; seconds:number; owned:boolean;
 export type SMBSettings = {enabled:boolean;host:string;port:number;share:string;username:string;domain:string};
 export type SMBView = SMBSettings & {password_set:boolean;labels:Record<string,string>};
 export type YouTubeConnection = { state: string; premium: boolean; code?: string; verification_url?: string; expires_at?: string; error?: string };
-export type VideoState = { state: string; position: number; duration: number; width: number; height: number; frames: number; seekable: boolean; error?: string };
+export type VideoState = { has_next?:boolean; has_previous?:boolean; playlist_index?:number; playlist_length?:number; state: string; position: number; duration: number; width: number; height: number; frames: number; seekable: boolean; error?: string };
 export type Choice = { value: string; label: string };
 
 export type Field = {
