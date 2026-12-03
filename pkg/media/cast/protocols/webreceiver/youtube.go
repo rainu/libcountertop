@@ -231,8 +231,7 @@ func (y *YouTube) open(ctx context.Context, id string, at time.Duration, play bo
 		if !loaded && (decoded.State == "playing" || decoded.State == "paused" || decoded.Ended) {
 			loaded = true
 		}
-		s := decoded
-		s.Ended = false
+		s := youtubePlaybackStatus(decoded, loaded && state.Ready && state.State == 0)
 		if !loaded {
 			s.State = "loading"
 		}
@@ -308,8 +307,7 @@ func (y *YouTube) monitor(ctx context.Context) {
 			y.op.Unlock()
 			return
 		}
-		s := y.r.player.Snapshot()
-		s.Ended = false
+		s := youtubePlaybackStatus(y.r.player.Snapshot(), state.State == 0)
 		if s.State == "error" {
 			y.fail(ctx, "YouTube media could not be decoded on this device")
 			return
@@ -492,4 +490,15 @@ func waitYouTubeTVReady(
 		case <-tick.C:
 		}
 	}
+}
+
+// The decoder may reach EOF for an ad or one MSE fragment. Only the official
+// player state ends the requested YouTube item.
+func youtubePlaybackStatus(s urlplayer.Snapshot, ended bool) urlplayer.Snapshot {
+	s.Ended = ended
+	if ended {
+		s.State = "idle"
+		s.Seekable = false
+	}
+	return s
 }

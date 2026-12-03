@@ -180,3 +180,20 @@ func TestYouTubeTVReadinessTimeoutAndCancellationAreBounded(t *testing.T) {
 		t.Fatalf("cancelled load probed: calls=%d err=%v", calls, err)
 	}
 }
+
+func TestYouTubeCompletionRequiresOfficialEndState(t *testing.T) {
+	decoded := urlplayer.Snapshot{State: "playing", Ended: true, Seekable: true}
+	if youtubePlaybackStatus(decoded, false).Ended {
+		t.Fatal("decoder EOF for an ad ended the item")
+	}
+	s := youtubePlaybackStatus(decoded, true)
+	if !s.Ended || s.State != "idle" || s.Seekable {
+		t.Fatal("official EOF not propagated")
+	}
+	y := NewYouTube(cast.Env{Output: quietOutput{}}, Options{})
+	y.status = s
+	_ = y.Stop()
+	if y.Snapshot().Ended {
+		t.Fatal("explicit stop retained EOF")
+	}
+}
