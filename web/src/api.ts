@@ -2,7 +2,7 @@ export type MicrophoneTestState = { phase:string; seconds:number; owned:boolean;
 export type SMBSettings = {enabled:boolean;host:string;port:number;share:string;username:string;domain:string};
 export type SMBView = SMBSettings & {password_set:boolean;labels:Record<string,string>};
 export type YouTubeConnection = { state: string; premium: boolean; code?: string; verification_url?: string; expires_at?: string; error?: string };
-export type VideoState = { state: string; position: number; duration: number; width: number; height: number; frames: number; seekable: boolean; error?: string };
+export type VideoState = { has_next?:boolean; has_previous?:boolean; playlist_index?:number; playlist_length?:number; state: string; position: number; duration: number; width: number; height: number; frames: number; seekable: boolean; error?: string };
 export type Choice = { value: string; label: string };
 
 export type Field = {
@@ -161,7 +161,7 @@ export const api = {
  youtube: () => call<YouTubeConnection>("/youtube/"),
  youtubeCommand: (action: "connect" | "refresh" | "cancel" | "disconnect") => call<object>("/youtube/", json({ action })),
  video: () => call<VideoState>("/video/"),
- videoCommand: (request: {action: string; url?: string; position?: number}) => post("/video/", request),
+ videoCommand: (request: {action: string; url?: string; urls?: string[]; position?: number}) => post("/video/", request),
   controlPair: (url: string) => call<ControlPair>("/control/pairing", json({ url })),
   controlRedeem: (code: string, signal?: AbortSignal) => call<ControlSession>("/control/pairing/redeem", { ...json({ code }), signal }),
   controlSession: (signal?: AbortSignal) => call<ControlSession>("/control/session", { signal }),

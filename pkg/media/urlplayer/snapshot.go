@@ -8,15 +8,19 @@ import (
 
 // Snapshot is a URL-free view suitable for a local playback control interface.
 type Snapshot struct {
-	Ended    bool    `json:"ended,omitempty"`
-	State    string  `json:"state"`
-	Position float64 `json:"position"`
-	Duration float64 `json:"duration"`
-	Width    int     `json:"width"`
-	Height   int     `json:"height"`
-	Frames   int64   `json:"frames"`
-	Seekable bool    `json:"seekable"`
-	Error    string  `json:"error,omitempty"`
+	PlaylistIndex  int     `json:"playlist_index,omitempty"`
+	PlaylistLength int     `json:"playlist_length,omitempty"`
+	HasNext        bool    `json:"has_next"`
+	HasPrevious    bool    `json:"has_previous"`
+	Ended          bool    `json:"ended,omitempty"`
+	State          string  `json:"state"`
+	Position       float64 `json:"position"`
+	Duration       float64 `json:"duration"`
+	Width          int     `json:"width"`
+	Height         int     `json:"height"`
+	Frames         int64   `json:"frames"`
+	Seekable       bool    `json:"seekable"`
+	Error          string  `json:"error,omitempty"`
 }
 
 // Open-time decoder metadata is immutable once published. Status readers must
@@ -72,6 +76,11 @@ func (p *Player) Snapshot() Snapshot {
 		if active, ok := p.o.Output.(interface{ Active(playback.Source) bool }); ok &&
 			!active.Active(t) {
 			s.State = "idle"
+			// Output publishes completion before becoming inactive. Re-read EOF
+			// after observing inactivity: the first read may predate completion.
+			if t.scope != nil {
+				s.Ended = t.scope.ended.Load()
+			}
 		} else if paused {
 			s.State = "paused"
 		} else if t.waiting.Load() {

@@ -2,11 +2,13 @@ package webapi
 
 import (
 	"context"
-	"github.com/go-chi/chi/v5"
-	"github.com/ygelfand/libcountertop/pkg/network/webaccess"
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/ygelfand/libcountertop/pkg/network/webaccess"
 
 	setting "github.com/ygelfand/libcountertop/pkg/settings"
 	"github.com/ygelfand/libcountertop/pkg/settings/schema"
@@ -43,7 +45,7 @@ func (a *API) requireDAV(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if r.TLS == nil {
-			http.Error(w, "HTTPS required", 403)
+			http.Error(w, "HTTPS required", http.StatusForbidden)
 			return
 		}
 		a.dav.mu.Lock()
@@ -55,7 +57,7 @@ func (a *API) requireDAV(h http.Handler) http.Handler {
 		}
 		if !a.authorized(w, r) {
 			w.Header().Set("WWW-Authenticate", "Basic realm=\"EchoLocal files\", charset=\"UTF-8\"")
-			http.Error(w, "sign in", 401)
+			http.Error(w, "sign in", http.StatusUnauthorized)
 			return
 		}
 		ctx, cancel := context.WithCancel(r.Context())
@@ -102,5 +104,14 @@ func (a *API) webdavInfo(w http.ResponseWriter, r *http.Request) {
 	if enabled && a.o.Address != nil {
 		address = webaccess.DAVURL(a.o.Address())
 	}
-	reply(w, map[string]any{"enabled": enabled, "url": address, "path": webaccess.DAVPath, "root": "/", "username": "owner"})
+	reply(
+		w,
+		map[string]any{
+			"enabled":  enabled,
+			"url":      address,
+			"path":     webaccess.DAVPath,
+			"root":     "/",
+			"username": "owner",
+		},
+	)
 }

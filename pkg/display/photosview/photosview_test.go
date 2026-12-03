@@ -1,8 +1,9 @@
 package photosview
 
 import (
-	"github.com/ygelfand/libcountertop/pkg/display/shell"
 	"testing"
+
+	"github.com/ygelfand/libcountertop/pkg/display/shell"
 )
 
 func TestIndependentAppInstancesHaveDistinctShellIdentity(t *testing.T) {

@@ -92,9 +92,15 @@ func failureOf(err error) *Failure {
 	}
 	var n net.Error
 	if errors.As(err, &n) || errors.Is(err, context.DeadlineExceeded) {
-		return &Failure{Code: "network_error", Message: "Media network request failed or timed out."}
+		return &Failure{
+			Code:    "network_error",
+			Message: "Media network request failed or timed out.",
+		}
 	}
-	return &Failure{Code: "decode_error", Message: "Unsupported or damaged media, or audio decoder failure."}
+	return &Failure{
+		Code:    "decode_error",
+		Message: "Unsupported or damaged media, or audio decoder failure.",
+	}
 }
 
 // Preserve an HTTP body failure across the decoder subprocess boundary.
@@ -110,7 +116,10 @@ func (r *mediaReader) Read(p []byte) (int, error) {
 	if err != nil && err != io.EOF {
 		r.mu.Lock()
 		if !r.closed {
-			r.err = &Failure{Code: "network_error", Message: "Media stream was interrupted or timed out."}
+			r.err = &Failure{
+				Code:    "network_error",
+				Message: "Media stream was interrupted or timed out.",
+			}
 		}
 		r.mu.Unlock()
 	}

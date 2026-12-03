@@ -124,7 +124,7 @@ func TestJSONFeedUnusableTraversalBacksOff(t *testing.T) {
 					}
 					requests.Add(1)
 					if mode == "unreachable" {
-						http.Error(w, "retry", 503)
+						http.Error(w, "retry", http.StatusServiceUnavailable)
 						return
 					}
 					if mode == "invalid" {

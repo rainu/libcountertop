@@ -1,8 +1,9 @@
 package schema
 
 import (
-	"github.com/ygelfand/libcountertop/pkg/settings/storage"
 	"maps"
+
+	"github.com/ygelfand/libcountertop/pkg/settings/storage"
 )
 
 type Shared struct {

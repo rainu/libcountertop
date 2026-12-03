@@ -40,7 +40,7 @@ type Options struct {
 }
 
 // A nonzero-sized identity is required: pointers to empty structs may alias.
-type App struct{ identity byte }
+type App struct{ _ byte }
 
 func (*App) Covers() bool { return true }
 

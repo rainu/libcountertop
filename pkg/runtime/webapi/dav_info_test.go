@@ -2,9 +2,10 @@ package webapi
 
 import (
 	"encoding/json"
-	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 )
 
 type infoMemory struct{ v schema.Frontend }
@@ -28,13 +29,19 @@ func TestDAVConnectionInfoIsConditionalAndOwnerOnly(t *testing.T) {
 	}
 	w := call(true)
 	var v map[string]any
-	json.Unmarshal(w.Body.Bytes(), &v)
+	if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if v["url"] != "" || v["enabled"] != false {
 		t.Fatal(v)
 	}
-	a.SetWebDAV(true)
+	if err := a.SetWebDAV(true); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	w = call(true)
-	json.Unmarshal(w.Body.Bytes(), &v)
+	if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if v["url"] != "https://192.0.2.40/api/v1/webdav/" || v["root"] != "/" {
 		t.Fatal(v)
 	}

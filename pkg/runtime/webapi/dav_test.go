@@ -20,8 +20,12 @@ func TestDAVOptInAuthenticationTLSAndScope(t *testing.T) {
 	registry := &setting.Registry{}
 	reached := 0
 	a := New(Options{Settings: m, Registry: registry, Pages: map[string]http.Handler{
-		"webdav": http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { reached++; w.WriteHeader(207) }),
-		"files":  http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }),
+		"webdav": http.HandlerFunc(
+			func(w http.ResponseWriter, r *http.Request) { reached++; w.WriteHeader(207) },
+		),
+		"files": http.HandlerFunc(
+			func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) },
+		),
 	}})
 	registry.Add(a.Controls())
 	h := a.Handler()
@@ -50,7 +54,8 @@ func TestDAVOptInAuthenticationTLSAndScope(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 	for _, password := range []string{"", "wrong"} {
-		if w := do("PROPFIND", "/webdav/", password, true); w.Code != 401 || !strings.HasPrefix(w.Header().Get("WWW-Authenticate"), "Basic ") {
+		if w := do("PROPFIND", "/webdav/", password, true); w.Code != 401 ||
+			!strings.HasPrefix(w.Header().Get("WWW-Authenticate"), "Basic ") {
 			t.Fatal(w.Code, w.Header())
 		}
 	}
@@ -75,10 +80,14 @@ func TestDAVOptInAuthenticationTLSAndScope(t *testing.T) {
 		t.Fatal("normal API disabled", w.Code)
 	}
 	// Generic configuration API uses the same bound setting without new secrets.
-	if w := do("GET", "/settings/access/webdav", "owner-test", true); w.Code != 200 || !strings.Contains(w.Body.String(), "\"kind\":\"toggle\"") {
+	if w := do("GET", "/settings/access/webdav", "owner-test", true); w.Code != 200 ||
+		!strings.Contains(w.Body.String(), "\"kind\":\"toggle\"") {
 		t.Fatal(w.Code, w.Body)
 	}
-	if w := do("GET", "/settings/access/password", "owner-test", true); strings.Contains(w.Body.String(), "owner-test") {
+	if w := do("GET", "/settings/access/password", "owner-test", true); strings.Contains(
+		w.Body.String(),
+		"owner-test",
+	) {
 		t.Fatal("secret disclosed")
 	}
 }

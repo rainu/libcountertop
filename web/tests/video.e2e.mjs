@@ -21,11 +21,15 @@ try {
 else if(path.endsWith("/video/")){
    if(request.method()==="POST"){
     const cmd=request.postDataJSON();writes.push(cmd);
-    if(cmd.action==="load")state={...state,state:"playing",seekable:true};
+    if(cmd.action==="load")state={...state,state:"playing",seekable:true,playlist_index:1,playlist_length:cmd.urls?.length??1,has_previous:false,has_next:(cmd.urls?.length??1)>1};
+    if(cmd.action==="next"||cmd.action==="previous"){
+     state.playlist_index += cmd.action==="next"?1:-1;state.position=0;state.state="playing";
+     state.has_next=state.playlist_index<state.playlist_length;state.has_previous=state.playlist_index>1;
+    }
     if(cmd.action==="pause")state.state="paused";
     if(cmd.action==="play")state.state="playing";
     if(cmd.action==="seek")state.position=cmd.position;
-    if(cmd.action==="stop")state={...state,state:"idle",seekable:false};
+    if(cmd.action==="stop")state={...state,state:"idle",seekable:false,has_next:false,has_previous:false,playlist_index:0,playlist_length:0};
     await route.fulfill({status:204});return;
    } data=state;
   }
@@ -49,6 +53,19 @@ else if(path.endsWith("/video/")){
   assert.equal(writes.at(-1).url,url);
   await page.getByRole("button",{name:"Stop",exact:true}).click();
  }
+ await page.getByLabel("Video or stream URL").fill("smb://media/first.mp4\nsmb://media/second.mp4");
+ await page.getByRole("button",{name:"Play on device",exact:true}).click();
+ assert.deepEqual(writes.at(-1),{action:"load",urls:["smb://media/first.mp4","smb://media/second.mp4"]});
+ assert(await page.getByRole("button",{name:"Previous video",exact:true}).isDisabled());
+ await page.getByRole("button",{name:"Next video",exact:true}).click();
+ assert.equal(writes.at(-1).action,"next");
+ await page.getByText("Playlist: 2 / 2",{exact:true}).waitFor();
+ assert(await page.getByRole("button",{name:"Next video",exact:true}).isDisabled());
+ await page.getByRole("button",{name:"Previous video",exact:true}).click();
+ assert.equal(writes.at(-1).action,"previous");
+ await page.getByText("Playlist: 1 / 2",{exact:true}).waitFor();
+
+ await page.getByRole("button",{name:"Stop",exact:true}).click();
  state={...state,state:"error",error:"The owner does not allow this video in an embedded player"};
  await page.getByText(state.error,{exact:true}).waitFor();
  await page.getByRole("button",{name:"Stop",exact:true}).click();

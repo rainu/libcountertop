@@ -29,11 +29,18 @@ func TestLongActionsDoNotBlockReadLoopOrStop(t *testing.T) {
 		t.Fatal("action did not start")
 	}
 	// A normal message and a second action can run while the first is blocked.
-	h.next = esphome.HandlerFunc(func(context.Context, *esphome.Conn, proto.Message) error { return nil })
+	h.next = esphome.HandlerFunc(
+		func(context.Context, *esphome.Conn, proto.Message) error { return nil },
+	)
 	if err := h.Handle(context.Background(), nil, &api.PingRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.dispatch(context.Background(), &api.ExecuteServiceRequest{}, send, func() error { close(stopped); return nil }); err != nil {
+	if err := h.dispatch(
+		context.Background(),
+		&api.ExecuteServiceRequest{},
+		send,
+		func() error { close(stopped); return nil },
+	); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -47,14 +54,24 @@ func TestActionAdmissionIsBoundedAndCorrelated(t *testing.T) {
 	h.slots <- struct{}{}
 	sent := make(chan *api.ExecuteServiceResponse, 1)
 	send := func(msg proto.Message) error { sent <- msg.(*api.ExecuteServiceResponse); return nil }
-	if err := h.dispatch(context.Background(), &api.ExecuteServiceRequest{CallId: 23}, send, func() error { t.Error("admitted over limit"); return nil }); err != nil {
+	if err := h.dispatch(
+		context.Background(),
+		&api.ExecuteServiceRequest{CallId: 23},
+		send,
+		func() error { t.Error("admitted over limit"); return nil },
+	); err != nil {
 		t.Fatal(err)
 	}
 	reply := <-sent
 	if reply.CallId != 23 || reply.Success || reply.ErrorMessage != "native_action_busy" {
 		t.Fatal(reply)
 	}
-	if err := h.dispatch(context.Background(), &api.ExecuteServiceRequest{}, send, func() error { t.Error("admitted"); return nil }); err != nil {
+	if err := h.dispatch(
+		context.Background(),
+		&api.ExecuteServiceRequest{},
+		send,
+		func() error { t.Error("admitted"); return nil },
+	); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -67,7 +84,12 @@ func TestPanicsReleaseAdmissionAndReturnFixedError(t *testing.T) {
 	h := &actionHandler{slots: make(chan struct{}, 1)}
 	sent := make(chan *api.ExecuteServiceResponse, 1)
 	send := func(msg proto.Message) error { sent <- msg.(*api.ExecuteServiceResponse); return nil }
-	if err := h.dispatch(context.Background(), &api.ExecuteServiceRequest{CallId: 7}, send, func() error { panic("synthetic-private-detail") }); err != nil {
+	if err := h.dispatch(
+		context.Background(),
+		&api.ExecuteServiceRequest{CallId: 7},
+		send,
+		func() error { panic("synthetic-private-detail") },
+	); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -89,7 +111,15 @@ func TestPanicsReleaseAdmissionAndReturnFixedError(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := h.dispatch(ctx, &api.ExecuteServiceRequest{}, send, func() error { return nil }); !errors.Is(err, context.Canceled) {
+	if err := h.dispatch(
+		ctx,
+		&api.ExecuteServiceRequest{},
+		send,
+		func() error { return nil },
+	); !errors.Is(
+		err,
+		context.Canceled,
+	) {
 		t.Fatal(err)
 	}
 }

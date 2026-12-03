@@ -34,7 +34,9 @@ func TestDelayedFailureHasReceiptAndNoPrivateURL(t *testing.T) {
 		close(entered)
 		<-release
 		w.WriteHeader(404)
-		fmt.Fprint(w, "private response body")
+		if _, err := fmt.Fprint(w, "private response body"); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}))
 	defer srv.Close()
 	m := New(Options{Sink: &testSink{}, Arbitration: testArb{}})
@@ -64,7 +66,9 @@ func TestBufferingPlayingPauseCompletion(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer close(end)
 		raw := wave(fmtChunk(2, 48000, 16), bytes.Repeat([]byte{1, 2, 3, 4}, chunk/4))
-		w.Write(raw[:44])
+		if _, err := w.Write(raw[:44]); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 		w.(http.Flusher).Flush()
 		close(header)
 		select {
@@ -72,7 +76,9 @@ func TestBufferingPlayingPauseCompletion(t *testing.T) {
 		case <-r.Context().Done():
 			return
 		}
-		w.Write(raw[44:])
+		if _, err := w.Write(raw[44:]); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 		w.(http.Flusher).Flush()
 		<-r.Context().Done()
 	}))
@@ -99,7 +105,9 @@ func TestBufferingPlayingPauseCompletion(t *testing.T) {
 	<-end
 	// Successful finite WAV retains evidence that output was submitted.
 	finite := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write(wave(fmtChunk(2, 48000, 16), []byte{1, 2, 3, 4}))
+		if _, err := w.Write(wave(fmtChunk(2, 48000, 16), []byte{1, 2, 3, 4})); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}))
 	defer finite.Close()
 	id = m.PlayRequest(finite.URL)
@@ -135,14 +143,22 @@ func TestReplacementCannotClobberNewRequest(t *testing.T) {
 }
 func TestDecodeFailureEmptyAndNetworkAreSafe(t *testing.T) {
 	for _, body := range [][]byte{[]byte("ID3 secret unsupported source"), wave(fmtChunk(2, 48000, 16), nil)} {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(body) }))
+		srv := httptest.NewServer(
+			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if _, err := w.Write(body); err != nil {
+					t.Errorf("fixture operation failed: %v", err)
+				}
+			}),
+		)
 		m := New(Options{Sink: &testSink{}, Arbitration: testArb{}})
 		id := m.PlayRequest(srv.URL)
 		r := resultFor(t, m, id, "failed")
 		if r.Error == nil || r.Frames != 0 {
 			t.Fatal(r)
 		}
-		m.Close()
+		if err := m.Close(); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 		srv.Close()
 	}
 	srv := httptest.NewServer(http.NotFoundHandler())
@@ -160,7 +176,9 @@ func TestResultHistoryBoundedCopiedAndShutdown(t *testing.T) {
 	m := New(Options{Sink: &testSink{}, Arbitration: testArb{}})
 	ctx, cancel := context.WithCancel(context.Background())
 	m.Start(ctx)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+	srv := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }),
+	)
 	defer srv.Close()
 	var id string
 	for i := 0; i < resultLimit+5; i++ {
@@ -174,7 +192,9 @@ func TestResultHistoryBoundedCopiedAndShutdown(t *testing.T) {
 	if r.Reason != "cancelled" {
 		t.Fatal(r)
 	}
-	m.Close()
+	if err := m.Close(); err != nil {
+		t.Errorf("fixture operation failed: %v", err)
+	}
 	if m.PlayRequest(srv.URL) != "" {
 		t.Fatal("closed stream accepted request")
 	}
@@ -184,7 +204,9 @@ func TestTruncatedHTTPBodyFailsAfterPlayback(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw := wave(fmtChunk(2, 48000, 16), bytes.Repeat([]byte{1, 2, 3, 4}, chunk/4))
 		w.Header().Set("Content-Length", fmt.Sprint(len(raw)+chunk))
-		w.Write(raw)
+		if _, err := w.Write(raw); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}))
 	defer srv.Close()
 	m := New(Options{Sink: &testSink{}, Arbitration: testArb{}})

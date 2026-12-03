@@ -2,8 +2,9 @@ package gogui
 
 import (
 	"context"
-	"golang.org/x/image/font/gofont/goregular"
 	"math"
+
+	"golang.org/x/image/font/gofont/goregular"
 
 	"testing"
 	"time"

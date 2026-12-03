@@ -27,12 +27,16 @@ func TestJSONFeedRankedPaginationThroughSharedLibrary(t *testing.T) {
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/image/") {
 			downloads++
-			w.Write(twoTone(8, 4))
+			if _, err := w.Write(twoTone(8, 4)); err != nil {
+				t.Errorf("fixture operation failed: %v", err)
+			}
 			return
 		}
 		pages++
 		page := 0
-		fmt.Sscanf(r.URL.Path, "/page/%d", &page)
+		if _, err := fmt.Sscanf(r.URL.Path, "/page/%d", &page); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 		items := []any{}
 		for i := range 30 {
 			n := page*30 + i
@@ -53,8 +57,10 @@ func TestJSONFeedRankedPaginationThroughSharedLibrary(t *testing.T) {
 		if page < 3 {
 			next = fmt.Sprintf("%s/page/%d", srv.URL, page+1)
 		}
-		json.NewEncoder(w).
-			Encode(map[string]any{"version": "https://jsonfeed.org/version/1.1", "title": "Ranked", "items": items, "next_url": next})
+		if err := json.NewEncoder(w).
+			Encode(map[string]any{"version": "https://jsonfeed.org/version/1.1", "title": "Ranked", "items": items, "next_url": next}); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}))
 	defer srv.Close()
 	l, _ := library(t, feedConfig(srv.URL+"/page/0?query=ordinary"), t.TempDir())
@@ -90,13 +96,17 @@ func TestJSONFeedMixedMediaAndBadLinks(t *testing.T) {
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/good":
-			w.Write(twoTone(8, 4))
+			if _, err := w.Write(twoTone(8, 4)); err != nil {
+				t.Errorf("fixture operation failed: %v", err)
+			}
 		case "/expired":
-			http.Error(w, "expired", 403)
+			http.Error(w, "expired", http.StatusForbidden)
 		case "/bad":
-			w.Write([]byte("not an image"))
+			if _, err := w.Write([]byte("not an image")); err != nil {
+				t.Errorf("fixture operation failed: %v", err)
+			}
 		default:
-			json.NewEncoder(w).Encode(map[string]any{
+			if err := json.NewEncoder(w).Encode(map[string]any{
 				"version": "https://jsonfeed.org/version/1.1", "title": "Mixed", "items": []any{
 					map[string]any{"id": "x", "attachments": []any{
 						map[string]string{
@@ -113,7 +123,9 @@ func TestJSONFeedMixedMediaAndBadLinks(t *testing.T) {
 						},
 					}},
 				},
-			})
+			}); err != nil {
+				t.Errorf("fixture operation failed: %v", err)
+			}
 		}
 	}))
 	defer srv.Close()
@@ -174,9 +186,13 @@ func TestJSONFeedValidationLimitsAndPrivacy(t *testing.T) {
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/oversize":
-			w.Write([]byte(strings.Repeat(" ", feedPageBytes+1)))
+			if _, err := w.Write([]byte(strings.Repeat(" ", feedPageBytes+1))); err != nil {
+				t.Errorf("fixture operation failed: %v", err)
+			}
 		case "/bad":
-			w.Write([]byte("{invalid"))
+			if _, err := w.Write([]byte("{invalid")); err != nil {
+				t.Errorf("fixture operation failed: %v", err)
+			}
 		case "/cycle":
 			fmt.Fprintf(
 				w,
@@ -184,9 +200,13 @@ func TestJSONFeedValidationLimitsAndPrivacy(t *testing.T) {
 				srv.URL+"/cycle",
 			)
 		case "/redirect":
-			http.Redirect(w, r, "file:///secret", 302)
+			http.Redirect(w, r, "file:///secret", http.StatusFound)
 		default:
-			w.Write([]byte(`{"version":"https://jsonfeed.org/version/1","title":"old","items":[]}`))
+			if _, err := w.Write(
+				[]byte(`{"version":"https://jsonfeed.org/version/1","title":"old","items":[]}`),
+			); err != nil {
+				t.Errorf("fixture operation failed: %v", err)
+			}
 		}
 	}))
 	defer srv.Close()
@@ -213,7 +233,9 @@ func TestJSONFeedValidationLimitsAndPrivacy(t *testing.T) {
 func TestJSONFeedRefreshClearsOnlyItsOwnCache(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/image" {
-			w.Write(twoTone(8, 4))
+			if _, err := w.Write(twoTone(8, 4)); err != nil {
+				t.Errorf("fixture operation failed: %v", err)
+			}
 			return
 		}
 		fmt.Fprintf(
@@ -252,7 +274,9 @@ func TestJSONFeedWallpaperAndSaverNeverDecodeVideo(t *testing.T) {
 		c.SaverSource = schema.SourceFeed
 		l, _ := library(t, c, t.TempDir())
 		child := l.feedSurfaces[consumer]
-		os.MkdirAll(child.o.Dir, 0700)
+		if err := os.MkdirAll(child.o.Dir, 0700); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 		child.ready = []entry{
 			{Source: "feed", ID: "video", URL: "https://example.com/v.mp4", MIME: "video/mp4"},
 			{Source: "feed", ID: "image"},
@@ -299,11 +323,13 @@ func TestJSONFeedDefaultDoesNotMixAndMixedKeepsFeedOrder(t *testing.T) {
 
 func TestUnsupportedOnlyFeedReportsPartialRatherThanHidingTheProblem(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write(
+		if _, err := w.Write(
 			[]byte(
 				`{"version":"https://jsonfeed.org/version/1.1","title":"Unsupported","items":[{"id":"1","attachments":[{"url":"https://example.com/a.gif","mime_type":"image/gif"}]}]}`,
 			),
-		)
+		); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}))
 	defer srv.Close()
 	l, _ := library(t, feedConfig(srv.URL), t.TempDir())
@@ -320,7 +346,9 @@ func TestEachSurfaceRetainsTheWholeRankedFeed(t *testing.T) {
 	l, _ := library(t, c, t.TempDir())
 	for _, surface := range []string{"app", "wallpaper", "saver"} {
 		child := l.feedSurfaces[surface]
-		os.MkdirAll(child.o.Dir, 0700)
+		if err := os.MkdirAll(child.o.Dir, 0700); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 		for i := range 3 {
 			e := entry{Source: "feed", ID: fmt.Sprint(i)}
 			child.ready = append(child.ready, e)
@@ -343,7 +371,9 @@ func TestEachSurfaceRetainsTheWholeRankedFeed(t *testing.T) {
 func TestControlClientConstructionDoesNotEvictActiveFeedCache(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/image" {
-			w.Write(twoTone(8, 4))
+			if _, err := w.Write(twoTone(8, 4)); err != nil {
+				t.Errorf("fixture operation failed: %v", err)
+			}
 			return
 		}
 		fmt.Fprintf(
@@ -375,7 +405,9 @@ func TestOrderedFeedImageCacheHasAHardByteBudget(t *testing.T) {
 	data := twoTone(8, 4)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/image" {
-			w.Write(data)
+			if _, err := w.Write(data); err != nil {
+				t.Errorf("fixture operation failed: %v", err)
+			}
 			return
 		}
 		var items []any
@@ -393,8 +425,10 @@ func TestOrderedFeedImageCacheHasAHardByteBudget(t *testing.T) {
 				},
 			)
 		}
-		json.NewEncoder(w).
-			Encode(map[string]any{"version": "https://jsonfeed.org/version/1.1", "title": "x", "items": items})
+		if err := json.NewEncoder(w).
+			Encode(map[string]any{"version": "https://jsonfeed.org/version/1.1", "title": "x", "items": items}); err != nil {
+			t.Errorf("fixture operation failed: %v", err)
+		}
 	}))
 	defer srv.Close()
 	cfg := feedConfig(srv.URL)

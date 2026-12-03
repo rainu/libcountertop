@@ -1,8 +1,9 @@
 package satellite
 
 import (
-	"github.com/ygelfand/libcountertop/pkg/inference/wake"
 	"testing"
+
+	"github.com/ygelfand/libcountertop/pkg/inference/wake"
 )
 
 func TestAlternateRouteNeverStartsHAPipeline(t *testing.T) {

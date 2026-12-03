@@ -2,16 +2,25 @@ package schema
 
 import (
 	"fmt"
-	"github.com/ygelfand/libcountertop/pkg/say"
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/ygelfand/libcountertop/pkg/say"
 )
 
 type DateFormat string
 
 func DateFormats() []DateFormat {
-	return []DateFormat{"", "dd.MM.yyyy", "MM/dd/yyyy", "yyyy-MM-dd", "d MMM yyyy", "EEEE, d MMMM yyyy", "custom"}
+	return []DateFormat{
+		"",
+		"dd.MM.yyyy",
+		"MM/dd/yyyy",
+		"yyyy-MM-dd",
+		"d MMM yyyy",
+		"EEEE, d MMMM yyyy",
+		"custom",
+	}
 }
 func (f DateFormat) Label() string {
 	if f == "" {
@@ -35,7 +44,18 @@ func PatternDate(at time.Time, pattern string) (string, error) {
 	var out strings.Builder
 	field := false
 	tokens := []string{"yyyy", "MMMM", "EEEE", "MMM", "EEE", "yy", "MM", "dd", "M", "d"}
-	layouts := map[string]string{"yyyy": "2006", "yy": "06", "MMMM": "January", "MMM": "Jan", "MM": "01", "M": "1", "dd": "02", "d": "2", "EEEE": "Monday", "EEE": "Mon"}
+	layouts := map[string]string{
+		"yyyy": "2006",
+		"yy":   "06",
+		"MMMM": "January",
+		"MMM":  "Jan",
+		"MM":   "01",
+		"M":    "1",
+		"dd":   "02",
+		"d":    "2",
+		"EEEE": "Monday",
+		"EEE":  "Mon",
+	}
 	for len(pattern) > 0 {
 		if pattern[0] == '\'' {
 			pattern = pattern[1:]
@@ -79,7 +99,9 @@ func PatternDate(at time.Time, pattern string) (string, error) {
 		}
 		r := []rune(pattern)[0]
 		if unicode.IsLetter(r) {
-			return "", fmt.Errorf("unsupported date token; use yyyy, yy, MMMM, MMM, MM, M, dd, d, EEEE or EEE; quote literal text")
+			return "", fmt.Errorf(
+				"unsupported date token; use yyyy, yy, MMMM, MMM, MM, M, dd, d, EEEE or EEE; quote literal text",
+			)
 		}
 		out.WriteRune(r)
 		pattern = pattern[len(string(r)):]

@@ -228,15 +228,16 @@ func (y *YouTube) open(ctx context.Context, id string, at time.Duration, play bo
 			y.fail(ctx, "YouTube media could not be decoded on this device")
 			return
 		}
-		if !loaded && (decoded.State == "playing" || decoded.State == "paused") {
+		if !loaded && (decoded.State == "playing" || decoded.State == "paused" || decoded.Ended) {
 			loaded = true
 		}
-		s := decoded
+		s := youtubePlaybackStatus(decoded, loaded && state.Ready && state.State == 0)
 		if !loaded {
 			s.State = "loading"
 		}
-		if state.Ready && state.State == 0 {
+		if loaded && state.Ready && state.State == 0 {
 			s.State = "idle"
+			s.Ended = true
 		}
 		s.Duration = state.Duration
 		s.Seekable = loaded && state.Duration > 0
@@ -299,11 +300,14 @@ func (y *YouTube) monitor(ctx context.Context) {
 			y.op.Lock()
 			if ctx.Err() == nil {
 				y.stop()
+				y.mu.Lock()
+				y.status = urlplayer.Snapshot{State: "idle", Ended: true}
+				y.mu.Unlock()
 			}
 			y.op.Unlock()
 			return
 		}
-		s := y.r.player.Snapshot()
+		s := youtubePlaybackStatus(y.r.player.Snapshot(), state.State == 0)
 		if s.State == "error" {
 			y.fail(ctx, "YouTube media could not be decoded on this device")
 			return
@@ -314,6 +318,7 @@ func (y *YouTube) monitor(ctx context.Context) {
 			s.Seekable = s.Duration > 0
 			if state.State == 0 {
 				s.State = "idle"
+				s.Ended = true
 				s.Seekable = false
 			}
 			y.status = s
@@ -485,4 +490,21 @@ func waitYouTubeTVReady(
 		case <-tick.C:
 		}
 	}
+}
+
+// The decoder may reach EOF for an ad or one MSE fragment. Only the official
+// player state ends the requested YouTube item.
+func youtubePlaybackStatus(s urlplayer.Snapshot, ended bool) urlplayer.Snapshot {
+	decoderEnded := s.Ended
+	s.Ended = ended
+	if ended {
+		s.State = "idle"
+		s.Seekable = false
+	} else if decoderEnded && s.State == "idle" {
+		// The official item is still active across ad/MSE decoder boundaries.
+		// This is buffering, not a native stop/output handoff or the item ending.
+		s.State = "loading"
+		s.Seekable = false
+	}
+	return s
 }

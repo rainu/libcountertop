@@ -60,7 +60,11 @@ func (c *Controller) Call(ctx context.Context, request Request) (View, error) {
 
 // CallGuarded checks current focus and policy on the UI queue immediately before
 // editing. A guard must not retain the private View or call this Controller.
-func (c *Controller) CallGuarded(ctx context.Context, request Request, allow func(View) bool) (View, error) {
+func (c *Controller) CallGuarded(
+	ctx context.Context,
+	request Request,
+	allow func(View) bool,
+) (View, error) {
 	if err := ctx.Err(); err != nil {
 		return View{}, err
 	}

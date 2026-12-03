@@ -8,7 +8,10 @@ import (
 )
 
 func TestProviderControlOfferUsesBrowserBoundAndSeparateChannel(t *testing.T) {
-	l, e := NewControlledAudio(Media{Audio: &tone{freq: 440}, Control: &ControlChannel{Name: "oai-events"}}, nil)
+	l, e := NewControlledAudio(
+		Media{Audio: &tone{freq: 440}, Control: &ControlChannel{Name: "oai-events"}},
+		nil,
+	)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -19,7 +22,8 @@ func TestProviderControlOfferUsesBrowserBoundAndSeparateChannel(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if !strings.Contains(offer, "m=audio ") || !strings.Contains(offer, "m=application ") || !strings.Contains(offer, "a=max-message-size:262144") {
+	if !strings.Contains(offer, "m=audio ") || !strings.Contains(offer, "m=application ") ||
+		!strings.Contains(offer, "a=max-message-size:262144") {
 		t.Fatal("provider control offer contract")
 	}
 	if strings.Contains(offer, "m=video ") {
