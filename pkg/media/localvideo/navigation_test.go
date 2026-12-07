@@ -178,7 +178,9 @@ func TestNavigationBoundsCannotDeadlockPlayerTeardown(t *testing.T) {
 		t.Run(action, func(t *testing.T) {
 			f := &boundsDuringStop{}
 			q := NewPlaylist(f)
-			if err := q.LoadLinks([]string{"https://example.com/a", "https://example.com/b"}); err != nil {
+			if err := q.LoadLinks(
+				[]string{"https://example.com/a", "https://example.com/b"},
+			); err != nil {
 				t.Fatal(err)
 			}
 			if next, previous := q.Bounds(); !next || previous {
