@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/ygelfand/libcountertop/pkg/media/urlplayer"
 )
@@ -154,4 +155,55 @@ func TestNavigationConcurrentCommands(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+// The real player Stop joins the video-page worker. That worker can be inside
+// navigation rendering, so a queue capability read must not wait for Stop's lock.
+type boundsDuringStop struct {
+	queueFake
+	bounds func() (bool, bool)
+}
+
+func (f *boundsDuringStop) Stop() error {
+	if f.bounds != nil {
+		next, previous := f.bounds()
+		if next || previous {
+			return errors.New("navigation available during transition")
+		}
+	}
+	return f.queueFake.Stop()
+}
+func TestNavigationBoundsCannotDeadlockPlayerTeardown(t *testing.T) {
+	for _, action := range []string{"stop", "replace", "next"} {
+		t.Run(action, func(t *testing.T) {
+			f := &boundsDuringStop{}
+			q := NewPlaylist(f)
+			if err := q.LoadLinks([]string{"https://example.com/a", "https://example.com/b"}); err != nil {
+				t.Fatal(err)
+			}
+			if next, previous := q.Bounds(); !next || previous {
+				t.Fatal("initial bounds", next, previous)
+			}
+			f.bounds = q.Bounds
+			done := make(chan error, 1)
+			go func() {
+				switch action {
+				case "stop":
+					done <- q.Stop()
+				case "replace":
+					done <- q.LoadLinks([]string{"https://example.com/new"})
+				case "next":
+					done <- q.Next()
+				}
+			}()
+			select {
+			case err := <-done:
+				if err != nil {
+					t.Fatal(err)
+				}
+			case <-time.After(time.Second):
+				t.Fatal("navigation read deadlocked player teardown")
+			}
+		})
+	}
 }
