@@ -83,7 +83,7 @@ func TestMediaAnnouncementUsesDuckingForSuccessFetchErrorAndCancellation(t *test
 			)
 			music := &announcementMusic{}
 			d.Backgrounds().Took(music)
-			p.command(
+			p.Command(
 				esphome.MediaCommand{HasMediaURL: true, MediaURL: srv.URL, Announcement: true},
 			)
 			select {
