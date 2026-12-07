@@ -122,7 +122,10 @@ static void *output(void *arg) {
 	}
 	if (abandon)
 	    continue;
-	AMediaCodec_releaseOutputBuffer(v->codec, idx, render);
+	if (render)
+	    AMediaCodec_releaseOutputBufferAtTime(v->codec, idx, mono_us() * 1000);
+	else
+	    AMediaCodec_releaseOutputBuffer(v->codec, idx, 0);
 	if (render) {
 	    v->shown++;
 	    rendered = mono_us();

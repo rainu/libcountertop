@@ -9,6 +9,7 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/display/icons"
 	"github.com/ygelfand/libcountertop/pkg/display/idleview"
 	"github.com/ygelfand/libcountertop/pkg/display/menu"
+	"github.com/ygelfand/libcountertop/pkg/display/settings"
 	"github.com/ygelfand/libcountertop/pkg/display/shell"
 	"github.com/ygelfand/libcountertop/pkg/display/style"
 	"github.com/ygelfand/libcountertop/pkg/display/theme"
@@ -27,6 +28,8 @@ func (a *App) screenFor(v shell.View) *Screen {
 		return a.idleScreen(t)
 	case *visualview.View:
 		return a.visualScreen(t)
+	case *settings.ClockPreview:
+		return a.clockPreviewScreen(t)
 	case *videopage.Page:
 		return a.videoScreen(t)
 	case *shell.Page:
@@ -104,7 +107,9 @@ func (a *App) rail(w *gogui.Window, covering *Screen) gogui.View {
 	var entries []widgets.RailEntry
 	for _, e := range a.o.Drawer.Entries() {
 		glyph := icons.Glyph(icons.Named(e.Icon))
-		entries = append(entries, widgets.RailEntry{Label: e.Label(), Glyph: glyph, Open: e.Open})
+		entries = append(entries, widgets.RailEntry{
+			Label: e.Label(), Glyph: glyph, SVG: e.SVG, Open: e.Open,
+		})
 	}
 	_, pinned := a.o.Shell.Dock()
 	var close func()

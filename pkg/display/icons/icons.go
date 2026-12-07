@@ -24,6 +24,11 @@ var MusicAssistant string
 //go:embed rings.svg
 var Rings string
 
+// Jellyfin is phu:jellyfin from github.com/elax46/custom-brand-icons, MIT.
+//
+//go:embed jellyfin.svg
+var Jellyfin string
+
 const Family = "Material Design Icons"
 
 const (
