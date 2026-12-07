@@ -257,6 +257,7 @@ func (y *YouTube) open(ctx context.Context, id string, at time.Duration, play bo
 
 func (y *YouTube) monitor(ctx context.Context) {
 	var probes youtubeProbeHealth
+	var progress youtubeProgressHealth
 	ticker := time.NewTicker(500 * time.Millisecond)
 	defer ticker.Stop()
 	for {
@@ -310,6 +311,11 @@ func (y *YouTube) monitor(ctx context.Context) {
 		s := youtubePlaybackStatus(y.r.player.Snapshot(), state.State == 0)
 		if s.State == "error" {
 			y.fail(ctx, "YouTube media could not be decoded on this device")
+			return
+		}
+		s, failure := progress.check(time.Now(), s)
+		if failure != "" {
+			y.fail(ctx, failure)
 			return
 		}
 		y.mu.Lock()

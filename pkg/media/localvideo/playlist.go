@@ -219,9 +219,17 @@ func (p *Playlist) navigable(s urlplayer.Snapshot) bool {
 }
 
 // Bounds reports capabilities without exposing media URLs. Next is returned first.
+// UI reads must not wait for a queue mutation: player teardown can itself wait
+// for the video-page worker to exit. Disable navigation during that transition.
 func (p *Playlist) Bounds() (bool, bool) {
-	s := p.Snapshot()
-	return s.HasNext, s.HasPrevious
+	if !p.mu.TryLock() {
+		return false, false
+	}
+	defer p.mu.Unlock()
+	if p.failure != "" || !p.navigable(p.player.Snapshot()) {
+		return false, false
+	}
+	return p.index+1 < len(p.items), p.index > 0
 }
 
 // A manual step always starts the adjacent item at its beginning, playing.
