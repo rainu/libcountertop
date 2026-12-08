@@ -1245,9 +1245,6 @@ features:
     _: Altoparlante Bluetooth
     hint: Riproduci da un telefono via Bluetooth
   title: Servizi connessi
-  youtube:
-    _: YouTube
-    hint: Collega un account YouTube
   twitch:
     _: Twitch
     hint: Accesso, chat, pubblicità e punti

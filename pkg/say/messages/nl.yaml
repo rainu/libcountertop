@@ -1245,9 +1245,6 @@ features:
     _: Bluetooth-luidspreker
     hint: Afspelen vanaf een telefoon via Bluetooth
   title: Verbonden diensten
-  youtube:
-    _: YouTube
-    hint: Connect a YouTube account
   twitch:
     _: Twitch
     hint: Aanmelden, chat, advertenties en punten

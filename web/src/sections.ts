@@ -13,7 +13,7 @@ import {
 import type { Domain, Field } from "./api";
 
 export type Entry = { domain: string; field: Field };
-export type Service = "smb" | "youtube";
+export type Service = "smb";
 export type Group = { title: string; entries: Entry[]; service?: Service };
 export type Section = { key: string; slug: string; title: string; icon: Icon; groups: Group[]; count: number };
 
@@ -65,7 +65,7 @@ export function sections(domains: Domain[], pages: string[] = []): Section[] {
       s.count++;
     }
   }
-  const services = (["smb", "youtube"] as const).filter((service) => pages.includes(service));
+  const services = (["smb"] as const).filter((service) => pages.includes(service));
   if (services.length) {
     let connected = byKey.get("settings.features");
     if (!connected) {
@@ -73,7 +73,7 @@ export function sections(domains: Domain[], pages: string[] = []): Section[] {
       out.push(connected);
     }
     for (const service of services) {
-      connected.groups.push({ title: service === "youtube" ? "YouTube" : "SMB", entries: [], service });
+      connected.groups.push({ title: "SMB", entries: [], service });
       connected.count++;
     }
   }
