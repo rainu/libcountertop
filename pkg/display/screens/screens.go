@@ -212,8 +212,9 @@ type Options struct {
 	Marks     func() Marks
 	Redraws   []Watch
 
-	Boards map[string]Board
-	Views  []func(shell.View) *Screen
+	Boards      map[string]Board
+	Views       []func(shell.View) *Screen
+	VideoLayers []func(w *gogui.Window, vw, vh int, shown bool) gogui.View
 }
 
 type App struct {
@@ -233,10 +234,11 @@ type App struct {
 	ticking atomic.Bool
 	touched touches
 
-	wallpaper *photoframe.Stage
-	papered   atomic.Bool
-	papering  bool
-	homeDrawn bool
+	wallpaper    *photoframe.Stage
+	papered      atomic.Bool
+	papering     bool
+	homeDrawn    bool
+	weatherDrawn bool
 
 	moves mover
 
@@ -293,6 +295,7 @@ func New(o Options) *App {
 		Muted:            func() bool { return o.Volume.Muted(schema.StreamMedia) },
 		BluetoothSources: o.BluetoothSources,
 		Mini:             func() bool { return o.Settings().Media.Mini },
+		VideoLayers:      o.VideoLayers,
 	})
 	a.home = homeview.New(homeview.Dependencies{
 		Engine:          o.Home,

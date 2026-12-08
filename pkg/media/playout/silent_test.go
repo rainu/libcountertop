@@ -50,3 +50,24 @@ func TestSilentQueueSpeedPreservesElapsedAudioAndResets(t *testing.T) {
 		t.Fatal("normal speed did not resume")
 	}
 }
+
+func TestSilentQueueDuckingDoesNotChangeClockOrPauseTail(t *testing.T) {
+	now := time.Unix(100, 0)
+	var q Queue = &silentQueue{now: func() time.Time { return now }}
+	q.Play(make([]int16, 9600))
+	q.Duck(.25)
+	now = now.Add(25 * time.Millisecond)
+	if q.Queued() != 3600 {
+		t.Fatal("ducking changed the discard clock")
+	}
+	q.Duck(1)
+	tail := q.Take()
+	if len(tail) != 7200 || q.Queued() != 0 {
+		t.Fatal("ducking changed the silent pause tail")
+	}
+	for _, sample := range tail {
+		if sample != 0 {
+			t.Fatal("silent queue produced audio")
+		}
+	}
+}

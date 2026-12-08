@@ -75,3 +75,6 @@ func (q *silentQueue) Speed(times int) {
 	q.update()
 	q.speed = max(times, 1)
 }
+
+// Duck is intentionally inert: this queue discards audio without a mixer.
+func (q *silentQueue) Duck(float32) {}

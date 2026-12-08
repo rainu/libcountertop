@@ -954,6 +954,7 @@ date:
 datetime:
   title: Data e ora
 debug:
+  clocks: Orologi
   fps:
     _: Limite frame rate grafica
     value: '{{.N}} fps'
@@ -1032,6 +1033,10 @@ display:
 doorbell:
   add: Aggiungi campanello
   added: Aggiunto
+  answer_sound:
+    last: Ultima scelta
+    'off': Disattivato
+    'on': Attivato
   app: Campanello
   autosetup: Configurazione automatica
   camera:
@@ -1044,6 +1049,7 @@ doorbell:
   checking: Verifica…
   connect: Connetti
   entity:
+    answer_sound: Audio alla risposta del campanello
     chime: Suono campanello
     door:
       events: Campanello {{.N}} sorgente eventi
@@ -1100,6 +1106,9 @@ doorbell:
     vehicle: Sensore veicoli
     visitor: Sensore squillo
   setting:
+    answer_sound:
+      _: Rispondi con audio
+      help: 'Stato dell''altoparlante quando uno squillo apre la vista live'
     chime:
       _: Suono squillo
       help: Suono riprodotto quando un visitatore suona il campanello
@@ -1211,6 +1220,9 @@ features:
   dial:
     _: Trasmissione YouTube
     hint: YouTube, YouTube Music e YouTube TV senza Google Cast
+  jellyfin:
+    _: Jellyfin
+    hint: Server e accesso
   mealie:
     _: Mealie
     hint: Ricette e modalità cucina
@@ -1236,6 +1248,9 @@ features:
   youtube:
     _: YouTube
     hint: Collega un account YouTube
+  twitch:
+    _: Twitch
+    hint: Accesso, chat, pubblicità e punti
 feedback:
   group:
     feedback: Suoni di feedback
@@ -1714,6 +1729,86 @@ ink:
   red: Rosso
   theme: Tema
   violet: Viola
+jellyfin:
+  app: Jellyfin
+  asking: Richiesta del codice di accesso…
+  connecting: Connessione a Jellyfin…
+  refused: Jellyfin ha disconnesso questo dispositivo
+  unreachable: Impossibile raggiungere il server Jellyfin
+  user: Accesso come
+  row:
+    resume: Continua a guardare
+    nextup: Prossimi
+    latest: Aggiunti di recente
+    latest_in: 'Aggiunti di recente in {{.Name}}'
+  search:
+    _: Cerca
+    hint: Cerca film, serie e musica
+    movies: Film
+    shows: Serie
+    episodes: Episodi
+    music: Musica
+  sort:
+    _: 'Ordina: {{.Name}}'
+    title: Titolo
+    added: Data di aggiunta
+    released: Data di uscita
+    rating: Valutazione
+    played: Ultima visione
+    runtime: Durata
+  signin:
+    _: Accedi
+    again: Nuovo codice
+    expired: Il codice è scaduto
+    failed: Impossibile raggiungere Jellyfin per l’accesso
+    disabled: Quick Connect è disattivato sul server Jellyfin. Attivalo nel pannello in Generale.
+    go: Nell’app Jellyfin sul telefono apri
+    where: Impostazioni → Quick Connect
+    enter: e inserisci
+    hint: Accedi con Quick Connect da un’altra app Jellyfin per guardare qui le tue librerie
+    noserver: 'Per iniziare inserisci l’indirizzo del server Jellyfin, per esempio 192.168.1.10:8096'
+    settings: Impostazioni server
+    title: Accedi a Jellyfin
+    waiting: In attesa di conferma…
+  status:
+    _: Stato
+    connecting: Connessione…
+    ready: Connesso
+    refused: Disconnesso da Jellyfin
+    signedout: Accesso non effettuato
+    signing: Accesso in corso…
+    unreachable: Server non raggiungibile
+    noserver: Nessun server impostato
+  cantplay: Non è possibile riprodurlo qui
+  empty: Ancora niente qui
+  episode: S{{.S}} E{{.E}}
+  episodes: '{{.N}} episodi'
+  fromstart: Riproduci dall'inizio
+  home: Home
+  hours: '{{.N}} h'
+  hours_minutes: '{{.H}} h {{.M}} min'
+  minutes: '{{.N}} min'
+  categories: Categorie
+  library: Libreria
+  mark_unwatched: Segna come non visto
+  mark_watched: Segna come visto
+  recommended: Consigliati
+  see_all: Vedi tutto
+  shuffle: Casuale
+  subtitles: 'Sottotitoli: {{.Name}}'
+  titles: '{{.N}} titoli'
+  unwatched_only: Da vedere
+  nothing: Nessun risultato
+  play: Riproduci
+  resume: Riprendi da {{.Time}}
+  signout: Esci
+  unwatched: '{{.N}} da vedere'
+  group:
+    jellyfin: Jellyfin
+  setting:
+    server:
+      _: Server Jellyfin
+      help: Indirizzo del server Jellyfin da cui riproduce l’app Jellyfin; senza schema si usa http
 keyboard:
   code_expired: Codice scaduto
   compact: Compatta
@@ -2992,8 +3087,20 @@ thermostat:
   temperature: Temperatura
   waiting: In attesa di Home Assistant
 timer:
+  app: "Timer"
+  cancel: "Annulla timer"
+  name: "Nome"
+  new: "Nuovo timer"
+  pause: "Pausa"
+  preset: "{{.Minutes}} min"
+  resume: "Riprendi"
+  start: "Avvia"
+  failed: "Non inviato"
+  paused: "In pausa"
+  up: "Tempo scaduto"
   stop: Ferma
 timerstyle:
+  split: Diviso
   banner: Banner
   bar: Barra
   corner: Angolo
@@ -3052,6 +3159,86 @@ tv:
   watch: Guarda su {{.TV}}
   watch_here: Guarda qui
   youtube: YouTube TV
+twitch:
+  app: Twitch
+  group:
+    twitch: Twitch
+  setting:
+    chat:
+      _: Chat di Twitch
+      help: Mostra la chat accanto alla diretta
+    adblock:
+      _: Blocca pubblicità di Twitch
+      help: Toglie la pubblicità che Twitch inserisce nelle dirette e intanto riproduce una copia senza
+    points:
+      _: Punti canale di Twitch
+      help: Accumula punti guardando e apre il forziere bonus
+  auto: Automatica
+  player: Lettore
+  asking: Richiesta del codice di accesso…
+  browse: Esplora
+  following: Seguiti
+  unreachable: Impossibile raggiungere Twitch
+  viewers: '{{.N}} spettatori'
+  quality: Qualità
+  points_claimed: '+{{.N}} punti canale · {{.Total}}'
+  row:
+    followed: In diretta ora
+    top: Dirette più viste
+  search:
+    _: Cerca
+    hint: Cerca canali
+    channels: Canali
+  chat:
+    _: Chat
+    hint: Mostra la chat accanto alla diretta
+    waiting: In attesa della chat…
+  adblock:
+    _: Blocca pubblicità
+    hint: Toglie la pubblicità che Twitch inserisce nelle dirette e intanto riproduce una copia senza
+  points:
+    _: Riscatta punti canale
+    hint: Accumula punti guardando e apre il forziere bonus
+  signin:
+    _: Accedi
+    again: Nuovo codice
+    expired: Il codice è scaduto
+    failed: Impossibile raggiungere Twitch per l’accesso
+    go: Dal telefono o dal computer vai su
+    enter: e inserisci
+    hint: Accedi per i canali seguiti e i punti canale; si può esplorare anche senza
+    title: Accedi a Twitch
+    waiting: In attesa di conferma…
+  user: Accesso come
+  sort:
+    _: 'Ordina: {{.Name}}'
+    title: Titolo
+    added: Data di aggiunta
+    released: Data di uscita
+    rating: Valutazione
+    played: Ultima visione
+    runtime: Durata
+  cantplay: Non è possibile riprodurlo qui
+  empty: Ancora niente qui
+  episode: S{{.S}} E{{.E}}
+  fromstart: Riproduci dall'inizio
+  home: Home
+  hours: '{{.N}} h'
+  hours_minutes: '{{.H}} h {{.M}} min'
+  minutes: '{{.N}} min'
+  categories: Categorie
+  library: Libreria
+  mark_unwatched: Segna come non visto
+  mark_watched: Segna come visto
+  recommended: Consigliati
+  see_all: Vedi tutto
+  shuffle: Casuale
+  subtitles: 'Sottotitoli: {{.Name}}'
+  titles: '{{.N}} titoli'
+  nothing: Nessun risultato
+  play: Riproduci
+  resume: Riprendi da {{.Time}}
+  signout: Esci
 uisize:
   compact: Compatta
   large: Grande

@@ -20,6 +20,7 @@ require (
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/go-gui-org/go-glyph v1.29.3
 	github.com/go-gui-org/go-gui v0.100.0
+	github.com/google/uuid v1.6.0
 	github.com/gopacket/gopacket v1.7.7
 	github.com/gorilla/websocket v1.5.3
 	github.com/hajimehoshi/go-mp3 v0.3.4
@@ -46,8 +47,8 @@ require (
 	github.com/tfriedel6/canvas v0.12.1
 	github.com/tphakala/go-aac v0.7.0
 	github.com/ulikunitz/xz v0.5.17
-	github.com/ygelfand/go-esphome-device v0.0.22
-	github.com/ygelfand/plexgo v0.31.6
+	github.com/ygelfand/go-esphome-device v0.0.23
+	github.com/ygelfand/plexgo v0.31.7
 	github.com/ygelfand/reolinkproxy v0.0.0-20261026000641-3a2fddcfed4f
 	github.com/zserge/microwakeword v0.0.0-20260330234603-bfaf3840114e
 	golang.org/x/crypto v0.59.0
@@ -89,7 +90,6 @@ require (
 	github.com/google/flatbuffers v25.12.19+incompatible // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/pprof v0.0.0-20260302011040-a15ffb7f9dcc // indirect
-	github.com/google/uuid v1.6.0 // indirect
 	github.com/gtank/ristretto255 v0.1.2 // indirect
 	github.com/icza/bitio v1.1.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect

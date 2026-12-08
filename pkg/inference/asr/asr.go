@@ -69,7 +69,7 @@ func (c *Client) Run(ctx context.Context) error {
 	return service.Keep(ctx, "speech", c.session)
 }
 
-func (c *Client) session(ctx context.Context) error {
+func (c *Client) session(ctx context.Context) (err error) {
 	fds, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM, 0)
 	if err != nil {
 		return fmt.Errorf("asr: socketpair: %w", err)
@@ -98,8 +98,8 @@ func (c *Client) session(ctx context.Context) error {
 	}
 	defer func() {
 		ours.Close()
-		if err := proc.Wait(); err != nil {
-			slog.Debug("speech helper exit", "err", err)
+		if exit := proc.Wait(); exit != nil && err != nil {
+			err = fmt.Errorf("%w (%w)", err, exit)
 		}
 	}()
 

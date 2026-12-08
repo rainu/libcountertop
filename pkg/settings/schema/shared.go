@@ -51,6 +51,8 @@ type Shared struct {
 
 	YouTubeAccounts YouTubeAccounts `json:"youtube_accounts,omitzero"`
 	Plex            Plex            `json:"plex,omitzero"`
+	Jellyfin        Jellyfin        `json:"jellyfin,omitzero"`
+	Twitch          Twitch          `json:"twitch,omitzero"`
 }
 
 func DefaultShared() Shared {
@@ -85,6 +87,7 @@ func DefaultShared() Shared {
 		Thermostat: DefaultThermostat(),
 		Todo:       DefaultTodo(),
 		TV:         DefaultTV(),
+		Twitch:     DefaultTwitch(),
 		Update:     DefaultUpdate(),
 		Visual:     DefaultVisualSettings(),
 		Voice:      DefaultVoice(),
@@ -155,6 +158,8 @@ type Sections[C any] struct {
 
 	YouTubeAccounts storage.Binding[C, YouTubeAccounts]
 	Plex            storage.Binding[C, Plex]
+	Jellyfin        storage.Binding[C, Jellyfin]
+	Twitch          storage.Binding[C, Twitch]
 }
 
 func NewSections[C any](store func() *storage.Store[C], shared func(*C) *Shared) Sections[C] {
@@ -209,7 +214,13 @@ func NewSections[C any](store func() *storage.Store[C], shared func(*C) *Shared)
 			shared,
 			func(s *Shared) *YouTubeAccounts { return &s.YouTubeAccounts },
 		),
-		Plex: bind(store, shared, func(s *Shared) *Plex { return &s.Plex }),
+		Plex:   bind(store, shared, func(s *Shared) *Plex { return &s.Plex }),
+		Twitch: bind(store, shared, func(s *Shared) *Twitch { return &s.Twitch }),
+		Jellyfin: bind(
+			store,
+			shared,
+			func(s *Shared) *Jellyfin { return &s.Jellyfin },
+		),
 	}
 }
 
