@@ -53,7 +53,7 @@ func TestCommandsRejectMalformedOrUnavailableActions(t *testing.T) {
 		w,
 		httptest.NewRequest("POST", "/", strings.NewReader(`{"action":"seek","position":3}`)),
 	)
-	if w.Code != 409 {
+	if w.Code != 409 || !strings.Contains(w.Body.String(), "does not support seeking") || f.seeks != 0 {
 		t.Fatalf("nonseekable: %d", w.Code)
 	}
 }
