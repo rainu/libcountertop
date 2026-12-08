@@ -65,6 +65,9 @@ const (
 )
 
 type Options struct {
+	// Identity shares native account sessions and anonymous reset with URL playback.
+	// Nil keeps a private provider for standalone callers.
+	Identity *AccountProvider
 	UI       *widgets.UI
 	Shell    *shell.Shell
 	Accounts storage.Section[schema.YouTubeAccounts]

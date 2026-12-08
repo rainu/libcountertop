@@ -1,10 +1,11 @@
 package webreceiver
 
 import (
-	"github.com/ygelfand/libcountertop/pkg/media/cast"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/ygelfand/libcountertop/pkg/media/cast"
 )
 
 // Removing the URL-specific browser backend must not remove generic Cast.
