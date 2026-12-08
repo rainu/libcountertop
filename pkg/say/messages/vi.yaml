@@ -1245,9 +1245,6 @@ features:
     _: Loa Bluetooth
     hint: Phát từ điện thoại qua Bluetooth
   title: Dịch vụ kết nối
-  youtube:
-    _: YouTube
-    hint: Kết nối tài khoản YouTube
   twitch:
     _: Twitch
     hint: Đăng nhập, chat, quảng cáo và điểm

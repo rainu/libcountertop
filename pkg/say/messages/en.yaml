@@ -1245,9 +1245,6 @@ features:
     _: Bluetooth speaker
     hint: Play from a phone over Bluetooth
   title: Connected services
-  youtube:
-    _: YouTube
-    hint: Connect a YouTube account
   twitch:
     _: Twitch
     hint: Sign-in, chat, ads and points

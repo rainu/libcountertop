@@ -1,5 +1,4 @@
 import { SMBSource } from "./SMBSource";
-import { YouTubeService } from "./YouTubeService";
 import { Video } from "./Video";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -285,7 +284,7 @@ export function Shell({ device, onOut }: { device: Device; onOut: () => void }) 
             section={current}
             focus={focus}
             change={change}
-            services={{ smb: <SMBSource />, youtube: <YouTubeService onSignedOut={signedOut} /> }}
+            services={{ smb: <SMBSource /> }}
             extra={current.slug === "network" && device.wifi ? <Wifi name={device.name} /> : undefined}
           />
         ) : app === "video" ? (

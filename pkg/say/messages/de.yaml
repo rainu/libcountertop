@@ -1245,9 +1245,6 @@ features:
     _: Bluetooth-Lautsprecher
     hint: Audio von einem Smartphone per Bluetooth abspielen
   title: Verbundene Dienste
-  youtube:
-    _: YouTube
-    hint: YouTube-Konto verbinden
   twitch:
     _: Twitch
     hint: Anmeldung, Chat, Werbung und Punkte
