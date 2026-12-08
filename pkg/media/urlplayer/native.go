@@ -22,7 +22,15 @@ type Native struct{ Helper string }
 
 type nativeError string
 
-func (e nativeError) Error() string { return "Video decoder: " + string(e) }
+func (e nativeError) Error() string {
+	switch e {
+	case "SEEK_UNSUPPORTED":
+		return "Seeking is unavailable for this source or video index. Restart from the beginning or select another video. [ SEEK_UNSUPPORTED ]"
+	case "INVALID_COMPRESSED_DATA":
+		return "The video contains data that could not be decoded. Restart from the beginning or try another file. [ INVALID_COMPRESSED_DATA ]"
+	}
+	return "Video decoder: " + string(e)
+}
 func nativeMessage(err error) string {
 	var e nativeError
 	if errors.As(err, &e) {
