@@ -38,7 +38,13 @@ func TestNativeFixtureSeekRegression(t *testing.T) {
 				t.Run(at.String(), func(t *testing.T) {
 					ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 					defer cancel()
-					p := New(Options{Native: &Native{Helper: helper}, Screen: true, HTTP: server.Client()})
+					p := New(
+						Options{
+							Native: &Native{Helper: helper},
+							Screen: true,
+							HTTP:   server.Client(),
+						},
+					)
 					tr := p.track(cast.Media{ContentID: server.URL + "/" + entry.Name()}, nil, at)
 					defer tr.close()
 					if err := tr.openNative(ctx); err != nil {
@@ -125,7 +131,11 @@ func TestRejectedSeekKeepsPlaybackUsable(t *testing.T) {
 	if err := p.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.Load(cast.Media{ContentID: serve(t, "audio/wav", wavFile(outRate, ramp(outRate)), true)}, 0, true); err != nil {
+	if err := p.Load(
+		cast.Media{ContentID: serve(t, "audio/wav", wavFile(outRate, ramp(outRate)), true)},
+		0,
+		true,
+	); err != nil {
 		t.Fatal(err)
 	}
 	output.wait(t, "play pause resume stop play")
@@ -149,7 +159,10 @@ func TestNativeHTTPSAndUnavailableSeek(t *testing.T) {
 				if err := tr.begin(ctx); err != nil {
 					t.Fatal(err)
 				}
-				if _, pts, err := tr.picture.Next(ctx); err != nil || tr.picture.Codec == playback.RGBA && pts < at {
+				if _, pts, err := tr.picture.Next(
+					ctx,
+				); err != nil ||
+					tr.picture.Codec == playback.RGBA && pts < at {
 					t.Fatal("HTTPS seek failed", err)
 				}
 				if name == "mp4-h264-aac-lc.mp4" && tr.format != MP4 {
@@ -162,7 +175,9 @@ func TestNativeHTTPSAndUnavailableSeek(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sequential := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(data) }))
+	sequential := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(data) }),
+	)
 	defer sequential.Close()
 	p := New(Options{Native: &Native{Helper: helper}, Screen: true, HTTP: sequential.Client()})
 	tr := p.track(cast.Media{ContentID: sequential.URL}, nil, 6*time.Second)
