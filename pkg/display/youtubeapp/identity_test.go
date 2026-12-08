@@ -114,12 +114,19 @@ func (f identityTransport) RoundTrip(r *http.Request) (*http.Response, error) { 
 func TestLateAnonymousResponseCannotUndoReset(t *testing.T) {
 	section := &identitySection{value: schema.YouTubeAccounts{Chosen: schema.YouTubeAnonymous}}
 	entered, finish := make(chan struct{}), make(chan struct{})
-	client := &http.Client{Transport: identityTransport(func(*http.Request) (*http.Response, error) {
-		close(entered)
-		<-finish
-		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{},
-			Body: io.NopCloser(strings.NewReader(`{"responseContext":{"visitorData":"synthetic-retired"}}`))}, nil
-	})}
+	client := &http.Client{
+		Transport: identityTransport(func(*http.Request) (*http.Response, error) {
+			close(entered)
+			<-finish
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{},
+				Body: io.NopCloser(
+					strings.NewReader(`{"responseContext":{"visitorData":"synthetic-retired"}}`),
+				),
+			}, nil
+		}),
+	}
 	provider := NewAccountProvider(client, section)
 	old := provider.anonymousSession()
 	done := make(chan struct{})
