@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
@@ -48,8 +49,8 @@ func ValidateLinks(links []string) ([]string, error) {
 }
 
 // Playlist serializes queue changes and commands. The owner calls Tick even
-// without HTTP clients. Only explicit natural EOF advances; idle (native stop
-// or output handoff) and errors cancel remaining items.
+// without HTTP clients. Natural EOF and failed entries advance once; idle
+// (native stop or output handoff) cancels remaining items.
 type Playlist struct {
 	mu      sync.Mutex
 	player  Player
@@ -87,17 +88,57 @@ func (p *Playlist) LoadLinks(links []string) error {
 		true,
 	)
 }
+
+// start attempts each remaining entry at most once, without recursion. The
+// mutex also serializes retries with stop/replacement and manual navigation.
 func (p *Playlist) start(m cast.Media, at time.Duration, play bool) error {
-	p.started = time.Now()
-	err := p.player.Load(m, at, play)
-	p.active = err == nil
-	if err != nil {
-		p.items = nil
-		p.index = 0
-		_ = p.player.Stop()
-		p.failure = "Video playlist stopped: an item could not be played."
+	for {
+		p.started = time.Now()
+		if err := p.player.Load(m, at, play); err == nil {
+			p.active = true
+			return nil
+		}
+		p.reportFailure("load")
+		if err := p.player.Stop(); err != nil {
+			return p.finishFailure()
+		}
+		if p.index+1 >= len(p.items) {
+			return p.finishFailure()
+		}
+		p.index++
+		m, at, play = playlistMedia(p.items[p.index]), 0, true
 	}
-	return err
+}
+
+func playlistMedia(raw string) cast.Media {
+	return cast.Media{ContentID: raw, StreamType: cast.StreamBuffered, Metadata: cast.Metadata{Title: "Video"}}
+}
+
+// Never log provider errors or URLs: even decoder errors may contain signed
+// URLs, userinfo, file paths or credentials.
+func (p *Playlist) reportFailure(reason string) {
+	slog.Warn("video playlist item skipped", "item", p.index+1, "items", len(p.items), "reason", reason)
+}
+func (p *Playlist) finishFailure() error {
+	p.items, p.index, p.active = nil, 0, false
+	p.failure = "Video playback failed: no playable entries remain."
+	return errors.New(p.failure)
+}
+func (p *Playlist) advance(failed bool) {
+	if err := p.player.Stop(); err != nil {
+		_ = p.finishFailure()
+		return
+	}
+	if p.index+1 >= len(p.items) {
+		if failed {
+			_ = p.finishFailure()
+		} else {
+			p.items, p.index, p.active = nil, 0, false
+		}
+		return
+	}
+	p.index++
+	_ = p.start(playlistMedia(p.items[p.index]), 0, true)
 }
 func (p *Playlist) Load(m cast.Media, at time.Duration, play bool) error {
 	p.mu.Lock()
@@ -123,36 +164,13 @@ func (p *Playlist) Tick() {
 	}
 	switch {
 	case s.State == "loading" && time.Since(p.started) > 100*time.Second:
-		p.failure = "Video playlist stopped: an item remained loading for 100 seconds."
-		p.items = nil
-		p.index = 0
-		p.active = false
-		_ = p.player.Stop()
+		p.reportFailure("loading timeout")
+		p.advance(true)
 	case s.State == "error":
-		p.failure = "Video playlist stopped: " + s.Error
-		p.items = nil
-		p.index = 0
-		p.active = false
-		_ = p.player.Stop()
+		p.reportFailure("playback")
+		p.advance(true)
 	case s.Ended:
-		if p.index+1 >= len(p.items) {
-			p.items = nil
-			p.index = 0
-			p.active = false
-			_ = p.player.Stop()
-			return
-		}
-		p.index++
-		next := p.items[p.index]
-		_ = p.start(
-			cast.Media{
-				ContentID:  next,
-				StreamType: cast.StreamBuffered,
-				Metadata:   cast.Metadata{Title: "Video"},
-			},
-			0,
-			true,
-		)
+		p.advance(false)
 	case s.State == "idle" || s.State == "replaced":
 		p.items = nil
 		p.index = 0
@@ -163,6 +181,9 @@ func (p *Playlist) Snapshot() urlplayer.Snapshot {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	s := p.player.Snapshot()
+	if s.State == "error" {
+		s.Error = "Video item could not be played."
+	}
 	if p.navigable(s) {
 		s.PlaylistIndex, s.PlaylistLength = p.index+1, len(p.items)
 		s.HasNext, s.HasPrevious = p.index+1 < len(p.items), p.index > 0

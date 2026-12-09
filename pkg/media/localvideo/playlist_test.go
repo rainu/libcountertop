@@ -1,8 +1,11 @@
 package localvideo
 
 import (
+	"bytes"
 	"errors"
+	"log/slog"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -61,7 +64,7 @@ func TestPlaylistOrderEndOnceAndSMB(t *testing.T) {
 	}
 }
 func TestPlaylistStopReplacementPauseAndFailure(t *testing.T) {
-	for _, mode := range []string{"stop", "native-stop", "handoff", "replace", "failure", "sync-failure", "pause", "seek"} {
+	for _, mode := range []string{"stop", "native-stop", "handoff", "replace", "sync-failure", "pause", "seek"} {
 		t.Run(mode, func(t *testing.T) {
 			f := &queueFake{}
 			q := NewPlaylist(f)
@@ -191,18 +194,226 @@ func TestPlaylistConcurrentCommands(t *testing.T) {
 	wg.Wait()
 }
 
-func TestPlaylistStartupTimeoutCancelsRemaining(t *testing.T) {
+func TestPlaylistStartupTimeoutSkipsEntry(t *testing.T) {
 	f := &queueFake{}
 	q := NewPlaylist(f)
 	_ = q.LoadLinks([]string{"https://example.com/a", "https://example.com/b"})
 	q.started = time.Now().Add(-101 * time.Second)
 	q.Tick()
-	if q.Snapshot().State != "error" || len(f.urls) != 1 {
-		t.Fatal("stalled load did not cancel playlist")
+	if q.Snapshot().State != "loading" || len(f.urls) != 2 {
+		t.Fatal("stalled load did not advance playlist")
 	}
 	_ = q.LoadLinks([]string{"https://example.com/new"})
 	q.Tick()
 	if q.Snapshot().State != "loading" {
 		t.Fatal("timeout wedged next request")
+	}
+}
+
+// The raw source and provider error deliberately contain secrets. Only the
+// ordinal and a fixed failure category may reach queue logs or status.
+type failingQueueFake struct {
+	queueFake
+	bad map[string]bool
+}
+
+func (f *failingQueueFake) Load(m cast.Media, at time.Duration, play bool) error {
+	if f.bad[m.URL()] {
+		f.urls = append(f.urls, m.URL())
+		return errors.New("https://user:password@example.com/private?token=secret")
+	}
+	return f.queueFake.Load(m, at, play)
+}
+func TestPlaylistSkipsLoadAndRuntimeFailures(t *testing.T) {
+	for _, mode := range []string{"mixed", "consecutive", "all", "last", "first", "runtime-consecutive", "runtime-last", "runtime-all", "timeout-last"} {
+		t.Run(mode, func(t *testing.T) {
+			links := []string{"https://example.com/a", "https://example.com/b", "https://example.com/c"}
+			f := &failingQueueFake{bad: map[string]bool{}}
+			switch mode {
+			case "mixed":
+				f.bad[links[1]] = true
+			case "consecutive":
+				f.bad[links[1]], f.bad[links[2]] = true, true
+			case "all":
+				for _, u := range links {
+					f.bad[u] = true
+				}
+			case "last":
+				f.bad[links[2]] = true
+			case "first":
+				f.bad[links[0]] = true
+			}
+			q := NewPlaylist(f)
+			err := q.LoadLinks(links)
+			if (err != nil) != (mode == "all") {
+				t.Fatal("unexpected load result", err)
+			}
+			for tries := 0; q.active && tries < 10; tries++ {
+				last := f.urls[len(f.urls)-1]
+				failed := mode == "runtime-all" || mode == "runtime-consecutive" && last != links[0] || mode == "runtime-last" && last == links[2]
+				switch {
+				case mode == "timeout-last" && last == links[2]:
+					f.snapshot = urlplayer.Snapshot{State: "loading"}
+					q.started = time.Now().Add(-101 * time.Second)
+				case failed:
+					f.snapshot = urlplayer.Snapshot{State: "error", Ended: true, Error: "https://user:password@example.com/?token=secret"}
+				default:
+					f.snapshot = urlplayer.Snapshot{State: "idle", Ended: true}
+				}
+				q.Tick()
+				q.Tick() // loading must not consume another item
+			}
+			for range 5 {
+				q.Tick()
+			}
+			if q.active || !reflect.DeepEqual(f.urls, links) {
+				t.Fatal("skipped/repeated/wedged", f.urls)
+			}
+			if s := q.Snapshot(); s.PlaylistLength != 0 || s.HasNext || s.HasPrevious || strings.Contains(s.Error, "secret") || strings.Contains(s.Error, "password") {
+				t.Fatal(s)
+			}
+			if err := q.LoadLinks([]string{"https://example.com/recover"}); err != nil || q.Snapshot().State != "loading" {
+				t.Fatal("not recoverable", err)
+			}
+		})
+	}
+}
+func TestPlaylistFailureDiagnosticsArePrivate(t *testing.T) {
+	var logs bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	defer slog.SetDefault(old)
+	raw := "https://example.com/a?token=secret"
+	f := &failingQueueFake{bad: map[string]bool{raw: true}}
+	q := NewPlaylist(f)
+	if err := q.LoadLinks([]string{raw}); err == nil || strings.Contains(err.Error(), "secret") {
+		t.Fatal(err)
+	}
+	_ = q.LoadLinks([]string{"https://example.com/b"})
+	f.snapshot = urlplayer.Snapshot{State: "error", Error: "https://user:password@example.com/?token=secret"}
+	if strings.Contains(q.Snapshot().Error, "secret") {
+		t.Fatal("private pending error")
+	}
+	q.Tick()
+	output := logs.String() + q.Snapshot().Error
+	for _, private := range []string{"https://", "secret", "password", "example.com"} {
+		if strings.Contains(output, private) {
+			t.Fatal("private provider details escaped")
+		}
+	}
+	if !strings.Contains(output, "reason=load") || !strings.Contains(output, "reason=playback") || !strings.Contains(output, "item=1") {
+		t.Fatal("missing safe diagnostics", output)
+	}
+}
+func TestPlaylistStopAndReplacementAfterFailure(t *testing.T) {
+	for _, mode := range []string{"stop", "replace", "native-stop", "handoff"} {
+		t.Run(mode, func(t *testing.T) {
+			f := &queueFake{}
+			q := NewPlaylist(f)
+			_ = q.LoadLinks([]string{"https://example.com/a", "https://example.com/b", "https://example.com/c"})
+			f.snapshot = urlplayer.Snapshot{State: "error"}
+			q.Tick()
+			if len(f.urls) != 2 {
+				t.Fatal("did not skip")
+			}
+			switch mode {
+			case "stop":
+				_ = q.Stop()
+			case "replace":
+				_ = q.LoadLinks([]string{"https://example.com/replacement"})
+			case "native-stop":
+				f.snapshot = urlplayer.Snapshot{State: "idle"}
+			case "handoff":
+				f.snapshot = urlplayer.Snapshot{State: "replaced"}
+			}
+			q.Tick()
+			count := len(f.urls)
+			for range 4 {
+				f.snapshot = urlplayer.Snapshot{State: "error", Ended: true}
+				q.Tick()
+			}
+			if len(f.urls) != count {
+				t.Fatal("old queue resumed", f.urls)
+			}
+		})
+	}
+}
+
+func TestPlaylistHTTPPartialFailureAndExhaustion(t *testing.T) {
+	f := &failingQueueFake{bad: map[string]bool{"https://example.com/bad": true}}
+	q := NewPlaylist(f)
+	h := New(q)
+	for _, tc := range []struct {
+		body string
+		code int
+	}{
+		{`{"action":"load","urls":["https://example.com/bad","https://example.com/good"]}`, 204},
+		{`{"action":"load","urls":["https://example.com/bad","https://example.com/bad"]}`, 409},
+	} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("POST", "/", strings.NewReader(tc.body)))
+		if w.Code != tc.code || strings.Contains(w.Body.String(), "secret") {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+}
+
+// A tick may already be loading the next entry when Stop/replacement arrives.
+// Once the command returns, no old entry may be started by a later tick.
+type blockedQueueFake struct {
+	queueFake
+	entered, release chan struct{}
+}
+
+func (f *blockedQueueFake) Load(m cast.Media, at time.Duration, play bool) error {
+	if strings.HasSuffix(m.URL(), "/b") {
+		close(f.entered)
+		<-f.release
+	}
+	return f.queueFake.Load(m, at, play)
+}
+func TestPlaylistConcurrentFailureAndCancellation(t *testing.T) {
+	for _, replace := range []bool{false, true} {
+		f := &blockedQueueFake{entered: make(chan struct{}), release: make(chan struct{})}
+		q := NewPlaylist(f)
+		_ = q.LoadLinks([]string{"https://example.com/a", "https://example.com/b", "https://example.com/c"})
+		f.snapshot = urlplayer.Snapshot{State: "error"}
+		tickDone := make(chan struct{})
+		go func() { q.Tick(); close(tickDone) }()
+		select {
+		case <-f.entered:
+		case <-time.After(time.Second):
+			t.Fatal("tick stuck")
+		}
+		commandDone := make(chan error, 1)
+		go func() {
+			if replace {
+				commandDone <- q.LoadLinks([]string{"https://example.com/new"})
+			} else {
+				commandDone <- q.Stop()
+			}
+		}()
+		close(f.release)
+		select {
+		case <-tickDone:
+		case <-time.After(time.Second):
+			t.Fatal("tick stuck")
+		}
+		select {
+		case err := <-commandDone:
+			if err != nil {
+				t.Fatal(err)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("command stuck")
+		}
+		count := len(f.urls)
+		f.snapshot = urlplayer.Snapshot{State: "error", Ended: true}
+		for range 4 {
+			q.Tick()
+		}
+		if len(f.urls) != count {
+			t.Fatal("cancelled queue resumed", f.urls)
+		}
 	}
 }
