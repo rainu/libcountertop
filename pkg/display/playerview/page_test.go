@@ -201,6 +201,51 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 				if sink.frames == 0 {
 					t.Fatal("video drew nothing")
 				}
+				id := "video:video-brightness-rail:video-brightness-controls:video-brightness"
+				x0, y0, ok := w.LocalToWindow(id, 0, reach()/2)
+				x1, y1, endOK := w.LocalToWindow(id, 100, reach()/2)
+				if !ok || !endOK || x0 != x1 || y1 >= y0 {
+					t.Fatalf("brightness must rise vertically: (%v,%v) -> (%v,%v), found=%v/%v",
+						x0, y0, x1, y1, ok, endOK)
+				}
+				if x0 <= float32(size.w)/2 || x0 >= float32(size.w) ||
+					y1 < 0 || y0 > float32(size.h) {
+					t.Fatalf("brightness outside right side: (%v,%v) -> (%v,%v)", x0, y0, x1, y1)
+				}
+				for _, at := range []float32{0.25, 0.75} {
+					length := min(float32(size.h)*0.35, reach()*5)
+					x, y, found := w.LocalToWindow(id, length*at, reach()/2)
+					if !found {
+						t.Fatal("slider disappeared")
+					}
+					w.EventFn(&gogui.Event{
+						Type: gogui.EventMouseDown, MouseButton: gogui.MouseLeft,
+						MouseX: x, MouseY: y,
+					})
+					w.EventFn(&gogui.Event{
+						Type: gogui.EventMouseUp, MouseButton: gogui.MouseLeft,
+						MouseX: x, MouseY: y,
+					})
+					got := brightness.VideoBrightness()
+					if (at < 0.5 && got.Backlight >= 50) ||
+						(at > 0.5 && got.Backlight <= 50) || got.Mode != schema.ModeManual {
+						t.Fatalf("vertical selection %v: %+v", at, got)
+					}
+					if c.s.Backlight != schema.DefaultScreen().Backlight {
+						t.Fatal("video slider changed non-video brightness")
+					}
+					if _, err := renderer.Render(w); err != nil {
+						t.Fatal(err)
+					}
+				}
+				video.Conceal()
+				w.InvalidateLayout()
+				if _, err := renderer.Render(w); err != nil {
+					t.Fatal(err)
+				}
+				if _, _, visible := w.LocalToWindow(id, 0, 0); visible {
+					t.Fatal("brightness rail remained after concealing controls")
+				}
 				stack.Close()
 				p.Close()
 			}

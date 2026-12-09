@@ -78,6 +78,32 @@ func (pv *Renderer) Video(w *gogui.Window, p *videoplayer.Page) gogui.View {
 	}
 	if look.Shown {
 		bottom := pv.railRoom()
+		bandWidth := float32(vw)
+		if brightness := p.Brightness(); brightness != nil {
+			ink := gogui.CurrentTheme().TextStyleDef
+			ink.Color = videoQuiet
+			side := max(
+				w.TextWidth(say.T("screen.setting.video.backlight"), ink),
+				w.TextWidth(schema.ModeAuto.Label(), ink),
+				w.TextWidth(schema.ModeManual.Label(), ink),
+			) + reach()
+			bandWidth -= side
+			layers = append(layers, gogui.Column(gogui.ContainerCfg{
+				ID:           "video-brightness-rail",
+				Float:        true,
+				FloatAnchor:  gogui.FloatTopRight,
+				FloatTieOff:  gogui.FloatTopRight,
+				FloatOffsetY: reach() * 2,
+				Width:        side,
+				Sizing:       gogui.FixedFit,
+				Padding:      gogui.PaddingSmall,
+				Color:        videoScrim,
+				Radius:       gogui.RadiusMedium,
+				Content: []gogui.View{
+					pv.videoBrightness(p, brightness, ink, min(float32(vh)*0.35, reach()*5)),
+				},
+			}))
+		}
 		layers = append(layers, widgets.LeaveCorner(
 			pv.options.UI.Presses.Pressable, "video-back", widgets.CornerFloating, 1,
 			func() { pv.options.Shell.Remove(p) },
@@ -86,7 +112,7 @@ func (pv *Renderer) Video(w *gogui.Window, p *videoplayer.Page) gogui.View {
 			Float:       true,
 			FloatAnchor: gogui.FloatBottomLeft,
 			FloatTieOff: gogui.FloatBottomLeft,
-			Width:       float32(vw),
+			Width:       bandWidth,
 			Sizing:      gogui.FixedFit,
 			Padding:     gogui.Padding{Bottom: bottom},
 			Content:     []gogui.View{pv.videoBand(w, p, look)},
@@ -320,9 +346,6 @@ func (pv *Renderer) videoBand(
 				Content: heading,
 			},
 		),
-	}
-	if brightness := p.Brightness(); brightness != nil {
-		rows = append(rows, pv.videoBrightness(p, brightness, quiet))
 	}
 	if now.Length > 0 {
 		var sk nowplaying.Seeker = c
@@ -645,11 +668,14 @@ func nonEmpty(ss ...string) []string {
 	return out
 }
 
-// Brightness shares the transient player band; no persistent overlay obscures video.
+// Brightness is a transient right-side rail, separate from the seek controls.
+// Rotate the standard slider so up increases brightness without reversing its
+// stored or accessible value. Touch coordinates follow the same rotation.
 func (pv *Renderer) videoBrightness(
 	p *videoplayer.Page,
 	b videoplayer.Brightness,
 	ink gogui.TextStyle,
+	height float32,
 ) gogui.View {
 	profile := b.VideoBrightness()
 	button := func(id, label string, act func()) gogui.View {
@@ -668,8 +694,9 @@ func (pv *Renderer) videoBrightness(
 		}
 	})
 	slider := pv.kit.Slider(gogui.SliderCfg{
-		ID: "video-brightness", Sizing: gogui.FillFit, Height: reach(),
-		Min: 0, Max: 100, Value: float32(profile.Backlight),
+		ID: "video-brightness", Sizing: gogui.FixedFixed, Width: height, Height: reach(),
+		A11YCfg: gogui.A11YCfg{A11YLabel: say.T("screen.setting.video.backlight")},
+		Min:     0, Max: 100, Value: float32(profile.Backlight),
 		OnChange: func(v float32, e gogui.EventCtx) {
 			p.Linger()
 			if err := b.SetVideoBrightness(int(math.Round(float64(v)))); err != nil {
@@ -678,16 +705,17 @@ func (pv *Renderer) videoBrightness(
 			e.Window.InvalidateLayout()
 		},
 	})
-	return gogui.Row(gogui.ContainerCfg{
+	return gogui.Column(gogui.ContainerCfg{
 		ID:      "video-brightness-controls",
 		Sizing:  gogui.FillFit,
+		HAlign:  gogui.HAlignCenter,
 		Padding: gogui.NoPadding,
 		Spacing: gogui.SpacingSmall,
 		VAlign:  gogui.VAlignMiddle,
 		Content: []gogui.View{
 			gogui.Label(say.T("screen.setting.video.backlight"), ink),
 			mode,
-			slider,
+			gogui.RotatedBox(gogui.RotatedBoxCfg{QuarterTurns: 3, Content: slider}),
 			gogui.Label(fmt.Sprintf("%d%%", profile.Backlight), ink),
 		},
 	})
