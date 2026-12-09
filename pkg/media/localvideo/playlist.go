@@ -1,6 +1,7 @@
 package localvideo
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -66,15 +67,17 @@ type Playlist struct {
 }
 
 type navigation struct {
-	index int
-	at    time.Duration
-	play  bool
-	done  chan error
+	index  int
+	at     time.Duration
+	play   bool
+	done   chan struct{}
+	result error
 }
 
 func (p *Playlist) cancelNavigation() {
 	if p.navigation != nil {
-		p.navigation.done <- ErrNavigation
+		p.navigation.result = ErrNavigation
+		close(p.navigation.done)
 		p.navigation = nil
 	}
 }
@@ -168,12 +171,14 @@ func (p *Playlist) finishFailure() error {
 		err := p.player.Load(playlistMedia(p.items[p.index]), n.at, n.play)
 		if err == nil {
 			p.active = true
-			n.done <- ErrNavigation
+			n.result = ErrNavigation
+			close(n.done)
 			return ErrNavigation
 		}
 		p.itemError = safeLoadError(err)
 		_ = p.player.Stop()
-		n.done <- ErrNavigation
+		n.result = ErrNavigation
+		close(n.done)
 	}
 	p.items, p.index, p.active = nil, 0, false
 	p.failure = p.itemError
@@ -186,7 +191,7 @@ func (p *Playlist) advance(failed bool) {
 	if !failed {
 		p.direction = 1
 		if p.navigation != nil {
-			p.navigation.done <- nil
+			close(p.navigation.done)
 			p.navigation = nil
 		}
 	}
@@ -235,7 +240,7 @@ func (p *Playlist) Tick() {
 	if s.State == "playing" || s.State == "paused" {
 		p.direction = 1
 		if p.navigation != nil {
-			p.navigation.done <- nil
+			close(p.navigation.done)
 			p.navigation = nil
 		}
 	}
@@ -277,12 +282,10 @@ func (p *Playlist) Snapshot() urlplayer.Snapshot {
 	if p.failure != nil {
 		s.State = "error"
 		s.Error = p.failure.Error()
+		s.PublicError = ""
 		if public := publicPlaybackError(p.failure); public != nil {
 			s.Error = public.Error()
-		}
-		s.PublicError = ""
-		if e := publicPlaybackError(p.failure); e != nil {
-			s.PublicError = e.Error()
+			s.PublicError = s.Error
 		}
 	}
 	return s
@@ -350,12 +353,27 @@ func (p *Playlist) Bounds() (bool, bool) {
 	return p.index+1 < len(p.items), p.index > 0
 }
 
+// NavigationWait bounds caller waiting, not the queue's per-item loading policy.
+const NavigationWait = 2 * time.Second
+
+// ErrNavigationPending means navigation was accepted and continues after the
+// caller stopped waiting. Stop, replacement and handoff still cancel it.
+var ErrNavigationPending = errors.New("video navigation accepted and still pending")
+
 // A manual step starts the adjacent item at its beginning, playing. Failed
 // starts skip in the requested direction, bounded without wrapping. Exhaustion
 // restores the original item and returns ErrNavigation. Once an
 // item plays, natural EOF and subsequent playback errors progress forward.
 // Stop/load and EOF/step races are serialized by the same queue mutex.
 func (p *Playlist) step(delta int) error {
+	return p.stepContext(context.Background(), delta)
+}
+func (p *Playlist) stepContext(ctx context.Context, delta int) error {
+	ctx, cancel := context.WithTimeout(ctx, NavigationWait)
+	defer cancel()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	p.mu.Lock()
 	s := p.player.Snapshot()
 	if p.navigation != nil || !p.navigable(s) || p.index+delta < 0 ||
@@ -363,7 +381,15 @@ func (p *Playlist) step(delta int) error {
 		p.mu.Unlock()
 		return ErrNavigation
 	}
+	if err := ctx.Err(); err != nil {
+		p.mu.Unlock()
+		return err
+	}
 	if err := p.player.Stop(); err != nil {
+		// A failed teardown cannot promise that the original item still plays.
+		// Invalidate immediately instead of waiting for a later idle Tick.
+		p.items, p.index, p.active = nil, 0, false
+		p.failure, p.itemError, p.direction = nil, nil, 1
 		p.mu.Unlock()
 		return err
 	}
@@ -372,7 +398,7 @@ func (p *Playlist) step(delta int) error {
 		at = 0
 	}
 	n := &navigation{index: p.index, at: at,
-		play: s.State != "paused", done: make(chan error, 1)}
+		play: s.State != "paused", done: make(chan struct{})}
 	p.navigation = n
 	p.index += delta
 	p.direction = delta
@@ -381,19 +407,36 @@ func (p *Playlist) step(delta int) error {
 	if err != nil {
 		return err
 	}
-	// Do not hold the queue mutex while waiting: stop, replacement and reads
-	// remain available. Also drive Tick for callers without a lifecycle worker.
-	ticker := time.NewTicker(20 * time.Millisecond)
-	defer ticker.Stop()
-	for {
+	// Queue progression belongs to the navigation, not the waiting request.
+	// Closing done broadcasts completion to both the driver and the caller.
+	go func() {
+		ticker := time.NewTicker(20 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-n.done:
+				return
+			case <-ticker.C:
+				p.Tick()
+			}
+		}
+	}()
+	select {
+	case <-n.done:
+		return n.result
+	case <-ctx.Done():
+		// Prefer a completed result if completion raced the caller's deadline.
 		select {
-		case err := <-n.done:
-			return err
-		case <-ticker.C:
-			p.Tick()
+		case <-n.done:
+			return n.result
+		default:
+			return errors.Join(ErrNavigationPending, ctx.Err())
 		}
 	}
 }
+func (p *Playlist) NextContext(ctx context.Context) error     { return p.stepContext(ctx, 1) }
+func (p *Playlist) PreviousContext(ctx context.Context) error { return p.stepContext(ctx, -1) }
+
 func (p *Playlist) Next() error     { return p.step(1) }
 func (p *Playlist) Previous() error { return p.step(-1) }
 
@@ -410,6 +453,24 @@ func Navigate(p Player, previous bool) error {
 		return q.Previous()
 	}
 	return q.Next()
+}
+
+// NavigateContext uses context-aware queues without changing Player.
+func NavigateContext(ctx context.Context, p Player, previous bool) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	q, ok := p.(interface {
+		NextContext(context.Context) error
+		PreviousContext(context.Context) error
+	})
+	if !ok {
+		return ErrNavigation
+	}
+	if previous {
+		return q.PreviousContext(ctx)
+	}
+	return q.NextContext(ctx)
 }
 
 // Preserve only explicitly public diagnostic text, never an outer error string.

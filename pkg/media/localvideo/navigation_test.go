@@ -1,6 +1,7 @@
 package localvideo
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -421,5 +422,122 @@ func TestNavigationRestoresUnseekableSourceFromBeginning(t *testing.T) {
 	}
 	if f.at != 0 || f.play || q.Snapshot().PlaylistIndex != 1 || q.Snapshot().State != "paused" {
 		t.Fatal("unseekable source was not restored safely", f.at, f.play, q.Snapshot())
+	}
+}
+
+func TestNavigationContextPendingAndDriverLifetime(t *testing.T) {
+	for _, previous := range []bool{false, true} {
+		for _, cancelWith := range []string{"stop", "replace", "handoff", "success", "exhaust"} {
+			t.Run(fmt.Sprint(previous, cancelWith), func(t *testing.T) {
+				f := &navigationFake{mode: "timeout", bad: map[string]bool{}}
+				q := NewPlaylist(f)
+				links := []string{"https://example.com/a", "https://example.com/b"}
+				_ = q.LoadLinks(links)
+				target := 1
+				if previous {
+					if err := q.Next(); err != nil {
+						t.Fatal(err)
+					}
+					target = 0
+				}
+				f.bad[links[target]] = true
+				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+				defer cancel()
+				start := time.Now()
+				err := NavigateContext(ctx, q, previous)
+				if !errors.Is(err, ErrNavigationPending) ||
+					!errors.Is(err, context.DeadlineExceeded) ||
+					time.Since(start) > time.Second {
+					t.Fatal("wait not bounded/pending", err)
+				}
+				q.mu.Lock()
+				n := q.navigation
+				q.mu.Unlock()
+				if n == nil {
+					t.Fatal("deadline cancelled accepted navigation")
+				}
+				switch cancelWith {
+				case "stop":
+					_ = q.Stop()
+				case "replace":
+					_ = q.LoadLinks([]string{"https://example.com/new"})
+				default:
+					q.mu.Lock()
+					f.snapshot.State = "replaced"
+					if cancelWith == "success" {
+						f.snapshot.State = "playing"
+					}
+					if cancelWith == "exhaust" {
+						f.snapshot.State = "loading"
+						q.started = time.Now().Add(-101 * time.Second)
+					}
+					q.mu.Unlock()
+				}
+				// No external lifecycle Tick: the detached driver must finish itself.
+				select {
+				case <-n.done:
+				case <-time.After(time.Second):
+					t.Fatal("driver did not finish")
+				}
+				q.mu.Lock()
+				count := len(f.urls)
+				q.mu.Unlock()
+				for range 3 {
+					q.Tick()
+				}
+				q.mu.Lock()
+				defer q.mu.Unlock()
+				if q.navigation != nil || len(f.urls) != count {
+					t.Fatal("navigation resurrected")
+				}
+			})
+		}
+	}
+}
+func TestNavigationPreCancelledDoesNotStart(t *testing.T) {
+	f := &navigationFake{bad: map[string]bool{}}
+	q := NewPlaylist(f)
+	_ = q.LoadLinks([]string{"https://example.com/a", "https://example.com/b"})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := q.NextContext(ctx); !errors.Is(err, context.Canceled) || len(f.urls) != 1 {
+		t.Fatal("cancelled request changed playback", err)
+	}
+}
+func TestNavigationDefaultWaitAndHTTPPending(t *testing.T) {
+	f := &navigationFake{mode: "timeout", bad: map[string]bool{"https://example.com/b": true}}
+	q := NewPlaylist(f)
+	_ = q.LoadLinks([]string{"https://example.com/a", "https://example.com/b"})
+	defer q.Stop()
+	w := httptest.NewRecorder()
+	start := time.Now()
+	New(q).ServeHTTP(w, httptest.NewRequest("POST", "/", strings.NewReader(`{"action":"next"}`)))
+	if w.Code != 202 || w.Body.String() != `{"accepted":true,"pending":true}` ||
+		time.Since(start) > NavigationWait+time.Second {
+		t.Fatal("default HTTP wait not bounded", w.Code, w.Body.String())
+	}
+	if q.Snapshot().State != "loading" {
+		t.Fatal("pending queue lost")
+	}
+}
+
+type failedStopNavigation struct{ navigationFake }
+
+func (f *failedStopNavigation) Stop() error {
+	f.snapshot.State = "idle"
+	return errors.New("stop failed")
+}
+func TestNavigationFailedStopImmediatelyInvalidatesQueue(t *testing.T) {
+	f := &failedStopNavigation{navigationFake{bad: map[string]bool{}}}
+	q := NewPlaylist(f)
+	// LoadLinks also stops first: seed the active state without invoking it.
+	q.items = []string{"https://example.com/a", "https://example.com/b"}
+	q.active = true
+	f.snapshot.State = "playing"
+	if err := q.Next(); err == nil {
+		t.Fatal("stop failure ignored")
+	}
+	if s := q.Snapshot(); s.PlaylistLength != 0 || q.active || q.navigation != nil {
+		t.Fatal("stale queue retained", s)
 	}
 }

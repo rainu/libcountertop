@@ -2,6 +2,7 @@
 package localvideo
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -115,7 +116,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		err = LoadLinks(h.player, links)
 	case "next", "previous":
 		h.mu.Unlock()
-		err = Navigate(h.player, cmd.Action == "previous")
+		err = NavigateContext(r.Context(), h.player, cmd.Action == "previous")
 		h.mu.Lock()
 	case "play":
 		err = h.player.Play()
@@ -141,6 +142,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	default:
 		http.Error(w, "Unknown playback action", 400)
+		return
+	}
+	if errors.Is(err, ErrNavigationPending) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = w.Write([]byte(`{"accepted":true,"pending":true}`))
+		return
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		http.Error(w, "Navigation request cancelled before acceptance", http.StatusRequestTimeout)
 		return
 	}
 	if errors.Is(err, ErrNavigation) {
