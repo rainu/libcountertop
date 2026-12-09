@@ -37,6 +37,7 @@ type Screen struct {
 	current theme.Theme
 
 	profileMu          sync.Mutex
+	blank              bool
 	videoHolds         int
 	brightnessRevision uint64
 	lit                int
@@ -118,7 +119,7 @@ func (s *Screen) SetBacklight(level int) {
 	defer s.profileMu.Unlock()
 	s.brightnessRevision++
 	settled := max(0, min(level, 100))
-	if s.videoHolds == 0 && s.options.Settings.Read().Mode != schema.ModeAuto {
+	if !s.blank && s.videoHolds == 0 && s.options.Settings.Read().Mode != schema.ModeAuto {
 		settled = s.applyBacklight(settled)
 	}
 
@@ -208,7 +209,7 @@ func (s *Screen) SetMode(mode schema.ScreenMode) {
 		slog.Error("saving a setting failed", "setting", "auto", "err", err)
 	}
 
-	if s.videoHolds == 0 && mode == schema.ModeManual {
+	if !s.blank && s.videoHolds == 0 && mode == schema.ModeManual {
 		s.applyBacklight(s.options.Settings.Read().Backlight)
 	}
 	s.knobs.Publish()
@@ -222,6 +223,10 @@ func (s *Screen) effective(c schema.Screen) schema.Screen {
 	return c
 }
 func (s *Screen) applyProfile(c schema.Screen) {
+	if s.blank {
+		s.applyBacklight(0)
+		return
+	}
 	c = s.effective(c)
 	if c.Mode == schema.ModeManual {
 		s.applyBacklight(c.Backlight)
@@ -233,7 +238,9 @@ func (s *Screen) applyProfile(c schema.Screen) {
 func (s *Screen) FollowBrightness(f func(schema.Screen, uint64)) {
 	s.profileMu.Lock()
 	defer s.profileMu.Unlock()
-	f(s.effective(s.options.Settings.Read()), s.brightnessRevision)
+	if !s.blank {
+		f(s.effective(s.options.Settings.Read()), s.brightnessRevision)
+	}
 }
 
 // HoldVideo is a scoped, idempotent lease, safe across overlapping players.
@@ -281,4 +288,14 @@ func (s *Screen) SetVideoMode(mode schema.ScreenMode) error {
 		value = "on"
 	}
 	return s.Set("video.auto", value)
+}
+
+// SetPower temporarily blanks the panel without changing either saved profile.
+// Profile switches and automatic samples remain suppressed until explicitly woken.
+func (s *Screen) SetPower(on bool) {
+	s.profileMu.Lock()
+	defer s.profileMu.Unlock()
+	s.blank = !on
+	s.brightnessRevision++
+	s.applyProfile(s.options.Settings.Read())
 }

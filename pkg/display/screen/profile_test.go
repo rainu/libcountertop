@@ -103,3 +103,33 @@ func TestProfilesPersistAndLegacyNonVideoIsPreserved(t *testing.T) {
 		t.Fatal(c)
 	}
 }
+
+func TestBlankingOverridesBothProfilesWithoutRewritingThem(t *testing.T) {
+	s, r := panel(t)
+	s.Set("auto", "off")
+	s.Set("backlight", "31")
+	s.Set("video.auto", "off")
+	s.Set("video.backlight", "82")
+	release := s.HoldVideo()
+	s.SetPower(false)
+	if r.lit[len(r.lit)-1] != 0 {
+		t.Fatal(r.lit)
+	}
+	sampled := false
+	s.FollowBrightness(func(schema.Screen, uint64) { sampled = true })
+	if sampled {
+		t.Fatal("automatic sample can unblank the panel")
+	}
+	s.SetVideoBrightness(63)
+	release()
+	if r.lit[len(r.lit)-1] != 0 {
+		t.Fatal("profile change unblanked", r.lit)
+	}
+	if c := r.saved(); c.Backlight != 31 || c.VideoBacklight != 63 {
+		t.Fatal(c)
+	}
+	s.SetPower(true)
+	if r.lit[len(r.lit)-1] != 31 {
+		t.Fatal("wake did not restore normal", r.lit)
+	}
+}
