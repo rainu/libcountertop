@@ -154,22 +154,30 @@ func (s *Screen) applyBacklight(level int) int {
 	return level
 }
 
-func (s *Screen) save(row Setting, value string) error {
+func (s *Screen) saveProfile(row Setting, value string) (schema.Screen, error) {
 	s.profileMu.Lock()
 	defer s.profileMu.Unlock()
 	now := s.options.Settings.Read()
 	if err := row.Write(&now, value); err != nil {
-		return err
+		return now, err
 	}
 	if err := s.options.Settings.Update(func(c *schema.Screen) { *c = now }); err != nil {
+		return now, err
+	}
+	s.brightnessRevision++
+	s.applyProfile(now)
+	return now, nil
+}
+func (s *Screen) save(row Setting, value string) error {
+	now, err := s.saveProfile(row, value)
+	if err != nil {
 		return err
 	}
+	// Hooks may change the foreground view and acquire/release a video lease.
+	// Never invoke them while holding the profile lock.
 	if now.Language != "" && now.Language != say.Chosen() {
 		say.Use(now.Language)
 	}
-
-	s.brightnessRevision++
-	s.applyProfile(now)
 	s.Use(now.Theme)
 	s.Restyled.Emit(now)
 	return nil

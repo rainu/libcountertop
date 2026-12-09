@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func effective(t *testing.T, s *Screen, level int, mode schema.ScreenMode) {
@@ -131,5 +132,21 @@ func TestBlankingOverridesBothProfilesWithoutRewritingThem(t *testing.T) {
 	s.SetPower(true)
 	if r.lit[len(r.lit)-1] != 31 {
 		t.Fatal("wake did not restore normal", r.lit)
+	}
+}
+
+func TestSettingCallbacksCanReconcileTheVideoLease(t *testing.T) {
+	s, _ := panel(t)
+	stop := s.Restyled.Listen(func(schema.Screen) { release := s.HoldVideo(); release() })
+	defer stop()
+	done := make(chan error, 1)
+	go func() { done <- s.Set("video.auto", "off") }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("settings hook deadlocked on the profile lock")
 	}
 }
