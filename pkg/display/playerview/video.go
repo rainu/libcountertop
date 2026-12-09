@@ -742,10 +742,15 @@ func (pv *Renderer) videoVolume(p *videoplayer.Page, height float32) gogui.View 
 	ink := gogui.CurrentTheme().TextStyleIconMedium
 	ink.Family, ink.Color = icons.Family, videoInk
 	button := pv.options.UI.Presses.Pressable(gogui.Column, gogui.ContainerCfg{
-		ID: "video-volume-mute", Width: reach(), Height: reach(), Sizing: gogui.FixedFixed,
-		A11YLabel: schema.StreamMedia.Label(), HAlign: gogui.HAlignCenter, VAlign: gogui.VAlignMiddle,
-		Padding: gogui.NoPadding,
-		Content: []gogui.View{gogui.Label(icons.Glyph(icons.Named(glyph)), ink)},
+		ID:        "video-volume-mute",
+		Width:     reach(),
+		Height:    reach(),
+		Sizing:    gogui.FixedFixed,
+		A11YLabel: schema.StreamMedia.Label(),
+		HAlign:    gogui.HAlignCenter,
+		VAlign:    gogui.VAlignMiddle,
+		Padding:   gogui.NoPadding,
+		Content:   []gogui.View{gogui.Label(icons.Glyph(icons.Named(glyph)), ink)},
 	}, func(e gogui.EventCtx) {
 		v.Mute(schema.StreamMedia, !v.Muted(schema.StreamMedia))
 		p.Linger()

@@ -301,8 +301,14 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 					mixer.Mute(schema.StreamMedia, true)
 					click(volumeID, at, true)
 					level := mixer.Level(schema.StreamMedia)
-					if mixer.Muted(schema.StreamMedia) || (at < 0.5 && level >= 50) || (at > 0.5 && level <= 50) {
-						t.Fatalf("media slider %v: level=%d muted=%v", at, level, mixer.Muted(schema.StreamMedia))
+					if mixer.Muted(schema.StreamMedia) || (at < 0.5 && level >= 50) ||
+						(at > 0.5 && level <= 50) {
+						t.Fatalf(
+							"media slider %v: level=%d muted=%v",
+							at,
+							level,
+							mixer.Muted(schema.StreamMedia),
+						)
 					}
 				}
 				if mixer.Level(schema.StreamVoice) != 43 || mixer.Muted(schema.StreamVoice) {
