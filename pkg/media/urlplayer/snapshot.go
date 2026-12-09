@@ -8,6 +8,10 @@ import (
 
 // Snapshot is a URL-free view suitable for a local playback control interface.
 type Snapshot struct {
+	// PublicError is set only by trusted adapters, never from raw provider text.
+	// Wrappers may preserve it. This metadata is not an extra wire diagnostic.
+	PublicError string `json:"-"`
+
 	PlaylistIndex  int     `json:"playlist_index,omitempty"`
 	PlaylistLength int     `json:"playlist_length,omitempty"`
 	HasNext        bool    `json:"has_next"`

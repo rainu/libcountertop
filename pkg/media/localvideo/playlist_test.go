@@ -3,6 +3,7 @@ package localvideo
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http/httptest"
 	"reflect"
@@ -454,5 +455,139 @@ func TestPlaylistMaximumFailuresAreBounded(t *testing.T) {
 	}
 	if len(f.urls) != MaxPlaylistItems || q.active {
 		t.Fatal("repeated or active", len(f.urls))
+	}
+}
+
+type publicQueueFake struct {
+	queueFake
+	err error
+}
+
+func (f *publicQueueFake) Load(m cast.Media, at time.Duration, play bool) error {
+	if f.err != nil {
+		return f.err
+	}
+	return f.queueFake.Load(m, at, play)
+}
+func TestPlaylistPreservesOnlyExplicitPublicDiagnostics(t *testing.T) {
+	const diagnostic = "Source disabled [ SOURCE_DISABLED ]"
+	for _, links := range []bool{false, true} {
+		f := &publicQueueFake{
+			err: fmt.Errorf("private URL token=secret: %w", playbackError(diagnostic)),
+		}
+		q := NewPlaylist(f)
+		var err error
+		if links {
+			err = q.LoadLinks([]string{"smb://media/a.mp4"})
+		} else {
+			err = q.Load(playlistMedia("smb://media/a.mp4"), 0, true)
+		}
+		if err == nil || err.Error() != diagnostic || q.Snapshot().Error != diagnostic {
+			t.Fatal("lost public load diagnostic", err, q.Snapshot())
+		}
+		w := httptest.NewRecorder()
+		New(q).ServeHTTP(w, httptest.NewRequest("POST", "/", strings.NewReader(
+			`{"action":"load","url":"smb://media/a.mp4"}`)))
+		if w.Code != 400 || !strings.Contains(w.Body.String(), diagnostic) ||
+			strings.Contains(w.Body.String(), "secret") {
+			t.Fatal("public HTTP contract lost", w.Code, w.Body.String())
+		}
+		f.err = nil
+		if err := q.LoadLinks([]string{"smb://media/a.mp4"}); err != nil {
+			t.Fatal(err)
+		}
+		f.snapshot = urlplayer.Snapshot{
+			State:       "error",
+			Error:       "private token=secret",
+			PublicError: diagnostic,
+		}
+		if q.Snapshot().Error != diagnostic {
+			t.Fatal("pending diagnostic lost")
+		}
+		q.Tick()
+		if q.Snapshot().Error != diagnostic {
+			t.Fatal("terminal diagnostic lost")
+		}
+		if err := q.LoadLinks([]string{"https://example.com/good"}); err != nil ||
+			q.Snapshot().Error != "" {
+			t.Fatal("diagnostic stuck after recovery", err)
+		}
+	}
+}
+func TestPlaylistFailedNavigationSkipsInRequestedDirection(t *testing.T) {
+	links := []string{"https://example.com/a", "https://example.com/b", "https://example.com/c"}
+	for _, delta := range []int{-1, 1} {
+		for _, mode := range []string{"load", "runtime", "timeout", "boundary"} {
+			t.Run(fmt.Sprint(delta, mode), func(t *testing.T) {
+				f := &failingQueueFake{bad: map[string]bool{}}
+				q := NewPlaylist(f)
+				if err := q.LoadLinks(links); err != nil {
+					t.Fatal(err)
+				}
+				if delta < 0 {
+					if err := q.Next(); err != nil {
+						t.Fatal(err)
+					}
+					if err := q.Next(); err != nil {
+						t.Fatal(err)
+					}
+				}
+				before := len(f.urls)
+				if mode == "load" || mode == "boundary" {
+					f.bad[links[1]] = true
+				}
+				if mode == "boundary" {
+					if delta < 0 {
+						f.bad[links[0]] = true
+					} else {
+						f.bad[links[2]] = true
+					}
+				}
+				err := q.step(delta)
+				if mode == "runtime" {
+					f.snapshot = urlplayer.Snapshot{State: "error", Error: "private"}
+					q.Tick()
+				}
+				if mode == "timeout" {
+					f.snapshot = urlplayer.Snapshot{State: "loading"}
+					q.started = time.Now().Add(-101 * time.Second)
+					q.Tick()
+				}
+				expected := []string{links[1], links[2]}
+				if delta < 0 {
+					expected = []string{links[1], links[0]}
+				}
+				if !reflect.DeepEqual(f.urls[before:], expected) {
+					t.Fatal("wrong direction", f.urls[before:])
+				}
+				if mode == "boundary" {
+					if err == nil || q.Snapshot().State != "error" {
+						t.Fatal("boundary failure not terminal", err)
+					}
+					count := len(f.urls)
+					for range 3 {
+						q.Tick()
+					}
+					if len(f.urls) != count {
+						t.Fatal("wrapped after exhaustion")
+					}
+				} else if err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+	}
+}
+func TestPlaylistSingleFailureLogDoesNotClaimSkip(t *testing.T) {
+	var logs bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	defer slog.SetDefault(old)
+	q := NewPlaylist(&queueFake{fail: true})
+	_ = q.Load(playlistMedia("https://example.com/a"), 0, true)
+	if !strings.Contains(logs.String(), "video load failed") ||
+		strings.Contains(logs.String(), "items=0") ||
+		strings.Contains(logs.String(), "skipped") {
+		t.Fatal(logs.String())
 	}
 }
