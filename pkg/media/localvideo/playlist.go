@@ -146,7 +146,7 @@ func (p *Playlist) finishFailure() error {
 	p.items, p.index, p.active = nil, 0, false
 	p.failure = p.itemError
 	if p.failure == nil {
-		p.failure = errors.New("Video playback failed: no playable entries remain.")
+		p.failure = errors.New("video playback failed: no playable entries remain")
 	}
 	return p.failure
 }
