@@ -111,13 +111,25 @@ func (p *Playlist) start(m cast.Media, at time.Duration, play bool) error {
 }
 
 func playlistMedia(raw string) cast.Media {
-	return cast.Media{ContentID: raw, StreamType: cast.StreamBuffered, Metadata: cast.Metadata{Title: "Video"}}
+	return cast.Media{
+		ContentID:  raw,
+		StreamType: cast.StreamBuffered,
+		Metadata:   cast.Metadata{Title: "Video"},
+	}
 }
 
 // Never log provider errors or URLs: even decoder errors may contain signed
 // URLs, userinfo, file paths or credentials.
 func (p *Playlist) reportFailure(reason string) {
-	slog.Warn("video playlist item skipped", "item", p.index+1, "items", len(p.items), "reason", reason)
+	slog.Warn(
+		"video playlist item skipped",
+		"item",
+		p.index+1,
+		"items",
+		len(p.items),
+		"reason",
+		reason,
+	)
 }
 func (p *Playlist) finishFailure() error {
 	p.items, p.index, p.active = nil, 0, false

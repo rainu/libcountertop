@@ -227,7 +227,11 @@ func (f *failingQueueFake) Load(m cast.Media, at time.Duration, play bool) error
 func TestPlaylistSkipsLoadAndRuntimeFailures(t *testing.T) {
 	for _, mode := range []string{"mixed", "consecutive", "all", "last", "first", "runtime-consecutive", "runtime-last", "runtime-all", "timeout-last"} {
 		t.Run(mode, func(t *testing.T) {
-			links := []string{"https://example.com/a", "https://example.com/b", "https://example.com/c"}
+			links := []string{
+				"https://example.com/a",
+				"https://example.com/b",
+				"https://example.com/c",
+			}
 			f := &failingQueueFake{bad: map[string]bool{}}
 			switch mode {
 			case "mixed":
@@ -250,13 +254,19 @@ func TestPlaylistSkipsLoadAndRuntimeFailures(t *testing.T) {
 			}
 			for tries := 0; q.active && tries < 10; tries++ {
 				last := f.urls[len(f.urls)-1]
-				failed := mode == "runtime-all" || mode == "runtime-consecutive" && last != links[0] || mode == "runtime-last" && last == links[2]
+				failed := mode == "runtime-all" ||
+					mode == "runtime-consecutive" && last != links[0] ||
+					mode == "runtime-last" && last == links[2]
 				switch {
 				case mode == "timeout-last" && last == links[2]:
 					f.snapshot = urlplayer.Snapshot{State: "loading"}
 					q.started = time.Now().Add(-101 * time.Second)
 				case failed:
-					f.snapshot = urlplayer.Snapshot{State: "error", Ended: true, Error: "https://user:password@example.com/?token=secret"}
+					f.snapshot = urlplayer.Snapshot{
+						State: "error",
+						Ended: true,
+						Error: "https://user:password@example.com/?token=secret",
+					}
 				default:
 					f.snapshot = urlplayer.Snapshot{State: "idle", Ended: true}
 				}
@@ -269,10 +279,13 @@ func TestPlaylistSkipsLoadAndRuntimeFailures(t *testing.T) {
 			if q.active || !reflect.DeepEqual(f.urls, links) {
 				t.Fatal("skipped/repeated/wedged", f.urls)
 			}
-			if s := q.Snapshot(); s.PlaylistLength != 0 || s.HasNext || s.HasPrevious || strings.Contains(s.Error, "secret") || strings.Contains(s.Error, "password") {
+			if s := q.Snapshot(); s.PlaylistLength != 0 || s.HasNext || s.HasPrevious ||
+				strings.Contains(s.Error, "secret") ||
+				strings.Contains(s.Error, "password") {
 				t.Fatal(s)
 			}
-			if err := q.LoadLinks([]string{"https://example.com/recover"}); err != nil || q.Snapshot().State != "loading" {
+			if err := q.LoadLinks([]string{"https://example.com/recover"}); err != nil ||
+				q.Snapshot().State != "loading" {
 				t.Fatal("not recoverable", err)
 			}
 		})
@@ -290,7 +303,10 @@ func TestPlaylistFailureDiagnosticsArePrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = q.LoadLinks([]string{"https://example.com/b"})
-	f.snapshot = urlplayer.Snapshot{State: "error", Error: "https://user:password@example.com/?token=secret"}
+	f.snapshot = urlplayer.Snapshot{
+		State: "error",
+		Error: "https://user:password@example.com/?token=secret",
+	}
 	if strings.Contains(q.Snapshot().Error, "secret") {
 		t.Fatal("private pending error")
 	}
@@ -301,7 +317,8 @@ func TestPlaylistFailureDiagnosticsArePrivate(t *testing.T) {
 			t.Fatal("private provider details escaped")
 		}
 	}
-	if !strings.Contains(output, "reason=load") || !strings.Contains(output, "reason=playback") || !strings.Contains(output, "item=1") {
+	if !strings.Contains(output, "reason=load") || !strings.Contains(output, "reason=playback") ||
+		!strings.Contains(output, "item=1") {
 		t.Fatal("missing safe diagnostics", output)
 	}
 }
@@ -310,7 +327,9 @@ func TestPlaylistStopAndReplacementAfterFailure(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			f := &queueFake{}
 			q := NewPlaylist(f)
-			_ = q.LoadLinks([]string{"https://example.com/a", "https://example.com/b", "https://example.com/c"})
+			_ = q.LoadLinks(
+				[]string{"https://example.com/a", "https://example.com/b", "https://example.com/c"},
+			)
 			f.snapshot = urlplayer.Snapshot{State: "error"}
 			q.Tick()
 			if len(f.urls) != 2 {
@@ -376,7 +395,9 @@ func TestPlaylistConcurrentFailureAndCancellation(t *testing.T) {
 	for _, replace := range []bool{false, true} {
 		f := &blockedQueueFake{entered: make(chan struct{}), release: make(chan struct{})}
 		q := NewPlaylist(f)
-		_ = q.LoadLinks([]string{"https://example.com/a", "https://example.com/b", "https://example.com/c"})
+		_ = q.LoadLinks(
+			[]string{"https://example.com/a", "https://example.com/b", "https://example.com/c"},
+		)
 		f.snapshot = urlplayer.Snapshot{State: "error"}
 		tickDone := make(chan struct{})
 		go func() { q.Tick(); close(tickDone) }()
