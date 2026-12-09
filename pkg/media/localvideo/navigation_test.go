@@ -267,6 +267,7 @@ func TestNavigationFailureTransaction(t *testing.T) {
 							origin, target = 2, 0
 						}
 						f.snapshot.Position = 17.25
+						f.snapshot.Seekable = true
 						if paused {
 							f.snapshot.State = "paused"
 						}
@@ -406,5 +407,19 @@ func TestNavigationHTTPFailureAndCancellation(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestNavigationRestoresUnseekableSourceFromBeginning(t *testing.T) {
+	f := &navigationFake{mode: "sync", bad: map[string]bool{"https://example.com/b": true}}
+	q := NewPlaylist(f)
+	_ = q.LoadLinks([]string{"https://example.com/a", "https://example.com/b"})
+	f.snapshot.Position = 31
+	f.snapshot.State = "paused"
+	if err := q.Next(); !errors.Is(err, ErrNavigation) {
+		t.Fatal(err)
+	}
+	if f.at != 0 || f.play || q.Snapshot().PlaylistIndex != 1 || q.Snapshot().State != "paused" {
+		t.Fatal("unseekable source was not restored safely", f.at, f.play, q.Snapshot())
 	}
 }

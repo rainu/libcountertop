@@ -367,7 +367,11 @@ func (p *Playlist) step(delta int) error {
 		p.mu.Unlock()
 		return err
 	}
-	n := &navigation{index: p.index, at: time.Duration(s.Position * float64(time.Second)),
+	at := time.Duration(s.Position * float64(time.Second))
+	if !s.Seekable {
+		at = 0
+	}
+	n := &navigation{index: p.index, at: at,
 		play: s.State != "paused", done: make(chan error, 1)}
 	p.navigation = n
 	p.index += delta
