@@ -70,7 +70,8 @@ func TestDeviceDisplaySettingsEditBothProfiles(t *testing.T) {
 		}
 		change("screen.setting.backlight", 24)
 		change("screen.setting.auto", 0)
-		if c := state.Read(); c.Backlight != 24 || c.Mode != schema.ModeManual || c.VideoBacklight != 56 {
+		if c := state.Read(); c.Backlight != 24 || c.Mode != schema.ModeManual ||
+			c.VideoBacklight != 56 {
 			t.Fatal(c)
 		}
 		stack.Close()
