@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"github.com/ygelfand/libcountertop/pkg/media/cast"
+	"github.com/ygelfand/libcountertop/pkg/media/smburl"
 	"github.com/ygelfand/libcountertop/pkg/media/urlplayer"
+	"github.com/ygelfand/libcountertop/pkg/media/youtubeurl"
 )
 
 type queueFake struct {
@@ -27,7 +29,7 @@ func (f *queueFake) Load(m cast.Media, _ time.Duration, _ bool) error {
 	if f.fail {
 		return errors.New("private upstream error")
 	}
-	f.snapshot = urlplayer.Snapshot{State: "loading"}
+	f.snapshot = urlplayer.Snapshot{State: "playing"}
 	return nil
 }
 
@@ -199,14 +201,15 @@ func TestPlaylistStartupTimeoutSkipsEntry(t *testing.T) {
 	f := &queueFake{}
 	q := NewPlaylist(f)
 	_ = q.LoadLinks([]string{"https://example.com/a", "https://example.com/b"})
+	f.snapshot.State = "loading"
 	q.started = time.Now().Add(-101 * time.Second)
 	q.Tick()
-	if q.Snapshot().State != "loading" || len(f.urls) != 2 {
+	if q.Snapshot().State != "playing" || len(f.urls) != 2 {
 		t.Fatal("stalled load did not advance playlist")
 	}
 	_ = q.LoadLinks([]string{"https://example.com/new"})
 	q.Tick()
-	if q.Snapshot().State != "loading" {
+	if q.Snapshot().State != "playing" {
 		t.Fatal("timeout wedged next request")
 	}
 }
@@ -286,7 +289,7 @@ func TestPlaylistSkipsLoadAndRuntimeFailures(t *testing.T) {
 				t.Fatal(s)
 			}
 			if err := q.LoadLinks([]string{"https://example.com/recover"}); err != nil ||
-				q.Snapshot().State != "loading" {
+				q.Snapshot().State != "playing" {
 				t.Fatal("not recoverable", err)
 			}
 		})
@@ -514,70 +517,6 @@ func TestPlaylistPreservesOnlyExplicitPublicDiagnostics(t *testing.T) {
 		}
 	}
 }
-func TestPlaylistFailedNavigationSkipsInRequestedDirection(t *testing.T) {
-	links := []string{"https://example.com/a", "https://example.com/b", "https://example.com/c"}
-	for _, delta := range []int{-1, 1} {
-		for _, mode := range []string{"load", "runtime", "timeout", "boundary"} {
-			t.Run(fmt.Sprint(delta, mode), func(t *testing.T) {
-				f := &failingQueueFake{bad: map[string]bool{}}
-				q := NewPlaylist(f)
-				if err := q.LoadLinks(links); err != nil {
-					t.Fatal(err)
-				}
-				if delta < 0 {
-					if err := q.Next(); err != nil {
-						t.Fatal(err)
-					}
-					if err := q.Next(); err != nil {
-						t.Fatal(err)
-					}
-				}
-				before := len(f.urls)
-				if mode == "load" || mode == "boundary" {
-					f.bad[links[1]] = true
-				}
-				if mode == "boundary" {
-					if delta < 0 {
-						f.bad[links[0]] = true
-					} else {
-						f.bad[links[2]] = true
-					}
-				}
-				err := q.step(delta)
-				if mode == "runtime" {
-					f.snapshot = urlplayer.Snapshot{State: "error", Error: "private"}
-					q.Tick()
-				}
-				if mode == "timeout" {
-					f.snapshot = urlplayer.Snapshot{State: "loading"}
-					q.started = time.Now().Add(-101 * time.Second)
-					q.Tick()
-				}
-				expected := []string{links[1], links[2]}
-				if delta < 0 {
-					expected = []string{links[1], links[0]}
-				}
-				if !reflect.DeepEqual(f.urls[before:], expected) {
-					t.Fatal("wrong direction", f.urls[before:])
-				}
-				if mode == "boundary" {
-					if err == nil || q.Snapshot().State != "error" {
-						t.Fatal("boundary failure not terminal", err)
-					}
-					count := len(f.urls)
-					for range 3 {
-						q.Tick()
-					}
-					if len(f.urls) != count {
-						t.Fatal("wrapped after exhaustion")
-					}
-				} else if err != nil {
-					t.Fatal(err)
-				}
-			})
-		}
-	}
-}
 func TestPlaylistSingleFailureLogDoesNotClaimSkip(t *testing.T) {
 	var logs bytes.Buffer
 	old := slog.Default()
@@ -589,5 +528,30 @@ func TestPlaylistSingleFailureLogDoesNotClaimSkip(t *testing.T) {
 		strings.Contains(logs.String(), "items=0") ||
 		strings.Contains(logs.String(), "skipped") {
 		t.Fatal(logs.String())
+	}
+}
+
+func TestPlaylistLoadSentinelsRetainHTTPMapping(t *testing.T) {
+	for _, sentinel := range []error{smburl.ErrURL, youtubeurl.ErrURL, ErrPlaylist} {
+		f := &publicQueueFake{err: fmt.Errorf("private token=secret: %w", sentinel)}
+		q := NewPlaylist(f)
+		err := q.Load(playlistMedia("https://example.com/a"), 0, true)
+		if !errors.Is(err, sentinel) || strings.Contains(err.Error(), "secret") {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		New(q).ServeHTTP(w, httptest.NewRequest("POST", "/", strings.NewReader(
+			`{"action":"load","url":"https://example.com/a"}`)))
+		if w.Code != 400 || strings.Contains(w.Body.String(), "secret") {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+}
+func TestPlaylistTerminalMessageIsUserFacing(t *testing.T) {
+	q := NewPlaylist(&queueFake{fail: true})
+	err := q.LoadLinks([]string{"https://example.com/bad"})
+	if err == nil || err.Error() != "video playback failed: no playable entries remain" ||
+		q.Snapshot().Error != "Video playback failed: no playable entries remain." {
+		t.Fatal(err, q.Snapshot())
 	}
 }

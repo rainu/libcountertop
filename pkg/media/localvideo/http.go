@@ -114,7 +114,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		err = LoadLinks(h.player, links)
 	case "next", "previous":
+		h.mu.Unlock()
 		err = Navigate(h.player, cmd.Action == "previous")
+		h.mu.Lock()
 	case "play":
 		err = h.player.Play()
 	case "pause":
@@ -145,9 +147,18 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, ErrNavigation.Error(), http.StatusConflict)
 		return
 	}
+	var terminal terminalPlaybackError
+	if errors.As(err, &terminal) {
+		http.Error(w, terminal.PlaybackError(), http.StatusConflict)
+		return
+	}
 	var public interface{ PlaybackError() string }
 	if errors.As(err, &public) {
 		http.Error(w, public.PlaybackError(), http.StatusBadRequest)
+		return
+	}
+	if errors.Is(err, ErrPlaylist) {
+		http.Error(w, ErrPlaylist.Error(), http.StatusBadRequest)
 		return
 	}
 	if errors.Is(err, smburl.ErrURL) {

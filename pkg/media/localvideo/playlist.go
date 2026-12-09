@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ygelfand/libcountertop/pkg/media/cast"
+	"github.com/ygelfand/libcountertop/pkg/media/smburl"
 	"github.com/ygelfand/libcountertop/pkg/media/urlplayer"
 	"github.com/ygelfand/libcountertop/pkg/media/youtubeurl"
 )
@@ -52,17 +53,31 @@ func ValidateLinks(links []string) ([]string, error) {
 // without HTTP clients. Natural EOF and failed entries advance once; idle
 // (native stop or output handoff) cancels remaining items.
 type Playlist struct {
-	mu        sync.Mutex
-	player    Player
-	items     []string
-	index     int
-	active    bool
-	failure   error
-	itemError error
-	direction int
-	started   time.Time
+	mu         sync.Mutex
+	player     Player
+	items      []string
+	index      int
+	active     bool
+	failure    error
+	itemError  error
+	direction  int
+	started    time.Time
+	navigation *navigation
 }
 
+type navigation struct {
+	index int
+	at    time.Duration
+	play  bool
+	done  chan error
+}
+
+func (p *Playlist) cancelNavigation() {
+	if p.navigation != nil {
+		p.navigation.done <- ErrNavigation
+		p.navigation = nil
+	}
+}
 func NewPlaylist(p Player) *Playlist { return &Playlist{player: p} }
 func (p *Playlist) LoadLinks(links []string) error {
 	valid, err := ValidateLinks(links)
@@ -71,6 +86,7 @@ func (p *Playlist) LoadLinks(links []string) error {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.cancelNavigation()
 	p.items = nil
 	p.index = 0
 	p.active = false
@@ -104,7 +120,7 @@ func (p *Playlist) start(m cast.Media, at time.Duration, play bool) error {
 			p.active = true
 			return nil
 		}
-		p.itemError = publicPlaybackError(err)
+		p.itemError = safeLoadError(err)
 		p.reportFailure("load")
 		if err := p.player.Stop(); err != nil {
 			return p.finishFailure()
@@ -143,16 +159,36 @@ func (p *Playlist) reportFailure(reason string) {
 	)
 }
 func (p *Playlist) finishFailure() error {
+	if p.navigation != nil {
+		n := p.navigation
+		p.navigation = nil
+		p.index, p.direction, p.failure, p.itemError = n.index, 1, nil, nil
+		p.started = time.Now()
+		// Restore exactly once, at the saved position and pause state.
+		err := p.player.Load(playlistMedia(p.items[p.index]), n.at, n.play)
+		if err == nil {
+			p.active = true
+			n.done <- ErrNavigation
+			return ErrNavigation
+		}
+		p.itemError = safeLoadError(err)
+		_ = p.player.Stop()
+		n.done <- ErrNavigation
+	}
 	p.items, p.index, p.active = nil, 0, false
 	p.failure = p.itemError
 	if p.failure == nil {
-		p.failure = errors.New("video playback failed: no playable entries remain")
+		p.failure = terminalPlaybackError{}
 	}
 	return p.failure
 }
 func (p *Playlist) advance(failed bool) {
 	if !failed {
 		p.direction = 1
+		if p.navigation != nil {
+			p.navigation.done <- nil
+			p.navigation = nil
+		}
 	}
 	if err := p.player.Stop(); err != nil {
 		_ = p.finishFailure()
@@ -172,6 +208,7 @@ func (p *Playlist) advance(failed bool) {
 func (p *Playlist) Load(m cast.Media, at time.Duration, play bool) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.cancelNavigation()
 	p.items = nil
 	p.index = 0
 	p.active = false
@@ -197,6 +234,10 @@ func (p *Playlist) Tick() {
 	// selected item plays, natural progression is forward again.
 	if s.State == "playing" || s.State == "paused" {
 		p.direction = 1
+		if p.navigation != nil {
+			p.navigation.done <- nil
+			p.navigation = nil
+		}
 	}
 	switch {
 	case s.State == "loading" && time.Since(p.started) > 100*time.Second:
@@ -208,10 +249,12 @@ func (p *Playlist) Tick() {
 		p.reportFailure("playback")
 		p.advance(true)
 	case s.State == "replaced":
+		p.cancelNavigation()
 		p.items, p.index, p.active = nil, 0, false
 	case s.Ended:
 		p.advance(false)
 	case s.State == "idle":
+		p.cancelNavigation()
 		p.items = nil
 		p.index = 0
 		p.active = false
@@ -234,6 +277,9 @@ func (p *Playlist) Snapshot() urlplayer.Snapshot {
 	if p.failure != nil {
 		s.State = "error"
 		s.Error = p.failure.Error()
+		if public := publicPlaybackError(p.failure); public != nil {
+			s.Error = public.Error()
+		}
 		s.PublicError = ""
 		if e := publicPlaybackError(p.failure); e != nil {
 			s.PublicError = e.Error()
@@ -251,6 +297,7 @@ func (p *Playlist) Seek(at time.Duration) error {
 func (p *Playlist) Stop() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.cancelNavigation()
 	p.items = nil
 	p.index = 0
 	p.active = false
@@ -280,7 +327,8 @@ func LoadLinks(p Player, links []string) error {
 	)
 }
 
-// ErrNavigation does not alter current playback or wrap at playlist boundaries.
+// ErrNavigation identifies a direct boundary or exhausted manual search.
+// An exhausted search restores the original position/pause state without wrapping.
 var ErrNavigation = errors.New("no adjacent video in the active playlist")
 
 func (p *Playlist) navigable(s urlplayer.Snapshot) bool {
@@ -303,30 +351,44 @@ func (p *Playlist) Bounds() (bool, bool) {
 }
 
 // A manual step starts the adjacent item at its beginning, playing. Failed
-// starts skip in the requested direction, bounded without wrapping. Once an
+// starts skip in the requested direction, bounded without wrapping. Exhaustion
+// restores the original item and returns ErrNavigation. Once an
 // item plays, natural EOF and subsequent playback errors progress forward.
 // Stop/load and EOF/step races are serialized by the same queue mutex.
 func (p *Playlist) step(delta int) error {
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	if !p.navigable(p.player.Snapshot()) || p.index+delta < 0 || p.index+delta >= len(p.items) {
+	s := p.player.Snapshot()
+	if p.navigation != nil || !p.navigable(s) || p.index+delta < 0 ||
+		p.index+delta >= len(p.items) {
+		p.mu.Unlock()
 		return ErrNavigation
 	}
 	if err := p.player.Stop(); err != nil {
-		p.items, p.active = nil, false
+		p.mu.Unlock()
 		return err
 	}
+	n := &navigation{index: p.index, at: time.Duration(s.Position * float64(time.Second)),
+		play: s.State != "paused", done: make(chan error, 1)}
+	p.navigation = n
 	p.index += delta
 	p.direction = delta
-	return p.start(
-		cast.Media{
-			ContentID:  p.items[p.index],
-			StreamType: cast.StreamBuffered,
-			Metadata:   cast.Metadata{Title: "Video"},
-		},
-		0,
-		true,
-	)
+	err := p.start(playlistMedia(p.items[p.index]), 0, true)
+	p.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	// Do not hold the queue mutex while waiting: stop, replacement and reads
+	// remain available. Also drive Tick for callers without a lifecycle worker.
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case err := <-n.done:
+			return err
+		case <-ticker.C:
+			p.Tick()
+		}
+	}
 }
 func (p *Playlist) Next() error     { return p.step(1) }
 func (p *Playlist) Previous() error { return p.step(-1) }
@@ -363,4 +425,36 @@ func snapshotPlaybackError(s urlplayer.Snapshot) error {
 		return playbackError(s.PublicError)
 	}
 	return nil
+}
+
+// Preserve classification without retaining private outer error text.
+func safeLoadError(err error) error {
+	public := publicPlaybackError(err)
+	for _, sentinel := range []error{smburl.ErrURL, youtubeurl.ErrURL, ErrPlaylist} {
+		if errors.Is(err, sentinel) {
+			if public != nil {
+				return classifiedPlaybackError{sentinel, public.Error()}
+			}
+			return sentinel
+		}
+	}
+	return public
+}
+
+type classifiedPlaybackError struct {
+	cause   error
+	message string
+}
+
+func (e classifiedPlaybackError) Error() string         { return e.message }
+func (e classifiedPlaybackError) PlaybackError() string { return e.message }
+func (e classifiedPlaybackError) Unwrap() error         { return e.cause }
+
+type terminalPlaybackError struct{}
+
+func (terminalPlaybackError) Error() string {
+	return "video playback failed: no playable entries remain"
+}
+func (terminalPlaybackError) PlaybackError() string {
+	return "Video playback failed: no playable entries remain."
 }
