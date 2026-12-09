@@ -324,7 +324,7 @@ func TestPlaylistStopAndReplacementAfterFailure(t *testing.T) {
 			case "native-stop":
 				f.snapshot = urlplayer.Snapshot{State: "idle"}
 			case "handoff":
-				f.snapshot = urlplayer.Snapshot{State: "replaced"}
+				f.snapshot = urlplayer.Snapshot{State: "replaced", Ended: true}
 			}
 			q.Tick()
 			count := len(f.urls)
@@ -415,5 +415,23 @@ func TestPlaylistConcurrentFailureAndCancellation(t *testing.T) {
 		if len(f.urls) != count {
 			t.Fatal("cancelled queue resumed", f.urls)
 		}
+	}
+}
+
+func TestPlaylistMaximumFailuresAreBounded(t *testing.T) {
+	f := &queueFake{fail: true}
+	q := NewPlaylist(f)
+	links := make([]string, MaxPlaylistItems)
+	for i := range links {
+		links[i] = "https://example.com/bad"
+	}
+	if err := q.LoadLinks(links); err == nil {
+		t.Fatal("all failures accepted")
+	}
+	for range 4 {
+		q.Tick()
+	}
+	if len(f.urls) != MaxPlaylistItems || q.active {
+		t.Fatal("repeated or active", len(f.urls))
 	}
 }

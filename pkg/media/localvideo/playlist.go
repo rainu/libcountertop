@@ -169,9 +169,11 @@ func (p *Playlist) Tick() {
 	case s.State == "error":
 		p.reportFailure("playback")
 		p.advance(true)
+	case s.State == "replaced":
+		p.items, p.index, p.active = nil, 0, false
 	case s.Ended:
 		p.advance(false)
-	case s.State == "idle" || s.State == "replaced":
+	case s.State == "idle":
 		p.items = nil
 		p.index = 0
 		p.active = false
