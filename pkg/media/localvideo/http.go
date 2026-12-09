@@ -2,6 +2,7 @@
 package localvideo
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -114,7 +115,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		err = LoadLinks(h.player, links)
 	case "next", "previous":
-		err = Navigate(h.player, cmd.Action == "previous")
+		h.mu.Unlock()
+		err = NavigateContext(r.Context(), h.player, cmd.Action == "previous")
+		h.mu.Lock()
 	case "play":
 		err = h.player.Play()
 	case "pause":
@@ -141,13 +144,32 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unknown playback action", 400)
 		return
 	}
+	if errors.Is(err, ErrNavigationPending) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = w.Write([]byte(`{"accepted":true,"pending":true}`))
+		return
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		http.Error(w, "Navigation request cancelled before acceptance", http.StatusRequestTimeout)
+		return
+	}
 	if errors.Is(err, ErrNavigation) {
 		http.Error(w, ErrNavigation.Error(), http.StatusConflict)
+		return
+	}
+	var terminal terminalPlaybackError
+	if errors.As(err, &terminal) {
+		http.Error(w, terminal.PlaybackError(), http.StatusConflict)
 		return
 	}
 	var public interface{ PlaybackError() string }
 	if errors.As(err, &public) {
 		http.Error(w, public.PlaybackError(), http.StatusBadRequest)
+		return
+	}
+	if errors.Is(err, ErrPlaylist) {
+		http.Error(w, ErrPlaylist.Error(), http.StatusBadRequest)
 		return
 	}
 	if errors.Is(err, smburl.ErrURL) {
