@@ -218,6 +218,20 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 				if sink.frames == 0 {
 					t.Fatal("video drew nothing")
 				}
+				// Geometry coordinates alone also pass for RotatedBox, but the
+				// device backend does not rotate rectangle slider parts. Assert
+				// the emitted tracks themselves are tall, thin side rectangles.
+				tracks := 0
+				railHeight := min(float32(size.h)*0.35, reach()*5)
+				for _, cmd := range w.Renderers() {
+					side := cmd.X < videoRailWidth() || cmd.X > float32(size.w)-videoRailWidth()
+					if side && cmd.W > 0 && cmd.W < reach() && cmd.H > railHeight*0.7 {
+						tracks++
+					}
+				}
+				if tracks < 2 {
+					t.Fatalf("want two native vertical track rectangles, got %d", tracks)
+				}
 				id := "video:video-brightness-rail:video-brightness-controls:video-brightness"
 				x0, y0, ok := w.LocalToWindow(id, reach()/2, 200)
 				x1, y1, endOK := w.LocalToWindow(id, reach()/2, 100)
