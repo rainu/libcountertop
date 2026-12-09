@@ -669,8 +669,8 @@ func nonEmpty(ss ...string) []string {
 }
 
 // Brightness is a transient right-side rail, separate from the seek controls.
-// Rotate the standard slider so up increases brightness without reversing its
-// stored or accessible value. Touch coordinates follow the same rotation.
+// Use native vertical geometry: the device renderer does not rotate slider parts.
+// Its coordinate grows downward, so invert only the view value, not stored state.
 func (pv *Renderer) videoBrightness(
 	p *videoplayer.Page,
 	b videoplayer.Brightness,
@@ -707,12 +707,13 @@ func (pv *Renderer) videoBrightness(
 		}
 	})
 	slider := pv.kit.Slider(gogui.SliderCfg{
-		ID: "video-brightness", Sizing: gogui.FixedFixed, Width: height, Height: reach(),
+		ID: "video-brightness", Sizing: gogui.FixedFixed, Width: reach(), Height: height,
+		Vertical: true, ColorLeft: gogui.CurrentTheme().Cfg.ColorInterior,
 		A11YCfg: gogui.A11YCfg{A11YLabel: say.T("screen.setting.video.backlight")},
-		Min:     0, Max: 100, Value: float32(profile.Backlight),
+		Min:     0, Max: 100, Value: float32(100 - profile.Backlight),
 		OnChange: func(v float32, e gogui.EventCtx) {
 			p.Linger()
-			if err := b.SetVideoBrightness(int(math.Round(float64(v)))); err != nil {
+			if err := b.SetVideoBrightness(100 - int(math.Round(float64(v)))); err != nil {
 				slog.Warn("saving video brightness failed", "err", err)
 			}
 			e.Window.InvalidateLayout()
@@ -727,7 +728,7 @@ func (pv *Renderer) videoBrightness(
 		VAlign:  gogui.VAlignMiddle,
 		Content: []gogui.View{
 			mode,
-			gogui.RotatedBox(gogui.RotatedBoxCfg{QuarterTurns: 3, Content: slider}),
+			slider,
 		},
 	})
 }
@@ -757,12 +758,13 @@ func (pv *Renderer) videoVolume(p *videoplayer.Page, height float32) gogui.View 
 		e.Window.InvalidateLayout()
 	})
 	slider := pv.kit.Slider(gogui.SliderCfg{
-		ID: "video-volume", Sizing: gogui.FixedFixed, Width: height, Height: reach(),
+		ID: "video-volume", Sizing: gogui.FixedFixed, Width: reach(), Height: height,
+		Vertical: true, ColorLeft: gogui.CurrentTheme().Cfg.ColorInterior,
 		A11YCfg: gogui.A11YCfg{A11YLabel: schema.StreamMedia.Label()},
-		Min:     0, Max: 100, Value: float32(v.Level(schema.StreamMedia)),
+		Min:     0, Max: 100, Value: float32(100 - v.Level(schema.StreamMedia)),
 		OnChange: func(value float32, e gogui.EventCtx) {
 			v.Mute(schema.StreamMedia, false)
-			v.Set(schema.StreamMedia, int(math.Round(float64(value))))
+			v.Set(schema.StreamMedia, 100-int(math.Round(float64(value))))
 			p.Linger()
 			e.Window.InvalidateLayout()
 		},
@@ -772,7 +774,7 @@ func (pv *Renderer) videoVolume(p *videoplayer.Page, height float32) gogui.View 
 		Padding: gogui.NoPadding, Spacing: gogui.SpacingSmall,
 		Content: []gogui.View{
 			button,
-			gogui.RotatedBox(gogui.RotatedBoxCfg{QuarterTurns: 3, Content: slider}),
+			slider,
 		},
 	})
 }

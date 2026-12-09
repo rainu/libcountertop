@@ -219,8 +219,8 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 					t.Fatal("video drew nothing")
 				}
 				id := "video:video-brightness-rail:video-brightness-controls:video-brightness"
-				x0, y0, ok := w.LocalToWindow(id, 0, reach()/2)
-				x1, y1, endOK := w.LocalToWindow(id, 100, reach()/2)
+				x0, y0, ok := w.LocalToWindow(id, reach()/2, 200)
+				x1, y1, endOK := w.LocalToWindow(id, reach()/2, 100)
 				if !ok || !endOK || x0 != x1 || y1 >= y0 {
 					t.Fatalf("brightness must rise vertically: (%v,%v) -> (%v,%v), found=%v/%v",
 						x0, y0, x1, y1, ok, endOK)
@@ -231,7 +231,7 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 				}
 				for _, at := range []float32{0.25, 0.75} {
 					length := min(float32(size.h)*0.35, reach()*5)
-					x, y, found := w.LocalToWindow(id, length*at, reach()/2)
+					x, y, found := w.LocalToWindow(id, reach()/2, length*(1-at))
 					if !found {
 						t.Fatal("slider disappeared")
 					}
@@ -262,7 +262,7 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 					x, y, found := w.LocalToWindow(id, reach()/2, reach()/2)
 					if slider {
 						length := min(float32(size.h)*0.35, reach()*5)
-						x, y, found = w.LocalToWindow(id, length*at, reach()/2)
+						x, y, found = w.LocalToWindow(id, reach()/2, length*(1-at))
 					}
 					if !found {
 						t.Fatalf("missing control %s", id)
@@ -283,8 +283,8 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				vx0, vy0, found := w.LocalToWindow(volumeID, 0, reach()/2)
-				vx1, vy1, foundEnd := w.LocalToWindow(volumeID, 100, reach()/2)
+				vx0, vy0, found := w.LocalToWindow(volumeID, reach()/2, 200)
+				vx1, vy1, foundEnd := w.LocalToWindow(volumeID, reach()/2, 100)
 				if !found || !foundEnd || vx0 != vx1 || vy1 >= vy0 || vx0 >= float32(size.w)/2 {
 					t.Fatalf("media rail not vertical on left: %v,%v -> %v,%v", vx0, vy0, vx1, vy1)
 				}
