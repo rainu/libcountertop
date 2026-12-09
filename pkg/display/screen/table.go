@@ -33,8 +33,17 @@ func NewTable(uiSize func() string) *Table {
 
 func rows(table func() *Table, uiSize func() string) []Setting {
 	return append([]Setting{
-		{Name: "video.backlight", Group: Panel, ID: "video_backlight", Icon: "mdi:brightness-6", Kind: setting.Number, Min: 0, Max: 100, Unit: "%", Slider: true,
-			Read: func(s *schema.Screen) string { return strconv.Itoa(s.VideoBacklight) },
+		{
+			Name:   "video.backlight",
+			Group:  Panel,
+			ID:     "video_backlight",
+			Icon:   "mdi:brightness-6",
+			Kind:   setting.Number,
+			Min:    0,
+			Max:    100,
+			Unit:   "%",
+			Slider: true,
+			Read:   func(s *schema.Screen) string { return strconv.Itoa(s.VideoBacklight) },
 			Write: func(s *schema.Screen, v string) error {
 				n, err := table().MustRow("video.backlight").Number(v)
 				if err != nil {
@@ -42,9 +51,15 @@ func rows(table func() *Table, uiSize func() string) []Setting {
 				}
 				s.VideoBacklight = n
 				return nil
-			}},
-		{Name: "video.auto", Group: Panel, ID: "video_screen_mode", Icon: "mdi:brightness-auto", Kind: setting.Toggle,
-			Read: func(s *schema.Screen) string { return setting.OnOff(s.VideoMode == schema.ModeAuto) },
+			},
+		},
+		{
+			Name:  "video.auto",
+			Group: Panel,
+			ID:    "video_screen_mode",
+			Icon:  "mdi:brightness-auto",
+			Kind:  setting.Toggle,
+			Read:  func(s *schema.Screen) string { return setting.OnOff(s.VideoMode == schema.ModeAuto) },
 			Write: func(s *schema.Screen, v string) error {
 				on, ok := setting.Boolean(v)
 				if !ok {
@@ -55,7 +70,8 @@ func rows(table func() *Table, uiSize func() string) []Setting {
 					s.VideoMode = schema.ModeAuto
 				}
 				return nil
-			}},
+			},
+		},
 		{
 			Name:  "backlight",
 			Group: Panel,

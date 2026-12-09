@@ -156,15 +156,39 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 			for _, mode := range []schema.ScreenMode{schema.ModeAuto, schema.ModeManual} {
 				c := &screenSection{s: schema.DefaultScreen()}
 				c.s.VideoMode = mode
-				brightness := screen.New(screen.Options{Settings: c, Backlight: func(int) error { return nil }, UISize: func() string { return schema.UISizeMedium }})
+				brightness := screen.New(
+					screen.Options{
+						Settings:  c,
+						Backlight: func(int) error { return nil },
+						UISize:    func() string { return schema.UISizeMedium },
+					},
+				)
 				presentation := widgets.NewUI(c)
 				presentation.Reset()
 				stack := shell.New()
 				p := New(Dependencies{Shell: stack, UI: presentation})
-				video := videopage.New(videoControls{playing{now: nowplaying.Now{Title: "Test video", Playing: true, Length: time.Minute, Can: nowplaying.CanPause | nowplaying.CanStop}}}, videopage.Dependencies{Shell: stack, Brightness: brightness})
+				video := videopage.New(
+					videoControls{
+						playing{
+							now: nowplaying.Now{
+								Title:   "Test video",
+								Playing: true,
+								Length:  time.Minute,
+								Can:     nowplaying.CanPause | nowplaying.CanStop,
+							},
+						},
+					},
+					videopage.Dependencies{Shell: stack, Brightness: brightness},
+				)
 				video.SetPicture(true)
 				video.Reveal()
-				w := gogui.SimpleWindow("video", size.w, size.h, &struct{}{}, func(w *gogui.Window) { w.SetView(func(w *gogui.Window) gogui.View { return p.Video(w, video) }) })
+				w := gogui.SimpleWindow(
+					"video",
+					size.w,
+					size.h,
+					&struct{}{},
+					func(w *gogui.Window) { w.SetView(func(w *gogui.Window) gogui.View { return p.Video(w, video) }) },
+				)
 				sink := &drawn{}
 				renderer, err := backend.New(sink, w)
 				if err != nil {

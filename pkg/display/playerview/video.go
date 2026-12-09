@@ -646,7 +646,11 @@ func nonEmpty(ss ...string) []string {
 }
 
 // Brightness shares the transient player band; no persistent overlay obscures video.
-func (pv *Renderer) videoBrightness(p *videoplayer.Page, b videoplayer.Brightness, ink gogui.TextStyle) gogui.View {
+func (pv *Renderer) videoBrightness(
+	p *videoplayer.Page,
+	b videoplayer.Brightness,
+	ink gogui.TextStyle,
+) gogui.View {
 	profile := b.VideoBrightness()
 	button := func(id, label string, act func()) gogui.View {
 		return pv.options.UI.Presses.Pressable(gogui.Row, gogui.ContainerCfg{
@@ -675,8 +679,16 @@ func (pv *Renderer) videoBrightness(p *videoplayer.Page, b videoplayer.Brightnes
 		},
 	})
 	return gogui.Row(gogui.ContainerCfg{
-		ID: "video-brightness-controls", Sizing: gogui.FillFit, Padding: gogui.NoPadding,
-		Spacing: gogui.SpacingSmall, VAlign: gogui.VAlignMiddle,
-		Content: []gogui.View{gogui.Label(say.T("screen.setting.video.backlight"), ink), mode, slider, gogui.Label(fmt.Sprintf("%d%%", profile.Backlight), ink)},
+		ID:      "video-brightness-controls",
+		Sizing:  gogui.FillFit,
+		Padding: gogui.NoPadding,
+		Spacing: gogui.SpacingSmall,
+		VAlign:  gogui.VAlignMiddle,
+		Content: []gogui.View{
+			gogui.Label(say.T("screen.setting.video.backlight"), ink),
+			mode,
+			slider,
+			gogui.Label(fmt.Sprintf("%d%%", profile.Backlight), ink),
+		},
 	})
 }

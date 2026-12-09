@@ -2,11 +2,12 @@ package videopage
 
 import (
 	"context"
-	"github.com/ygelfand/libcountertop/pkg/display/shell"
-	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 	"sync"
 	"testing"
 	"testing/synctest"
+
+	"github.com/ygelfand/libcountertop/pkg/display/shell"
+	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 )
 
 type lamp struct {
