@@ -128,7 +128,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !h.player.Snapshot().Seekable {
-			err = errors.New("not seekable")
+			http.Error(
+				w,
+				"This source does not support seeking. Playback can continue; restart from the beginning or select another video.",
+				http.StatusConflict,
+			)
+			return
 		} else {
 			err = h.player.Seek(time.Duration(cmd.Position * float64(time.Second)))
 		}
