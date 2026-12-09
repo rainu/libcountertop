@@ -2605,11 +2605,18 @@ screen:
     alert:
       _: Meldingsstijl
       help: 'Hoe schermmeldingen verschijnen: banner, kaart, volledig scherm of toast'
+    video:
+      backlight:
+        _: Videohelderheid
+        help: Opgeslagen videohelderheid, 0 tot 100%; correctie in automatische modus
+      auto:
+        _: Automatische videohelderheid
+        help: Gebruik de lichtsensor tijdens videoweergave
     auto:
-      _: Automatische helderheid
+      _: Automatische helderheid zonder video
       help: Stelt de schermhelderheid in met de omgevingslichtsensor
     backlight:
-      _: Helderheid
+      _: Helderheid zonder video
       help: Schermhelderheid, 0 tot 100%; met automatische helderheid verschuift het het automatische niveau
     custom:
       accent:

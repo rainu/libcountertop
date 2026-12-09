@@ -1,6 +1,7 @@
 package screen
 
 import (
+	"fmt"
 	"log/slog"
 	"sync"
 
@@ -35,7 +36,10 @@ type Screen struct {
 	mu      sync.Mutex
 	current theme.Theme
 
-	lit int
+	profileMu          sync.Mutex
+	videoHolds         int
+	brightnessRevision uint64
+	lit                int
 }
 
 func New(options Options) *Screen {
@@ -110,8 +114,11 @@ func (s *Screen) Use(name string) {
 }
 
 func (s *Screen) SetBacklight(level int) {
+	s.profileMu.Lock()
+	defer s.profileMu.Unlock()
+	s.brightnessRevision++
 	settled := max(0, min(level, 100))
-	if s.options.Settings.Read().Mode != schema.ModeAuto {
+	if s.videoHolds == 0 && s.options.Settings.Read().Mode != schema.ModeAuto {
 		settled = s.applyBacklight(settled)
 	}
 
@@ -147,6 +154,8 @@ func (s *Screen) applyBacklight(level int) int {
 }
 
 func (s *Screen) save(row Setting, value string) error {
+	s.profileMu.Lock()
+	defer s.profileMu.Unlock()
 	now := s.options.Settings.Read()
 	if err := row.Write(&now, value); err != nil {
 		return err
@@ -158,9 +167,8 @@ func (s *Screen) save(row Setting, value string) error {
 		say.Use(now.Language)
 	}
 
-	if now.Mode == schema.ModeManual {
-		s.applyBacklight(now.Backlight)
-	}
+	s.brightnessRevision++
+	s.applyProfile(now)
 	s.Use(now.Theme)
 	s.Restyled.Emit(now)
 	return nil
@@ -193,12 +201,84 @@ func (s *Screen) SetDockHide(v schema.Delay) {
 }
 
 func (s *Screen) SetMode(mode schema.ScreenMode) {
+	s.profileMu.Lock()
+	defer s.profileMu.Unlock()
+	s.brightnessRevision++
 	if err := s.options.Settings.Update(func(c *schema.Screen) { c.Mode = mode }); err != nil {
 		slog.Error("saving a setting failed", "setting", "auto", "err", err)
 	}
 
-	if mode == schema.ModeManual {
+	if s.videoHolds == 0 && mode == schema.ModeManual {
 		s.applyBacklight(s.options.Settings.Read().Backlight)
 	}
 	s.knobs.Publish()
+}
+
+// effective returns a copy; runtime switching never rewrites either saved profile.
+func (s *Screen) effective(c schema.Screen) schema.Screen {
+	if s.videoHolds > 0 {
+		c.Backlight, c.Mode = c.VideoBacklight, c.VideoMode
+	}
+	return c
+}
+func (s *Screen) applyProfile(c schema.Screen) {
+	c = s.effective(c)
+	if c.Mode == schema.ModeManual {
+		s.applyBacklight(c.Backlight)
+	}
+}
+
+// FollowBrightness serializes an automatic sample with profile changes, so an
+// in-flight sample cannot overwrite a just-restored manual profile.
+func (s *Screen) FollowBrightness(f func(schema.Screen, uint64)) {
+	s.profileMu.Lock()
+	defer s.profileMu.Unlock()
+	f(s.effective(s.options.Settings.Read()), s.brightnessRevision)
+}
+
+// HoldVideo is a scoped, idempotent lease, safe across overlapping players.
+func (s *Screen) HoldVideo() func() {
+	s.profileMu.Lock()
+	s.videoHolds++
+	s.brightnessRevision++
+	s.applyProfile(s.options.Settings.Read())
+	s.profileMu.Unlock()
+	return sync.OnceFunc(func() {
+		s.profileMu.Lock()
+		defer s.profileMu.Unlock()
+		s.videoHolds--
+		s.brightnessRevision++
+		s.applyProfile(s.options.Settings.Read())
+	})
+}
+func (s *Screen) VideoBrightness() schema.BrightnessProfile {
+	c := s.options.Settings.Read()
+	return schema.BrightnessProfile{Backlight: c.VideoBacklight, Mode: c.VideoMode}
+}
+
+// A direct player slider adjustment selects manual mode, unlike the settings
+// slider, which can also tune the automatic profile's bias.
+func (s *Screen) SetVideoBrightness(level int) error {
+	s.profileMu.Lock()
+	defer s.profileMu.Unlock()
+	if err := s.options.Settings.Update(func(c *schema.Screen) {
+		c.VideoBacklight = max(0, min(100, level))
+		c.VideoMode = schema.ModeManual
+	}); err != nil {
+		return err
+	}
+	s.brightnessRevision++
+	s.applyProfile(s.options.Settings.Read())
+	s.knobs.Publish()
+	return nil
+}
+func (s *Screen) SetVideoMode(mode schema.ScreenMode) error {
+	if mode != schema.ModeAuto && mode != schema.ModeManual {
+		return fmt.Errorf("invalid brightness mode %q", mode)
+	}
+	value := "off"
+	if mode == schema.ModeAuto {
+		value = "on"
+	}
+	return s.Set("video.auto", value)
 }

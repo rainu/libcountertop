@@ -2,6 +2,8 @@ package playerview
 
 import (
 	"fmt"
+	"log/slog"
+	"math"
 	"strings"
 	"time"
 
@@ -318,6 +320,9 @@ func (pv *Renderer) videoBand(
 				Content: heading,
 			},
 		),
+	}
+	if brightness := p.Brightness(); brightness != nil {
+		rows = append(rows, pv.videoBrightness(p, brightness, quiet))
 	}
 	if now.Length > 0 {
 		var sk nowplaying.Seeker = c
@@ -638,4 +643,40 @@ func nonEmpty(ss ...string) []string {
 		}
 	}
 	return out
+}
+
+// Brightness shares the transient player band; no persistent overlay obscures video.
+func (pv *Renderer) videoBrightness(p *videoplayer.Page, b videoplayer.Brightness, ink gogui.TextStyle) gogui.View {
+	profile := b.VideoBrightness()
+	button := func(id, label string, act func()) gogui.View {
+		return pv.options.UI.Presses.Pressable(gogui.Row, gogui.ContainerCfg{
+			ID: id, Sizing: gogui.FitFit, Padding: gogui.PaddingSmall,
+			Content: []gogui.View{gogui.Label(label, ink)},
+		}, func(e gogui.EventCtx) { p.Linger(); act(); e.Window.InvalidateLayout() })
+	}
+	mode := button("video-brightness-mode", profile.Mode.Label(), func() {
+		mode := schema.ModeAuto
+		if b.VideoBrightness().Mode == schema.ModeAuto {
+			mode = schema.ModeManual
+		}
+		if err := b.SetVideoMode(mode); err != nil {
+			slog.Warn("saving video brightness mode failed", "err", err)
+		}
+	})
+	slider := pv.kit.Slider(gogui.SliderCfg{
+		ID: "video-brightness", Sizing: gogui.FillFit, Height: reach(),
+		Min: 0, Max: 100, Value: float32(profile.Backlight),
+		OnChange: func(v float32, e gogui.EventCtx) {
+			p.Linger()
+			if err := b.SetVideoBrightness(int(math.Round(float64(v)))); err != nil {
+				slog.Warn("saving video brightness failed", "err", err)
+			}
+			e.Window.InvalidateLayout()
+		},
+	})
+	return gogui.Row(gogui.ContainerCfg{
+		ID: "video-brightness-controls", Sizing: gogui.FillFit, Padding: gogui.NoPadding,
+		Spacing: gogui.SpacingSmall, VAlign: gogui.VAlignMiddle,
+		Content: []gogui.View{gogui.Label(say.T("screen.setting.video.backlight"), ink), mode, slider, gogui.Label(fmt.Sprintf("%d%%", profile.Backlight), ink)},
+	})
 }

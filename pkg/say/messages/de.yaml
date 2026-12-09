@@ -2605,11 +2605,18 @@ screen:
     alert:
       _: Hinweisstil
       help: 'Wie Bildschirmmeldungen erscheinen: Banner, Karte, Vollbild oder Toast'
+    video:
+      backlight:
+        _: Videohelligkeit
+        help: Gespeicherte Videohelligkeit, 0 bis 100 %; im Automatikmodus als Korrektur
+      auto:
+        _: Automatische Videohelligkeit
+        help: Umgebungslichtsensor bei der Videowiedergabe verwenden
     auto:
-      _: Automatische Helligkeit
+      _: Automatische Helligkeit ohne Video
       help: Stellt die Bildschirmhelligkeit über den Umgebungslichtsensor ein
     backlight:
-      _: Helligkeit
+      _: Helligkeit ohne Video
       help: Bildschirmhelligkeit, 0 bis 100 %; bei automatischer Helligkeit verschiebt sie den automatischen Pegel
     custom:
       accent:

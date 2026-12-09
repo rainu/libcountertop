@@ -154,3 +154,6 @@ func (t *Told) Worth(v, least float64) bool {
 	t.value, t.at, t.sent = v, now, true
 	return true
 }
+
+// Reset forces the next automatic sample after a profile or mode switch.
+func (a *Auto) Reset() { a.mu.Lock(); defer a.mu.Unlock(); a.applied = -1 }

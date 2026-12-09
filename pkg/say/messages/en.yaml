@@ -2605,11 +2605,18 @@ screen:
     alert:
       _: Alert style
       help: 'How on-screen messages appear: banner, card, full screen or toast'
+    video:
+      backlight:
+        _: Video brightness
+        help: Saved video brightness, 0 to 100%; adjusts the bias in automatic mode
+      auto:
+        _: Video auto brightness
+        help: Use the ambient light sensor during video playback
     auto:
-      _: Auto brightness
+      _: Non-video auto brightness
       help: Sets screen brightness from the ambient light sensor
     backlight:
-      _: Brightness
+      _: Non-video brightness
       help: Screen brightness, 0 to 100%; with auto brightness on, it shifts the automatic level
     custom:
       accent:

@@ -2605,11 +2605,18 @@ screen:
     alert:
       _: Stile avvisi
       help: 'Come compaiono i messaggi sullo schermo: banner, scheda, schermo intero o toast'
+    video:
+      backlight:
+        _: Luminosità video
+        help: Luminosità video salvata, da 0 a 100%; correzione in modalità automatica
+      auto:
+        _: Luminosità video automatica
+        help: Usa il sensore di luce durante la riproduzione video
     auto:
-      _: Luminosità automatica
+      _: Luminosità automatica senza video
       help: Regola la luminosità dello schermo dal sensore di luce ambiente
     backlight:
-      _: Luminosità
+      _: Luminosità senza video
       help: Luminosità dello schermo, da 0 a 100%; con la luminosità automatica sposta il livello automatico
     custom:
       accent:

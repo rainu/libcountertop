@@ -602,3 +602,10 @@ func (w WeatherWriter) Size(v Size) error {
 func (w WeatherWriter) Saver(change func(*WeatherLayout)) error {
 	return w.s.Update(func(c *Weather) { change(c.SeedSaver()) })
 }
+
+func (w ScreenWriter) VideoBacklight(v int) error {
+	return w.s.Update(func(c *Screen) { c.VideoBacklight = v })
+}
+func (w ScreenWriter) VideoMode(v ScreenMode) error {
+	return w.s.Update(func(c *Screen) { c.VideoMode = v })
+}

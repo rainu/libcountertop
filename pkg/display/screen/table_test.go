@@ -12,21 +12,23 @@ func table() *Table { return NewTable(func() string { return schema.UISizeLarge 
 
 func TestTheEntityIdentifiersDoNotMove(t *testing.T) {
 	want := map[string]string{
-		"backlight":   "backlight",
-		"auto":        "screen_mode",
-		"theme":       "theme",
-		"style":       "screen_style",
-		"size":        "screen_size",
-		"drawer":      "drawer_edge",
-		"drawer.hide": "dock_hide",
-		"volume":      "volume_side",
-		"alert":       "screen_alert",
-		"timer":       "screen_timer",
-		"keyboard":    "screen_keyboard",
-		"language":    "screen_language",
-		"marks":       "privacy_marks",
-		"touches":     "show_touches",
-		"font":        "screen_font",
+		"video.backlight": "video_backlight",
+		"video.auto":      "video_screen_mode",
+		"backlight":       "backlight",
+		"auto":            "screen_mode",
+		"theme":           "theme",
+		"style":           "screen_style",
+		"size":            "screen_size",
+		"drawer":          "drawer_edge",
+		"drawer.hide":     "dock_hide",
+		"volume":          "volume_side",
+		"alert":           "screen_alert",
+		"timer":           "screen_timer",
+		"keyboard":        "screen_keyboard",
+		"language":        "screen_language",
+		"marks":           "privacy_marks",
+		"touches":         "show_touches",
+		"font":            "screen_font",
 	}
 	for _, field := range theme.CustomFields {
 		want["custom."+field] = "theme_custom_" + field

@@ -150,3 +150,19 @@ func TestAWakeLightRisesThroughNightAndHandsBack(t *testing.T) {
 		t.Errorf("after the wake light %+v, want the manual 80 reapplied", step)
 	}
 }
+
+func TestProfileSwitchReappliesAnUnchangedAutomaticLevel(t *testing.T) {
+	a := NewAuto(1)
+	c := schema.Screen{Mode: schema.ModeAuto, Backlight: 70}
+	first := a.Follow(300, c)
+	if !first.Apply {
+		t.Fatal("initial auto not applied")
+	}
+	if a.Follow(300, c).Apply {
+		t.Fatal("steady auto applied")
+	}
+	a.Reset()
+	if next := a.Follow(300, c); !next.Apply || next.Level != first.Level {
+		t.Fatal(next)
+	}
+}

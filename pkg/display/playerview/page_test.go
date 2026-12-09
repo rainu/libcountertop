@@ -11,10 +11,13 @@ import (
 	gogui "github.com/go-gui-org/go-gui/gui"
 
 	backend "github.com/ygelfand/libcountertop/pkg/display/gogui"
+	"github.com/ygelfand/libcountertop/pkg/display/screen"
 	"github.com/ygelfand/libcountertop/pkg/display/shell"
 	"github.com/ygelfand/libcountertop/pkg/display/ui"
+	"github.com/ygelfand/libcountertop/pkg/display/videopage"
 	"github.com/ygelfand/libcountertop/pkg/display/widgets"
 	"github.com/ygelfand/libcountertop/pkg/media/nowplaying"
+	"github.com/ygelfand/libcountertop/pkg/say"
 	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 )
 
@@ -133,4 +136,51 @@ func TestThePlayerDrawsBothWays(t *testing.T) {
 			t.Errorf("%dx%d drew nothing", size.w, size.h)
 		}
 	}
+}
+
+type videoControls struct{ playing }
+
+func (videoControls) Label() string         { return "Test video" }
+func (videoControls) Seek(time.Duration)    {}
+func (videoControls) CanSeek() bool         { return true }
+func (videoControls) Kind() nowplaying.Kind { return nowplaying.FromCast }
+func (videoControls) Play()                 {}
+func (videoControls) Pause()                {}
+func (videoControls) Stop()                 {}
+func (videoControls) Next()                 {}
+func (videoControls) Previous()             {}
+func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
+	for _, lang := range []string{"en", "de"} {
+		say.Use(lang)
+		for _, size := range []struct{ w, h int }{{1280, 800}, {800, 1280}, {1024, 600}, {600, 1024}} {
+			for _, mode := range []schema.ScreenMode{schema.ModeAuto, schema.ModeManual} {
+				c := &screenSection{s: schema.DefaultScreen()}
+				c.s.VideoMode = mode
+				brightness := screen.New(screen.Options{Settings: c, Backlight: func(int) error { return nil }, UISize: func() string { return schema.UISizeMedium }})
+				presentation := widgets.NewUI(c)
+				presentation.Reset()
+				stack := shell.New()
+				p := New(Dependencies{Shell: stack, UI: presentation})
+				video := videopage.New(videoControls{playing{now: nowplaying.Now{Title: "Test video", Playing: true, Length: time.Minute, Can: nowplaying.CanPause | nowplaying.CanStop}}}, videopage.Dependencies{Shell: stack, Brightness: brightness})
+				video.SetPicture(true)
+				video.Reveal()
+				w := gogui.SimpleWindow("video", size.w, size.h, &struct{}{}, func(w *gogui.Window) { w.SetView(func(w *gogui.Window) gogui.View { return p.Video(w, video) }) })
+				sink := &drawn{}
+				renderer, err := backend.New(sink, w)
+				if err != nil {
+					t.Fatal(err)
+				}
+				w.Config.OnInit(w)
+				if _, err := renderer.Render(w); err != nil {
+					t.Fatalf("%s %dx%d %s: %v", lang, size.w, size.h, mode, err)
+				}
+				if sink.frames == 0 {
+					t.Fatal("video drew nothing")
+				}
+				stack.Close()
+				p.Close()
+			}
+		}
+	}
+	say.Use("en")
 }
