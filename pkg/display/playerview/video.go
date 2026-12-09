@@ -9,6 +9,7 @@ import (
 
 	gogui "github.com/go-gui-org/go-gui/gui"
 
+	"github.com/ygelfand/libcountertop/pkg/display/icons"
 	"github.com/ygelfand/libcountertop/pkg/display/ui"
 	videoplayer "github.com/ygelfand/libcountertop/pkg/display/videopage"
 	"github.com/ygelfand/libcountertop/pkg/display/widgets"
@@ -78,44 +79,43 @@ func (pv *Renderer) Video(w *gogui.Window, p *videoplayer.Page) gogui.View {
 	}
 	if look.Shown {
 		bottom := pv.railRoom()
-		bandWidth := float32(vw)
+		side := videoRailWidth()
+		height := min(float32(vh)*0.35, reach()*5)
+		bandWidth := float32(vw) - 2*side
+		ink := gogui.CurrentTheme().TextStyleDef
+		ink.Color = videoQuiet
+		rail := func(id string, right bool, content gogui.View) gogui.View {
+			anchor := gogui.FloatTopLeft
+			if right {
+				anchor = gogui.FloatTopRight
+			}
+			return gogui.Column(gogui.ContainerCfg{
+				ID: id, Float: true, FloatAnchor: anchor, FloatTieOff: anchor,
+				FloatOffsetY: reach() * 2, Width: side, Sizing: gogui.FixedFit,
+				Padding: gogui.PaddingSmall, Color: videoScrim, Radius: gogui.RadiusMedium,
+				Content: []gogui.View{content},
+			})
+		}
 		if brightness := p.Brightness(); brightness != nil {
-			ink := gogui.CurrentTheme().TextStyleDef
-			ink.Color = videoQuiet
-			side := max(
-				w.TextWidth(say.T("screen.setting.video.backlight"), ink),
-				w.TextWidth(schema.ModeAuto.Label(), ink),
-				w.TextWidth(schema.ModeManual.Label(), ink),
-			) + reach()
-			bandWidth -= side
-			layers = append(layers, gogui.Column(gogui.ContainerCfg{
-				ID:           "video-brightness-rail",
-				Float:        true,
-				FloatAnchor:  gogui.FloatTopRight,
-				FloatTieOff:  gogui.FloatTopRight,
-				FloatOffsetY: reach() * 2,
-				Width:        side,
-				Sizing:       gogui.FixedFit,
-				Padding:      gogui.PaddingSmall,
-				Color:        videoScrim,
-				Radius:       gogui.RadiusMedium,
-				Content: []gogui.View{
-					pv.videoBrightness(p, brightness, ink, min(float32(vh)*0.35, reach()*5)),
-				},
-			}))
+			layers = append(layers, rail("video-brightness-rail", true,
+				pv.videoBrightness(p, brightness, ink, height)))
+		}
+		if pv.options.MediaVolume != nil {
+			layers = append(layers, rail("video-volume-rail", false, pv.videoVolume(p, height)))
 		}
 		layers = append(layers, widgets.LeaveCorner(
 			pv.options.UI.Presses.Pressable, "video-back", widgets.CornerFloating, 1,
 			func() { pv.options.Shell.Remove(p) },
 		))
 		layers = append(layers, gogui.Column(gogui.ContainerCfg{
-			Float:       true,
-			FloatAnchor: gogui.FloatBottomLeft,
-			FloatTieOff: gogui.FloatBottomLeft,
-			Width:       bandWidth,
-			Sizing:      gogui.FixedFit,
-			Padding:     gogui.Padding{Bottom: bottom},
-			Content:     []gogui.View{pv.videoBand(w, p, look)},
+			Float:        true,
+			FloatAnchor:  gogui.FloatBottomLeft,
+			FloatTieOff:  gogui.FloatBottomLeft,
+			Width:        bandWidth,
+			FloatOffsetX: side,
+			Sizing:       gogui.FixedFit,
+			Padding:      gogui.Padding{Bottom: bottom},
+			Content:      []gogui.View{pv.videoBand(w, p, look)},
 		}))
 	}
 	if look.Controls != nil {
@@ -406,7 +406,7 @@ func (pv *Renderer) videoNext(
 	bar := t.ScrollbarStyle
 	gutter := bar.Size + 2*bar.GapEdge
 	pad := t.Cfg.PaddingLarge
-	room := float32(vw) - pad.Left - pad.Right - gutter
+	room := float32(vw) - 2*videoRailWidth() - pad.Left - pad.Right - gutter
 	cardW := (room - gap*(nextColumns-1)) / nextColumns
 	cardH := cardW * 9 / 16
 	ink := t.TextStyleDef
@@ -680,11 +680,24 @@ func (pv *Renderer) videoBrightness(
 	profile := b.VideoBrightness()
 	button := func(id, label string, act func()) gogui.View {
 		return pv.options.UI.Presses.Pressable(gogui.Row, gogui.ContainerCfg{
-			ID: id, Sizing: gogui.FitFit, Padding: gogui.PaddingSmall,
+			ID: id, Sizing: gogui.FixedFixed, Width: reach(), Height: reach(),
+			A11YLabel: say.T("screen.setting.video.backlight") + ": " + profile.Mode.Label(),
+			HAlign:    gogui.HAlignCenter, VAlign: gogui.VAlignMiddle, Padding: gogui.NoPadding,
 			Content: []gogui.View{gogui.Label(label, ink)},
 		}, func(e gogui.EventCtx) { p.Linger(); act(); e.Window.InvalidateLayout() })
 	}
-	mode := button("video-brightness-mode", profile.Mode.Label(), func() {
+	glyph := "mdi:weather-sunny"
+	if profile.Mode == schema.ModeAuto {
+		glyph = "mdi:brightness-auto"
+	}
+	icon := gogui.CurrentTheme().TextStyleIconMedium
+	icon.Family = icons.Family
+	icon.Color = videoInk
+	if profile.Mode == schema.ModeAuto {
+		icon.Color = gogui.CurrentTheme().Cfg.ColorAccent
+	}
+	ink = icon
+	mode := button("video-brightness-mode", icons.Glyph(icons.Named(glyph)), func() {
 		mode := schema.ModeAuto
 		if b.VideoBrightness().Mode == schema.ModeAuto {
 			mode = schema.ModeManual
@@ -713,10 +726,50 @@ func (pv *Renderer) videoBrightness(
 		Spacing: gogui.SpacingSmall,
 		VAlign:  gogui.VAlignMiddle,
 		Content: []gogui.View{
-			gogui.Label(say.T("screen.setting.video.backlight"), ink),
 			mode,
 			gogui.RotatedBox(gogui.RotatedBoxCfg{QuarterTurns: 3, Content: slider}),
-			gogui.Label(fmt.Sprintf("%d%%", profile.Backlight), ink),
 		},
 	})
 }
+
+// videoVolume operates on the same media channel as hardware and other controls.
+func (pv *Renderer) videoVolume(p *videoplayer.Page, height float32) gogui.View {
+	v := pv.options.MediaVolume
+	glyph := "mdi:volume-high"
+	if v.Muted(schema.StreamMedia) {
+		glyph = "mdi:volume-off"
+	}
+	ink := gogui.CurrentTheme().TextStyleIconMedium
+	ink.Family, ink.Color = icons.Family, videoInk
+	button := pv.options.UI.Presses.Pressable(gogui.Column, gogui.ContainerCfg{
+		ID: "video-volume-mute", Width: reach(), Height: reach(), Sizing: gogui.FixedFixed,
+		A11YLabel: schema.StreamMedia.Label(), HAlign: gogui.HAlignCenter, VAlign: gogui.VAlignMiddle,
+		Padding: gogui.NoPadding,
+		Content: []gogui.View{gogui.Label(icons.Glyph(icons.Named(glyph)), ink)},
+	}, func(e gogui.EventCtx) {
+		v.Mute(schema.StreamMedia, !v.Muted(schema.StreamMedia))
+		p.Linger()
+		e.Window.InvalidateLayout()
+	})
+	slider := pv.kit.Slider(gogui.SliderCfg{
+		ID: "video-volume", Sizing: gogui.FixedFixed, Width: height, Height: reach(),
+		A11YCfg: gogui.A11YCfg{A11YLabel: schema.StreamMedia.Label()},
+		Min:     0, Max: 100, Value: float32(v.Level(schema.StreamMedia)),
+		OnChange: func(value float32, e gogui.EventCtx) {
+			v.Mute(schema.StreamMedia, false)
+			v.Set(schema.StreamMedia, int(math.Round(float64(value))))
+			p.Linger()
+			e.Window.InvalidateLayout()
+		},
+	})
+	return gogui.Column(gogui.ContainerCfg{
+		ID: "video-volume-controls", Sizing: gogui.FillFit, HAlign: gogui.HAlignCenter,
+		Padding: gogui.NoPadding, Spacing: gogui.SpacingSmall,
+		Content: []gogui.View{
+			button,
+			gogui.RotatedBox(gogui.RotatedBoxCfg{QuarterTurns: 3, Content: slider}),
+		},
+	})
+}
+
+func videoRailWidth() float32 { return reach() + 2*gogui.CurrentTheme().Cfg.PaddingSmall.Left }

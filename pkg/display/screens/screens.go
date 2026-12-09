@@ -287,6 +287,7 @@ func New(o Options) *App {
 	a.nav = &navigation.Nav{For: a.screenFor}
 	a.player = playerview.New(playerview.Dependencies{
 		Player:           o.Player,
+		MediaVolume:      o.Volume,
 		Lyrics:           o.Lyrics,
 		Shell:            o.Shell,
 		UI:               o.UI,

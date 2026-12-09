@@ -149,6 +149,17 @@ func (videoControls) Pause()                {}
 func (videoControls) Stop()                 {}
 func (videoControls) Next()                 {}
 func (videoControls) Previous()             {}
+
+type mediaMixer struct {
+	levels map[schema.Stream]int
+	muted  map[schema.Stream]bool
+}
+
+func (m *mediaMixer) Level(s schema.Stream) int     { return m.levels[s] }
+func (m *mediaMixer) Set(s schema.Stream, n int)    { m.levels[s] = n }
+func (m *mediaMixer) Muted(s schema.Stream) bool    { return m.muted[s] }
+func (m *mediaMixer) Mute(s schema.Stream, on bool) { m.muted[s] = on }
+
 func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 	for _, lang := range []string{"en", "de"} {
 		say.Use(lang)
@@ -166,7 +177,11 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 				presentation := widgets.NewUI(c)
 				presentation.Reset()
 				stack := shell.New()
-				p := New(Dependencies{Shell: stack, UI: presentation})
+				mixer := &mediaMixer{
+					levels: map[schema.Stream]int{schema.StreamMedia: 70, schema.StreamVoice: 43},
+					muted:  map[schema.Stream]bool{},
+				}
+				p := New(Dependencies{Shell: stack, UI: presentation, MediaVolume: mixer})
 				video := videopage.New(
 					videoControls{
 						playing{
@@ -187,7 +202,9 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 					size.w,
 					size.h,
 					&struct{}{},
-					func(w *gogui.Window) { w.SetView(func(w *gogui.Window) gogui.View { return p.Video(w, video) }) },
+					func(w *gogui.Window) {
+						w.SetView(func(w *gogui.Window) gogui.View { return p.Video(w, video) })
+					},
 				)
 				sink := &drawn{}
 				renderer, err := backend.New(sink, w)
@@ -238,6 +255,68 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
+
+				volumeID := "video:video-volume-rail:video-volume-controls:video-volume"
+				click := func(id string, at float32, slider bool) {
+					t.Helper()
+					x, y, found := w.LocalToWindow(id, reach()/2, reach()/2)
+					if slider {
+						length := min(float32(size.h)*0.35, reach()*5)
+						x, y, found = w.LocalToWindow(id, length*at, reach()/2)
+					}
+					if !found {
+						t.Fatalf("missing control %s", id)
+					}
+					w.EventFn(&gogui.Event{
+						Type: gogui.EventMouseDown, MouseButton: gogui.MouseLeft,
+						MouseX: x, MouseY: y,
+					})
+					w.EventFn(&gogui.Event{
+						Type: gogui.EventMouseUp, MouseButton: gogui.MouseLeft,
+						MouseX: x, MouseY: y,
+					})
+					if !slider {
+						time.Sleep(90 * time.Millisecond)
+						w.FrameFn()
+					}
+					if _, err := renderer.Render(w); err != nil {
+						t.Fatal(err)
+					}
+				}
+				vx0, vy0, found := w.LocalToWindow(volumeID, 0, reach()/2)
+				vx1, vy1, foundEnd := w.LocalToWindow(volumeID, 100, reach()/2)
+				if !found || !foundEnd || vx0 != vx1 || vy1 >= vy0 || vx0 >= float32(size.w)/2 {
+					t.Fatalf("media rail not vertical on left: %v,%v -> %v,%v", vx0, vy0, vx1, vy1)
+				}
+				muteID := "video:video-volume-rail:video-volume-controls:video-volume-mute"
+				click(muteID, 0, false)
+				if !mixer.Muted(schema.StreamMedia) || mixer.Level(schema.StreamMedia) != 70 {
+					t.Fatal("mute lost media level")
+				}
+				click(muteID, 0, false)
+				if mixer.Muted(schema.StreamMedia) {
+					t.Fatal("unmute failed")
+				}
+				for _, at := range []float32{0.25, 0.75} {
+					mixer.Mute(schema.StreamMedia, true)
+					click(volumeID, at, true)
+					level := mixer.Level(schema.StreamMedia)
+					if mixer.Muted(schema.StreamMedia) || (at < 0.5 && level >= 50) || (at > 0.5 && level <= 50) {
+						t.Fatalf("media slider %v: level=%d muted=%v", at, level, mixer.Muted(schema.StreamMedia))
+					}
+				}
+				if mixer.Level(schema.StreamVoice) != 43 || mixer.Muted(schema.StreamVoice) {
+					t.Fatal("media rail changed voice")
+				}
+				modeID := "video:video-brightness-rail:video-brightness-controls:video-brightness-mode"
+				click(modeID, 0, false)
+				if brightness.VideoBrightness().Mode != schema.ModeAuto {
+					t.Fatal("sun did not enable auto")
+				}
+				click(modeID, 0, false)
+				if brightness.VideoBrightness().Mode != schema.ModeManual {
+					t.Fatal("sun did not disable auto")
+				}
 				video.Conceal()
 				w.InvalidateLayout()
 				if _, err := renderer.Render(w); err != nil {
@@ -245,6 +324,9 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 				}
 				if _, _, visible := w.LocalToWindow(id, 0, 0); visible {
 					t.Fatal("brightness rail remained after concealing controls")
+				}
+				if _, _, visible := w.LocalToWindow(volumeID, 0, 0); visible {
+					t.Fatal("media rail remained visible")
 				}
 				stack.Close()
 				p.Close()
