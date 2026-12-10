@@ -1,7 +1,9 @@
 package settings
 
 import (
+	"log/slog"
 	"slices"
+	"strconv"
 
 	gogui "github.com/go-gui-org/go-gui/gui"
 
@@ -28,11 +30,21 @@ func (p *BasicPages) Display() *shell.Page {
 
 			rows := []menu.Row{
 				{
-					Label: say.T("display.brightness"),
+					Label: say.T("screen.setting.backlight"),
 					Kind:  menu.Slider,
 					Level: cfg.Screen.Backlight,
 				},
-				{Label: say.T("display.auto"), Kind: menu.Toggle, On: auto},
+				{Label: say.T("screen.setting.auto"), Kind: menu.Toggle, On: auto},
+				{
+					Label: say.T("screen.setting.video.backlight"),
+					Kind:  menu.Slider,
+					Level: cfg.Screen.VideoBacklight,
+				},
+				{
+					Label: say.T("screen.setting.video.auto"),
+					Kind:  menu.Toggle,
+					On:    cfg.Screen.VideoMode == config.ModeAuto,
+				},
 				{
 					Glyph: gogui.IconPalette,
 					Label: say.T("display.theme"),
@@ -90,6 +102,14 @@ func (p *BasicPages) Display() *shell.Page {
 			acts := []func(int){
 				p.options.Screen.SetBacklight,
 				func(int) { p.toggleAuto(auto) },
+				func(level int) { p.setVideoSetting("video.backlight", strconv.Itoa(level)) },
+				func(int) {
+					value := "on"
+					if cfg.Screen.VideoMode == config.ModeAuto {
+						value = "off"
+					}
+					p.setVideoSetting("video.auto", value)
+				},
 				nil,
 				p.open(func() shell.View { return p.Style() }),
 				p.open(func() shell.View { return p.Font() }),
@@ -103,5 +123,11 @@ func (p *BasicPages) Display() *shell.Page {
 			}
 			return rows, acts
 		},
+	}
+}
+
+func (p *BasicPages) setVideoSetting(name, value string) {
+	if err := p.options.Screen.Set(name, value); err != nil {
+		slog.Error("saving a setting failed", "setting", name, "err", err)
 	}
 }

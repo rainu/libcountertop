@@ -9,7 +9,10 @@ unauthorized access. Keep credential reads/exports protected and never broaden
 restricted Node authority to implement an owner configuration flow.
 
 Update maintained coverage inventories and omission-detecting regression tests
-when adding fields/actions. For EchoLocal, see
+when adding fields/actions. Screen settings also have an explicitly bound native
+Display menu in `pkg/display/settings/display.go`: adding a generic settings-table
+row does not add that menu control. Extend the native menu label/action tests
+alongside schema, table and API coverage. For EchoLocal, see
 [the owner configuration coverage](https://github.com/rainu/echolocal/blob/rainu/integration/docs/openclaw-owner-settings.md).
 Experimental Avatar Lab is the only narrow temporary device/CLI-only exception;
 reassess web/API coverage before its configuration becomes a supported feature.

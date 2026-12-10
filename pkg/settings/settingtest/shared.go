@@ -65,6 +65,8 @@ var Shared = Coverage{
 		"Sendspin.Enabled":          "media.sendspin",
 		"AirPlay.Enabled":           "media.airplay",
 		"AirPlay.Audio":             "media.airplay_audio_mode",
+		"Screen.VideoBacklight":     "screen.video.backlight",
+		"Screen.VideoMode":          "screen.video.auto",
 		"Screen.Backlight":          "screen.backlight",
 		"Screen.Mode":               "screen.auto",
 		"Screen.Theme":              "screen.theme",

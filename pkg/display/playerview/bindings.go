@@ -24,7 +24,16 @@ type Player interface {
 type Lyrics interface {
 	Find(q lyrics.Query) lyrics.Sheet
 }
+
+// MediaVolume is the existing shared mixer, never a video-specific profile.
+type MediaVolume interface {
+	Level(schema.Stream) int
+	Set(schema.Stream, int)
+	Muted(schema.Stream) bool
+	Mute(schema.Stream, bool)
+}
 type Dependencies struct {
+	MediaVolume      MediaVolume
 	Player           Player
 	Lyrics           Lyrics
 	Shell            *shell.Shell

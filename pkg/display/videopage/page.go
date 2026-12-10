@@ -19,9 +19,18 @@ const (
 	spinAfter = 300 * time.Millisecond
 )
 
+type Brightness interface {
+	HoldVideo() func()
+	VideoBrightness() config.BrightnessProfile
+	SetVideoBrightness(int) error
+	SetVideoMode(config.ScreenMode) error
+}
+
 type Page struct {
-	options Dependencies
-	c       Controls
+	brightnessMu      sync.Mutex
+	brightnessRelease func()
+	options           Dependencies
+	c                 Controls
 
 	mu       sync.Mutex
 	picture  bool
@@ -119,6 +128,7 @@ func New(c Controls, o Dependencies) *Page {
 }
 
 func (p *Page) Close() {
+	p.releaseBrightness()
 	p.mu.Lock()
 	dismissed := p.hold != nil
 	p.mu.Unlock()
@@ -156,10 +166,12 @@ func (p *Page) SetPicture(on bool) {
 	p.mu.Lock()
 	p.picture = on
 	if on {
+		p.note = ""
 		p.loading = false
 	}
 	up := p.hold.Held()
 	p.mu.Unlock()
+	p.followBrightness()
 	p.redraw()
 	if on && !up {
 		p.Show()
@@ -200,6 +212,7 @@ func (p *Page) SetNote(note string) {
 		p.loading = false
 	}
 	p.mu.Unlock()
+	p.followBrightness()
 	p.redraw()
 }
 
@@ -231,6 +244,9 @@ func (p *Page) redraw() {
 }
 
 func (p *Page) Run(ctx context.Context) {
+	cancelBrightness := p.options.Shell.Changed.Listen(func(shell.Change) { p.followBrightness() })
+	defer cancelBrightness()
+	defer p.releaseBrightness()
 	p.Show()
 	defer func() {
 		p.mu.Lock()
@@ -262,6 +278,7 @@ func (p *Page) Show() {
 	p.mu.Lock()
 	p.hold = hold
 	p.mu.Unlock()
+	p.followBrightness()
 }
 
 var watched atomic.Int64
@@ -283,6 +300,10 @@ func breakKey(b *nowplaying.Break) string {
 
 func (p *Page) tick() {
 	now := p.controls().Now()
+	brightnessKey := ""
+	if b := p.Brightness(); b != nil {
+		brightnessKey = fmt.Sprint(b.VideoBrightness())
+	}
 	p.mu.Lock()
 	if p.picture && now.Playing && !now.Paused {
 		watched.Store(time.Now().UnixNano())
@@ -310,6 +331,7 @@ func (p *Page) tick() {
 		now.Can,
 		breakKey(now.Break),
 	)
+	key += brightnessKey
 	changed := key != p.drawn
 	p.drawn = key
 	p.mu.Unlock()
@@ -319,6 +341,35 @@ func (p *Page) tick() {
 }
 
 type Dependencies struct {
-	Shell *shell.Shell
-	Left  func()
+	Shell      *shell.Shell
+	Left       func()
+	Brightness Brightness
 }
+
+func (p *Page) followBrightness() {
+	p.brightnessMu.Lock()
+	defer p.brightnessMu.Unlock()
+	if p.options.Brightness == nil {
+		return
+	}
+	p.mu.Lock()
+	picture := p.picture && p.note == ""
+	p.mu.Unlock()
+	active := picture && p.options.Shell.Top() == p
+	if active && p.brightnessRelease == nil {
+		p.brightnessRelease = p.options.Brightness.HoldVideo()
+	}
+	if !active && p.brightnessRelease != nil {
+		p.brightnessRelease()
+		p.brightnessRelease = nil
+	}
+}
+func (p *Page) releaseBrightness() {
+	p.brightnessMu.Lock()
+	defer p.brightnessMu.Unlock()
+	if p.brightnessRelease != nil {
+		p.brightnessRelease()
+		p.brightnessRelease = nil
+	}
+}
+func (p *Page) Brightness() Brightness { return p.options.Brightness }

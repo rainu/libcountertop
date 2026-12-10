@@ -2,11 +2,14 @@ package playerview
 
 import (
 	"fmt"
+	"log/slog"
+	"math"
 	"strings"
 	"time"
 
 	gogui "github.com/go-gui-org/go-gui/gui"
 
+	"github.com/ygelfand/libcountertop/pkg/display/icons"
 	"github.com/ygelfand/libcountertop/pkg/display/ui"
 	videoplayer "github.com/ygelfand/libcountertop/pkg/display/videopage"
 	"github.com/ygelfand/libcountertop/pkg/display/widgets"
@@ -76,18 +79,48 @@ func (pv *Renderer) Video(w *gogui.Window, p *videoplayer.Page) gogui.View {
 	}
 	if look.Shown {
 		bottom := pv.railRoom()
+		side := videoRailWidth()
+		height := videoFaderHeight(vh)
+		ink := gogui.CurrentTheme().TextStyleDef
+		ink.Color = videoQuiet
+		rail := func(id string, content gogui.View) gogui.View {
+			cfg := gogui.ContainerCfg{
+				ID: id, Width: side, Sizing: gogui.FixedFit,
+				Padding: gogui.PaddingSmall,
+			}
+			if content != nil {
+				cfg.Content = []gogui.View{content}
+			}
+			return gogui.Column(cfg)
+		}
+		var controls []gogui.View
+		if brightness := p.Brightness(); brightness != nil {
+			controls = append(controls, rail("video-brightness-rail",
+				pv.videoBrightness(p, brightness, ink, height)))
+		} else {
+			controls = append(controls, rail("video-brightness-space", nil))
+		}
+		controls = append(controls, pv.videoBand(w, p, look))
+		if pv.options.MediaVolume != nil {
+			controls = append(controls, rail("video-volume-rail", pv.videoVolume(p, height)))
+		} else {
+			controls = append(controls, rail("video-volume-space", nil))
+		}
 		layers = append(layers, widgets.LeaveCorner(
 			pv.options.UI.Presses.Pressable, "video-back", widgets.CornerFloating, 1,
 			func() { pv.options.Shell.Remove(p) },
 		))
-		layers = append(layers, gogui.Column(gogui.ContainerCfg{
+		layers = append(layers, gogui.Row(gogui.ContainerCfg{
+			ID:          "video-controls",
 			Float:       true,
 			FloatAnchor: gogui.FloatBottomLeft,
 			FloatTieOff: gogui.FloatBottomLeft,
 			Width:       float32(vw),
 			Sizing:      gogui.FixedFit,
+			VAlign:      gogui.VAlignTop,
 			Padding:     gogui.Padding{Bottom: bottom},
-			Content:     []gogui.View{pv.videoBand(w, p, look)},
+			Color:       videoScrim,
+			Content:     controls,
 		}))
 	}
 	if look.Controls != nil {
@@ -311,6 +344,7 @@ func (pv *Renderer) videoBand(
 	rows := []gogui.View{
 		gogui.Row(
 			gogui.ContainerCfg{
+				ID:      "video-heading",
 				Sizing:  gogui.FillFit,
 				Padding: gogui.NoPadding,
 				Spacing: gogui.SpacingMedium,
@@ -349,7 +383,6 @@ func (pv *Renderer) videoBand(
 		Sizing:  gogui.FillFit,
 		Padding: gogui.PaddingLarge,
 		Spacing: gogui.SpacingMedium,
-		Color:   videoScrim,
 		Content: rows,
 		OnGesture: func(e gogui.EventCtx) {
 			if e.Event == nil {
@@ -378,7 +411,7 @@ func (pv *Renderer) videoNext(
 	bar := t.ScrollbarStyle
 	gutter := bar.Size + 2*bar.GapEdge
 	pad := t.Cfg.PaddingLarge
-	room := float32(vw) - pad.Left - pad.Right - gutter
+	room := float32(vw) - 2*videoRailWidth() - pad.Left - pad.Right - gutter
 	cardW := (room - gap*(nextColumns-1)) / nextColumns
 	cardH := cardW * 9 / 16
 	ink := t.TextStyleDef
@@ -638,4 +671,143 @@ func nonEmpty(ss ...string) []string {
 		}
 	}
 	return out
+}
+
+// Brightness sits at the left end of the shared bottom control band.
+// Use native vertical geometry: the device renderer does not rotate slider parts.
+// Its coordinate grows downward, so invert only the view value, not stored state.
+func (pv *Renderer) videoBrightness(
+	p *videoplayer.Page,
+	b videoplayer.Brightness,
+	ink gogui.TextStyle,
+	height float32,
+) gogui.View {
+	profile := b.VideoBrightness()
+	button := func(id, label string, act func()) gogui.View {
+		return pv.options.UI.Presses.Pressable(gogui.Row, gogui.ContainerCfg{
+			ID: id, Sizing: gogui.FixedFixed, Width: reach(), Height: reach(),
+			A11YLabel: say.T("screen.setting.video.backlight") + ": " + profile.Mode.Label(),
+			HAlign:    gogui.HAlignCenter, VAlign: gogui.VAlignMiddle, Padding: gogui.NoPadding,
+			Content: []gogui.View{gogui.Label(label, ink)},
+		}, func(e gogui.EventCtx) { p.Linger(); act(); e.Window.InvalidateLayout() })
+	}
+	glyph := "mdi:weather-sunny"
+	if profile.Mode == schema.ModeAuto {
+		glyph = "mdi:brightness-auto"
+	}
+	icon := gogui.CurrentTheme().TextStyleIconMedium
+	icon.Family = icons.Family
+	icon.Color, icon.Size = videoInk, reach()*0.65
+	if profile.Mode == schema.ModeAuto {
+		icon.Color = gogui.CurrentTheme().Cfg.ColorAccent
+	}
+	ink = icon
+	mode := button("video-brightness-mode", icons.Glyph(icons.Named(glyph)), func() {
+		mode := schema.ModeAuto
+		if b.VideoBrightness().Mode == schema.ModeAuto {
+			mode = schema.ModeManual
+		}
+		if err := b.SetVideoMode(mode); err != nil {
+			slog.Warn("saving video brightness mode failed", "err", err)
+		}
+	})
+	slider := pv.videoSlider(gogui.SliderCfg{
+		ID: "video-brightness", Sizing: gogui.FixedFixed, Width: reach(), Height: height,
+		Vertical: true, ColorLeft: gogui.CurrentTheme().Cfg.ColorInterior,
+		A11YCfg: gogui.A11YCfg{A11YLabel: say.T("screen.setting.video.backlight")},
+		Min:     0, Max: 100, Value: float32(100 - profile.Backlight),
+		OnChange: func(v float32, e gogui.EventCtx) {
+			p.Linger()
+			if err := b.SetVideoBrightness(100 - int(math.Round(float64(v)))); err != nil {
+				slog.Warn("saving video brightness failed", "err", err)
+			}
+			e.Window.InvalidateLayout()
+		},
+	})
+	return gogui.Column(gogui.ContainerCfg{
+		ID:      "video-brightness-controls",
+		Sizing:  gogui.FillFit,
+		HAlign:  gogui.HAlignCenter,
+		Padding: gogui.NoPadding,
+		Spacing: gogui.SpacingSmall,
+		VAlign:  gogui.VAlignMiddle,
+		Content: []gogui.View{
+			slider,
+			mode,
+		},
+	})
+}
+
+// videoVolume operates on the same media channel as hardware and other controls.
+func (pv *Renderer) videoVolume(p *videoplayer.Page, height float32) gogui.View {
+	v := pv.options.MediaVolume
+	glyph := "mdi:volume-high"
+	if v.Muted(schema.StreamMedia) {
+		glyph = "mdi:volume-off"
+	}
+	ink := gogui.CurrentTheme().TextStyleIconMedium
+	ink.Family, ink.Color, ink.Size = icons.Family, videoInk, reach()*0.65
+	button := pv.options.UI.Presses.Pressable(gogui.Column, gogui.ContainerCfg{
+		ID:        "video-volume-mute",
+		Width:     reach(),
+		Height:    reach(),
+		Sizing:    gogui.FixedFixed,
+		A11YLabel: schema.StreamMedia.Label(),
+		HAlign:    gogui.HAlignCenter,
+		VAlign:    gogui.VAlignMiddle,
+		Padding:   gogui.NoPadding,
+		Content:   []gogui.View{gogui.Label(icons.Glyph(icons.Named(glyph)), ink)},
+	}, func(e gogui.EventCtx) {
+		v.Mute(schema.StreamMedia, !v.Muted(schema.StreamMedia))
+		p.Linger()
+		e.Window.InvalidateLayout()
+	})
+	slider := pv.videoSlider(gogui.SliderCfg{
+		ID: "video-volume", Sizing: gogui.FixedFixed, Width: reach(), Height: height,
+		Vertical: true, ColorLeft: gogui.CurrentTheme().Cfg.ColorInterior,
+		A11YCfg: gogui.A11YCfg{A11YLabel: schema.StreamMedia.Label()},
+		Min:     0, Max: 100, Value: float32(100 - v.Level(schema.StreamMedia)),
+		OnChange: func(value float32, e gogui.EventCtx) {
+			v.Mute(schema.StreamMedia, false)
+			v.Set(schema.StreamMedia, 100-int(math.Round(float64(value))))
+			p.Linger()
+			e.Window.InvalidateLayout()
+		},
+	})
+	return gogui.Column(gogui.ContainerCfg{
+		ID: "video-volume-controls", Sizing: gogui.FillFit, HAlign: gogui.HAlignCenter,
+		Padding: gogui.NoPadding, Spacing: gogui.SpacingSmall,
+		Content: []gogui.View{
+			slider,
+			button,
+		},
+	})
+}
+
+// Keep the faders compact: they accompany the title, seek and transport controls,
+// rather than covering the sides of the picture from top to bottom.
+func videoFaderHeight(height int) float32 { return min(float32(height)*0.3, reach()*6) }
+
+func videoRailWidth() float32 { return reach() + 2*gogui.CurrentTheme().Cfg.PaddingSmall.Left }
+
+// The device touch adapter can release the stock mouse lock when a pan starts.
+// Keep the touch pan owned by the fader and map it over the same native track.
+func (pv *Renderer) videoSlider(cfg gogui.SliderCfg) gogui.View {
+	cfg.Color = gogui.CurrentTheme().Cfg.ColorAccent
+	cfg.ColorThumb = videoInk
+	cfg.Size, cfg.ThumbSize = reach()*0.3, reach()*0.65
+	return gogui.Column(gogui.ContainerCfg{
+		Width: cfg.Width, Height: cfg.Height, Sizing: gogui.FixedFixed,
+		Padding: gogui.NoPadding, Content: []gogui.View{pv.kit.Slider(cfg)},
+		OnGesture: func(e gogui.EventCtx) {
+			ev := e.Event
+			if ev == nil || e.Layout == nil ||
+				(ev.GestureType != gogui.GesturePan && ev.GestureType != gogui.GestureSwipe) {
+				return
+			}
+			value := min(max((ev.CentroidY-e.Layout.Shape.Y)/cfg.Height, 0), 1) * 100
+			cfg.OnChange(value, e)
+			e.Consume()
+		},
+	})
 }

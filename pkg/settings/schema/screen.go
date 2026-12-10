@@ -19,14 +19,21 @@ func (m TouchMarks) Shown() bool { return m == TouchesDots || m == TouchesDetail
 
 func TouchModes() []TouchMarks { return []TouchMarks{TouchesOff, TouchesDots, TouchesDetails} }
 
+type BrightnessProfile struct {
+	Backlight int
+	Mode      ScreenMode
+}
+
 type Screen struct {
-	Backlight int        `json:"backlight"`
-	Mode      ScreenMode `json:"mode"`
-	Theme     string     `json:"theme"`
-	Style     string     `json:"style"`
-	Font      Font       `json:"font,omitempty"`
-	Size      string     `json:"size"`
-	Hours     HourFormat `json:"hours"`
+	VideoBacklight int        `json:"video_backlight"`
+	VideoMode      ScreenMode `json:"video_mode"`
+	Backlight      int        `json:"backlight"`
+	Mode           ScreenMode `json:"mode"`
+	Theme          string     `json:"theme"`
+	Style          string     `json:"style"`
+	Font           Font       `json:"font,omitempty"`
+	Size           string     `json:"size"`
+	Hours          HourFormat `json:"hours"`
 
 	Keyboard KeyboardSize `json:"keyboard"`
 
@@ -61,18 +68,20 @@ const (
 
 func DefaultScreen() Screen {
 	return Screen{
-		Backlight: DefaultBacklight,
-		Mode:      DefaultScreenMode,
-		Theme:     theme.Follow,
-		Hours:     DefaultHourFormat,
-		Keyboard:  KeyboardCompact,
-		Drawer:    DefaultEdge,
-		DockHide:  DelayNever,
-		Volume:    DefaultEdge,
-		Alert:     DefaultAlertStyle,
-		Timer:     DefaultTimerStyle,
-		Marks:     DefaultMarks,
-		Touches:   TouchesOff,
+		VideoBacklight: DefaultBacklight,
+		VideoMode:      DefaultScreenMode,
+		Backlight:      DefaultBacklight,
+		Mode:           DefaultScreenMode,
+		Theme:          theme.Follow,
+		Hours:          DefaultHourFormat,
+		Keyboard:       KeyboardCompact,
+		Drawer:         DefaultEdge,
+		DockHide:       DelayNever,
+		Volume:         DefaultEdge,
+		Alert:          DefaultAlertStyle,
+		Timer:          DefaultTimerStyle,
+		Marks:          DefaultMarks,
+		Touches:        TouchesOff,
 	}
 }
 
