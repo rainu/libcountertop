@@ -321,7 +321,7 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 					brightnessTop < headingY-reach() || brightnessTop > headingY+reach() ||
 					bandX <= x0 || bandX >= vx0 || bandY < float32(size.h)*0.3 {
 					t.Fatalf(
-						"bottom band: volume=%v icon=%v brightness=%v icon=%v band=(%v,%v) top=%v heading=%v found=%v",
+						"band: volume=%v icon=%v brightness=%v icon=%v band=(%v,%v) top=%v heading=%v found=%v",
 						vy0, muteY, y0, modeY, bandX, bandY, brightnessTop, headingY, headingOK)
 				}
 				click(muteID, 0, false)
