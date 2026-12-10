@@ -692,7 +692,7 @@ func (pv *Renderer) videoBrightness(
 	}
 	icon := gogui.CurrentTheme().TextStyleIconMedium
 	icon.Family = icons.Family
-	icon.Color = videoInk
+	icon.Color, icon.Size = videoInk, reach()*0.65
 	if profile.Mode == schema.ModeAuto {
 		icon.Color = gogui.CurrentTheme().Cfg.ColorAccent
 	}
@@ -706,7 +706,7 @@ func (pv *Renderer) videoBrightness(
 			slog.Warn("saving video brightness mode failed", "err", err)
 		}
 	})
-	slider := pv.kit.Slider(gogui.SliderCfg{
+	slider := pv.videoSlider(gogui.SliderCfg{
 		ID: "video-brightness", Sizing: gogui.FixedFixed, Width: reach(), Height: height,
 		Vertical: true, ColorLeft: gogui.CurrentTheme().Cfg.ColorInterior,
 		A11YCfg: gogui.A11YCfg{A11YLabel: say.T("screen.setting.video.backlight")},
@@ -741,7 +741,7 @@ func (pv *Renderer) videoVolume(p *videoplayer.Page, height float32) gogui.View 
 		glyph = "mdi:volume-off"
 	}
 	ink := gogui.CurrentTheme().TextStyleIconMedium
-	ink.Family, ink.Color = icons.Family, videoInk
+	ink.Family, ink.Color, ink.Size = icons.Family, videoInk, reach()*0.65
 	button := pv.options.UI.Presses.Pressable(gogui.Column, gogui.ContainerCfg{
 		ID:        "video-volume-mute",
 		Width:     reach(),
@@ -757,7 +757,7 @@ func (pv *Renderer) videoVolume(p *videoplayer.Page, height float32) gogui.View 
 		p.Linger()
 		e.Window.InvalidateLayout()
 	})
-	slider := pv.kit.Slider(gogui.SliderCfg{
+	slider := pv.videoSlider(gogui.SliderCfg{
 		ID: "video-volume", Sizing: gogui.FixedFixed, Width: reach(), Height: height,
 		Vertical: true, ColorLeft: gogui.CurrentTheme().Cfg.ColorInterior,
 		A11YCfg: gogui.A11YCfg{A11YLabel: schema.StreamMedia.Label()},
@@ -780,3 +780,25 @@ func (pv *Renderer) videoVolume(p *videoplayer.Page, height float32) gogui.View 
 }
 
 func videoRailWidth() float32 { return reach() + 2*gogui.CurrentTheme().Cfg.PaddingSmall.Left }
+
+// The device touch adapter can release the stock mouse lock when a pan starts.
+// Keep the touch pan owned by the fader and map it over the same native track.
+func (pv *Renderer) videoSlider(cfg gogui.SliderCfg) gogui.View {
+	cfg.Color = gogui.CurrentTheme().Cfg.ColorAccent
+	cfg.ColorThumb = videoInk
+	cfg.Size, cfg.ThumbSize = reach()*0.3, reach()*0.65
+	return gogui.Column(gogui.ContainerCfg{
+		Width: cfg.Width, Height: cfg.Height, Sizing: gogui.FixedFixed,
+		Padding: gogui.NoPadding, Content: []gogui.View{pv.kit.Slider(cfg)},
+		OnGesture: func(e gogui.EventCtx) {
+			ev := e.Event
+			if ev == nil || e.Layout == nil ||
+				(ev.GestureType != gogui.GesturePan && ev.GestureType != gogui.GestureSwipe) {
+				return
+			}
+			value := min(max((ev.CentroidY-e.Layout.Shape.Y)/cfg.Height, 0), 1) * 100
+			cfg.OnChange(value, e)
+			e.Consume()
+		},
+	})
+}

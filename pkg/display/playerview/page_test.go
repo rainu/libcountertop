@@ -328,6 +328,41 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 				if mixer.Level(schema.StreamVoice) != 43 || mixer.Muted(schema.StreamVoice) {
 					t.Fatal("media rail changed voice")
 				}
+				// Exercise actual finger events with a frame between moves,
+				// not only the mouse-click compatibility path.
+				finger := func(kind gogui.EventType, x, y float32) {
+					w.EventFn(&gogui.Event{Type: kind, NumTouches: 1,
+						Touches: [8]gogui.TouchPoint{{
+							Identifier: 42, PosX: x, PosY: y,
+							ToolType: gogui.TouchToolFinger, Changed: true,
+						}},
+					})
+					w.FrameFn()
+					if _, err := renderer.Render(w); err != nil {
+						t.Fatal(err)
+					}
+				}
+				drag := func(id string) {
+					t.Helper()
+					length := min(float32(size.h)*0.35, reach()*5)
+					x, y, ok := w.LocalToWindow(id, reach()/2, length*0.8)
+					if !ok {
+						t.Fatal("missing native touch fader")
+					}
+					finger(gogui.EventTouchesBegan, x, y)
+					for i := 1; i <= 8; i++ {
+						finger(gogui.EventTouchesMoved, x, y-length*0.6*float32(i)/8)
+					}
+					finger(gogui.EventTouchesEnded, x, y-length*0.6)
+				}
+				drag(volumeID)
+				if mixer.Level(schema.StreamMedia) < 60 {
+					t.Fatal("finger pan did not raise media level")
+				}
+				drag(id)
+				if brightness.VideoBrightness().Backlight < 60 {
+					t.Fatal("finger pan did not raise brightness")
+				}
 				modeID := "video:video-brightness-rail:video-brightness-controls:video-brightness-mode"
 				click(modeID, 0, false)
 				if brightness.VideoBrightness().Mode != schema.ModeAuto {
