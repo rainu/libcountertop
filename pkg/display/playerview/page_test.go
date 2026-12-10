@@ -322,7 +322,16 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 					bandX <= x0 || bandX >= vx0 || bandY < float32(size.h)*0.3 {
 					t.Fatalf(
 						"band: volume=%v icon=%v brightness=%v icon=%v band=(%v,%v) top=%v heading=%v found=%v",
-						vy0, muteY, y0, modeY, bandX, bandY, brightnessTop, headingY, headingOK)
+						vy0,
+						muteY,
+						y0,
+						modeY,
+						bandX,
+						bandY,
+						brightnessTop,
+						headingY,
+						headingOK,
+					)
 				}
 				click(muteID, 0, false)
 				if !mixer.Muted(schema.StreamMedia) || mixer.Level(schema.StreamMedia) != 70 {
