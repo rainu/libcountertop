@@ -222,7 +222,7 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 				// device backend does not rotate rectangle slider parts. Assert
 				// the emitted tracks themselves are tall, thin side rectangles.
 				tracks := 0
-				railHeight := min(float32(size.h)*0.35, reach()*5)
+				railHeight := videoFaderHeight(size.h)
 				for _, cmd := range w.Renderers() {
 					side := cmd.X < videoRailWidth() || cmd.X > float32(size.w)-videoRailWidth()
 					if side && cmd.W > 0 && cmd.W < reach() && cmd.H > railHeight*0.7 {
@@ -232,9 +232,9 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 				if tracks < 2 {
 					t.Fatalf("want two native vertical track rectangles, got %d", tracks)
 				}
-				id := "video:video-brightness-rail:video-brightness-controls:video-brightness"
-				x0, y0, ok := w.LocalToWindow(id, reach()/2, 200)
-				x1, y1, endOK := w.LocalToWindow(id, reach()/2, 100)
+				id := "video:video-controls:video-brightness-rail:video-brightness-controls:video-brightness"
+				x0, y0, ok := w.LocalToWindow(id, reach()/2, railHeight*0.8)
+				x1, y1, endOK := w.LocalToWindow(id, reach()/2, railHeight*0.2)
 				if !ok || !endOK || x0 != x1 || y1 >= y0 {
 					t.Fatalf("brightness must rise vertically: (%v,%v) -> (%v,%v), found=%v/%v",
 						x0, y0, x1, y1, ok, endOK)
@@ -244,7 +244,7 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 					t.Fatalf("brightness outside right side: (%v,%v) -> (%v,%v)", x0, y0, x1, y1)
 				}
 				for _, at := range []float32{0.25, 0.75} {
-					length := min(float32(size.h)*0.35, reach()*5)
+					length := videoFaderHeight(size.h)
 					x, y, found := w.LocalToWindow(id, reach()/2, length*(1-at))
 					if !found {
 						t.Fatal("slider disappeared")
@@ -270,12 +270,12 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 					}
 				}
 
-				volumeID := "video:video-volume-rail:video-volume-controls:video-volume"
+				volumeID := "video:video-controls:video-volume-rail:video-volume-controls:video-volume"
 				click := func(id string, at float32, slider bool) {
 					t.Helper()
 					x, y, found := w.LocalToWindow(id, reach()/2, reach()/2)
 					if slider {
-						length := min(float32(size.h)*0.35, reach()*5)
+						length := videoFaderHeight(size.h)
 						x, y, found = w.LocalToWindow(id, reach()/2, length*(1-at))
 					}
 					if !found {
@@ -297,12 +297,26 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				vx0, vy0, found := w.LocalToWindow(volumeID, reach()/2, 200)
-				vx1, vy1, foundEnd := w.LocalToWindow(volumeID, reach()/2, 100)
+				vx0, vy0, found := w.LocalToWindow(volumeID, reach()/2, railHeight*0.8)
+				vx1, vy1, foundEnd := w.LocalToWindow(volumeID, reach()/2, railHeight*0.2)
 				if !found || !foundEnd || vx0 != vx1 || vy1 >= vy0 || vx0 >= float32(size.w)/2 {
 					t.Fatalf("media rail not vertical on left: %v,%v -> %v,%v", vx0, vy0, vx1, vy1)
 				}
-				muteID := "video:video-volume-rail:video-volume-controls:video-volume-mute"
+				muteID := "video:video-controls:video-volume-rail:video-volume-controls:video-volume-mute"
+				// Both faders share the bottom band with the title/seek controls;
+				// their icon buttons sit below the tracks, not above the picture.
+				modeID := "video:video-controls:video-brightness-rail:video-brightness-controls:" +
+					"video-brightness-mode"
+				_, muteY, muteOK := w.LocalToWindow(muteID, 0, 0)
+				_, modeY, modeOK := w.LocalToWindow(modeID, 0, 0)
+				bandX, bandY, bandOK := w.LocalToWindow("video:video-controls:video-band", 0, 0)
+				if !muteOK || !modeOK || !bandOK || muteY <= vy0 || modeY <= y0 ||
+					muteY != modeY || y1 < float32(size.h)*0.5 || vy1 < float32(size.h)*0.5 ||
+					bandX <= vx0 || bandX >= x0 || bandY < float32(size.h)*0.3 {
+					t.Fatalf(
+						"bottom band: volume=%v icon=%v brightness=%v icon=%v band=(%v,%v)",
+						vy0, muteY, y0, modeY, bandX, bandY)
+				}
 				click(muteID, 0, false)
 				if !mixer.Muted(schema.StreamMedia) || mixer.Level(schema.StreamMedia) != 70 {
 					t.Fatal("mute lost media level")
@@ -344,7 +358,7 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 				}
 				drag := func(id string) {
 					t.Helper()
-					length := min(float32(size.h)*0.35, reach()*5)
+					length := videoFaderHeight(size.h)
 					x, y, ok := w.LocalToWindow(id, reach()/2, length*0.8)
 					if !ok {
 						t.Fatal("missing native touch fader")
@@ -363,7 +377,6 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 				if brightness.VideoBrightness().Backlight < 60 {
 					t.Fatal("finger pan did not raise brightness")
 				}
-				modeID := "video:video-brightness-rail:video-brightness-controls:video-brightness-mode"
 				click(modeID, 0, false)
 				if brightness.VideoBrightness().Mode != schema.ModeAuto {
 					t.Fatal("sun did not enable auto")

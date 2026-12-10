@@ -80,42 +80,47 @@ func (pv *Renderer) Video(w *gogui.Window, p *videoplayer.Page) gogui.View {
 	if look.Shown {
 		bottom := pv.railRoom()
 		side := videoRailWidth()
-		height := min(float32(vh)*0.35, reach()*5)
-		bandWidth := float32(vw) - 2*side
+		height := videoFaderHeight(vh)
 		ink := gogui.CurrentTheme().TextStyleDef
 		ink.Color = videoQuiet
-		rail := func(id string, right bool, content gogui.View) gogui.View {
-			anchor := gogui.FloatTopLeft
-			if right {
-				anchor = gogui.FloatTopRight
+		rail := func(id string, content gogui.View) gogui.View {
+			cfg := gogui.ContainerCfg{
+				ID: id, Width: side, Sizing: gogui.FixedFit,
+				Padding: gogui.PaddingSmall,
 			}
-			return gogui.Column(gogui.ContainerCfg{
-				ID: id, Float: true, FloatAnchor: anchor, FloatTieOff: anchor,
-				FloatOffsetY: reach() * 2, Width: side, Sizing: gogui.FixedFit,
-				Padding: gogui.PaddingSmall, Color: videoScrim, Radius: gogui.RadiusMedium,
-				Content: []gogui.View{content},
-			})
+			if content != nil {
+				cfg.Content = []gogui.View{content}
+			}
+			return gogui.Column(cfg)
 		}
-		if brightness := p.Brightness(); brightness != nil {
-			layers = append(layers, rail("video-brightness-rail", true,
-				pv.videoBrightness(p, brightness, ink, height)))
-		}
+		var controls []gogui.View
 		if pv.options.MediaVolume != nil {
-			layers = append(layers, rail("video-volume-rail", false, pv.videoVolume(p, height)))
+			controls = append(controls, rail("video-volume-rail", pv.videoVolume(p, height)))
+		} else {
+			controls = append(controls, rail("video-volume-space", nil))
+		}
+		controls = append(controls, pv.videoBand(w, p, look))
+		if brightness := p.Brightness(); brightness != nil {
+			controls = append(controls, rail("video-brightness-rail",
+				pv.videoBrightness(p, brightness, ink, height)))
+		} else {
+			controls = append(controls, rail("video-brightness-space", nil))
 		}
 		layers = append(layers, widgets.LeaveCorner(
 			pv.options.UI.Presses.Pressable, "video-back", widgets.CornerFloating, 1,
 			func() { pv.options.Shell.Remove(p) },
 		))
-		layers = append(layers, gogui.Column(gogui.ContainerCfg{
-			Float:        true,
-			FloatAnchor:  gogui.FloatBottomLeft,
-			FloatTieOff:  gogui.FloatBottomLeft,
-			Width:        bandWidth,
-			FloatOffsetX: side,
-			Sizing:       gogui.FixedFit,
-			Padding:      gogui.Padding{Bottom: bottom},
-			Content:      []gogui.View{pv.videoBand(w, p, look)},
+		layers = append(layers, gogui.Row(gogui.ContainerCfg{
+			ID:          "video-controls",
+			Float:       true,
+			FloatAnchor: gogui.FloatBottomLeft,
+			FloatTieOff: gogui.FloatBottomLeft,
+			Width:       float32(vw),
+			Sizing:      gogui.FixedFit,
+			VAlign:      gogui.VAlignBottom,
+			Padding:     gogui.Padding{Bottom: bottom},
+			Color:       videoScrim,
+			Content:     controls,
 		}))
 	}
 	if look.Controls != nil {
@@ -377,7 +382,6 @@ func (pv *Renderer) videoBand(
 		Sizing:  gogui.FillFit,
 		Padding: gogui.PaddingLarge,
 		Spacing: gogui.SpacingMedium,
-		Color:   videoScrim,
 		Content: rows,
 		OnGesture: func(e gogui.EventCtx) {
 			if e.Event == nil {
@@ -668,7 +672,7 @@ func nonEmpty(ss ...string) []string {
 	return out
 }
 
-// Brightness is a transient right-side rail, separate from the seek controls.
+// Brightness sits at the right end of the shared bottom control band.
 // Use native vertical geometry: the device renderer does not rotate slider parts.
 // Its coordinate grows downward, so invert only the view value, not stored state.
 func (pv *Renderer) videoBrightness(
@@ -727,8 +731,8 @@ func (pv *Renderer) videoBrightness(
 		Spacing: gogui.SpacingSmall,
 		VAlign:  gogui.VAlignMiddle,
 		Content: []gogui.View{
-			mode,
 			slider,
+			mode,
 		},
 	})
 }
@@ -773,11 +777,15 @@ func (pv *Renderer) videoVolume(p *videoplayer.Page, height float32) gogui.View 
 		ID: "video-volume-controls", Sizing: gogui.FillFit, HAlign: gogui.HAlignCenter,
 		Padding: gogui.NoPadding, Spacing: gogui.SpacingSmall,
 		Content: []gogui.View{
-			button,
 			slider,
+			button,
 		},
 	})
 }
+
+// Keep the faders compact: they accompany the title, seek and transport controls,
+// rather than covering the sides of the picture from top to bottom.
+func videoFaderHeight(height int) float32 { return min(float32(height)*0.2, reach()*3) }
 
 func videoRailWidth() float32 { return reach() + 2*gogui.CurrentTheme().Cfg.PaddingSmall.Left }
 
