@@ -239,9 +239,9 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 					t.Fatalf("brightness must rise vertically: (%v,%v) -> (%v,%v), found=%v/%v",
 						x0, y0, x1, y1, ok, endOK)
 				}
-				if x0 <= float32(size.w)/2 || x0 >= float32(size.w) ||
+				if x0 >= float32(size.w)/2 || x0 <= 0 ||
 					y1 < 0 || y0 > float32(size.h) {
-					t.Fatalf("brightness outside right side: (%v,%v) -> (%v,%v)", x0, y0, x1, y1)
+					t.Fatalf("brightness outside left side: (%v,%v) -> (%v,%v)", x0, y0, x1, y1)
 				}
 				for _, at := range []float32{0.25, 0.75} {
 					length := videoFaderHeight(size.h)
@@ -299,23 +299,30 @@ func TestVideoBrightnessControlsRenderBothOrientationsAndModes(t *testing.T) {
 				}
 				vx0, vy0, found := w.LocalToWindow(volumeID, reach()/2, railHeight*0.8)
 				vx1, vy1, foundEnd := w.LocalToWindow(volumeID, reach()/2, railHeight*0.2)
-				if !found || !foundEnd || vx0 != vx1 || vy1 >= vy0 || vx0 >= float32(size.w)/2 {
-					t.Fatalf("media rail not vertical on left: %v,%v -> %v,%v", vx0, vy0, vx1, vy1)
+				if !found || !foundEnd || vx0 != vx1 || vy1 >= vy0 || vx0 <= float32(size.w)/2 {
+					t.Fatalf("media rail not vertical on right: %v,%v -> %v,%v", vx0, vy0, vx1, vy1)
 				}
 				muteID := "video:video-controls:video-volume-rail:video-volume-controls:video-volume-mute"
 				// Both faders share the bottom band with the title/seek controls;
 				// their icon buttons sit below the tracks, not above the picture.
 				modeID := "video:video-controls:video-brightness-rail:video-brightness-controls:" +
 					"video-brightness-mode"
+				_, brightnessTop, _ := w.LocalToWindow(id, 0, 0)
+				_, volumeTop, _ := w.LocalToWindow(volumeID, 0, 0)
 				_, muteY, muteOK := w.LocalToWindow(muteID, 0, 0)
 				_, modeY, modeOK := w.LocalToWindow(modeID, 0, 0)
 				bandX, bandY, bandOK := w.LocalToWindow("video:video-controls:video-band", 0, 0)
-				if !muteOK || !modeOK || !bandOK || muteY <= vy0 || modeY <= y0 ||
-					muteY != modeY || y1 < float32(size.h)*0.5 || vy1 < float32(size.h)*0.5 ||
-					bandX <= vx0 || bandX >= x0 || bandY < float32(size.h)*0.3 {
+				_, headingY, headingOK := w.LocalToWindow(
+					"video:video-controls:video-band:video-heading", 0, 0)
+				if !muteOK || !modeOK || !bandOK || !headingOK || muteY <= vy0 || modeY <= y0 ||
+					muteY != modeY || brightnessTop != volumeTop ||
+					railHeight < min(float32(size.h)*0.25, reach()*4.5) ||
+					y1 < float32(size.h)*0.5 || vy1 < float32(size.h)*0.5 ||
+					brightnessTop < headingY-reach() || brightnessTop > headingY+reach() ||
+					bandX <= x0 || bandX >= vx0 || bandY < float32(size.h)*0.3 {
 					t.Fatalf(
-						"bottom band: volume=%v icon=%v brightness=%v icon=%v band=(%v,%v)",
-						vy0, muteY, y0, modeY, bandX, bandY)
+						"bottom band: volume=%v icon=%v brightness=%v icon=%v band=(%v,%v) top=%v heading=%v found=%v",
+						vy0, muteY, y0, modeY, bandX, bandY, brightnessTop, headingY, headingOK)
 				}
 				click(muteID, 0, false)
 				if !mixer.Muted(schema.StreamMedia) || mixer.Level(schema.StreamMedia) != 70 {

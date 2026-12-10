@@ -94,17 +94,17 @@ func (pv *Renderer) Video(w *gogui.Window, p *videoplayer.Page) gogui.View {
 			return gogui.Column(cfg)
 		}
 		var controls []gogui.View
-		if pv.options.MediaVolume != nil {
-			controls = append(controls, rail("video-volume-rail", pv.videoVolume(p, height)))
-		} else {
-			controls = append(controls, rail("video-volume-space", nil))
-		}
-		controls = append(controls, pv.videoBand(w, p, look))
 		if brightness := p.Brightness(); brightness != nil {
 			controls = append(controls, rail("video-brightness-rail",
 				pv.videoBrightness(p, brightness, ink, height)))
 		} else {
 			controls = append(controls, rail("video-brightness-space", nil))
+		}
+		controls = append(controls, pv.videoBand(w, p, look))
+		if pv.options.MediaVolume != nil {
+			controls = append(controls, rail("video-volume-rail", pv.videoVolume(p, height)))
+		} else {
+			controls = append(controls, rail("video-volume-space", nil))
 		}
 		layers = append(layers, widgets.LeaveCorner(
 			pv.options.UI.Presses.Pressable, "video-back", widgets.CornerFloating, 1,
@@ -117,7 +117,7 @@ func (pv *Renderer) Video(w *gogui.Window, p *videoplayer.Page) gogui.View {
 			FloatTieOff: gogui.FloatBottomLeft,
 			Width:       float32(vw),
 			Sizing:      gogui.FixedFit,
-			VAlign:      gogui.VAlignBottom,
+			VAlign:      gogui.VAlignTop,
 			Padding:     gogui.Padding{Bottom: bottom},
 			Color:       videoScrim,
 			Content:     controls,
@@ -344,6 +344,7 @@ func (pv *Renderer) videoBand(
 	rows := []gogui.View{
 		gogui.Row(
 			gogui.ContainerCfg{
+				ID:      "video-heading",
 				Sizing:  gogui.FillFit,
 				Padding: gogui.NoPadding,
 				Spacing: gogui.SpacingMedium,
@@ -672,7 +673,7 @@ func nonEmpty(ss ...string) []string {
 	return out
 }
 
-// Brightness sits at the right end of the shared bottom control band.
+// Brightness sits at the left end of the shared bottom control band.
 // Use native vertical geometry: the device renderer does not rotate slider parts.
 // Its coordinate grows downward, so invert only the view value, not stored state.
 func (pv *Renderer) videoBrightness(
@@ -785,7 +786,7 @@ func (pv *Renderer) videoVolume(p *videoplayer.Page, height float32) gogui.View 
 
 // Keep the faders compact: they accompany the title, seek and transport controls,
 // rather than covering the sides of the picture from top to bottom.
-func videoFaderHeight(height int) float32 { return min(float32(height)*0.2, reach()*3) }
+func videoFaderHeight(height int) float32 { return min(float32(height)*0.3, reach()*6) }
 
 func videoRailWidth() float32 { return reach() + 2*gogui.CurrentTheme().Cfg.PaddingSmall.Left }
 
