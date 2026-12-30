@@ -56,7 +56,7 @@ func dial(marks numerals, seconds bool) View {
 					dc.FilledPolygon(blade(cx, cy, d*0.465, d*0.49, d*0.006, d*0.006, deg), muted)
 				}
 
-				num := Lettering(glyph.TypefaceBold, d*marks.size, ink.Text)
+				num := r.lettering(glyph.TypefaceBold, d*marks.size, ink.Text, ink)
 				nh := dc.FontHeight(num)
 				step := 360 / float64(len(marks.text))
 				for i, label := range marks.text {
@@ -152,7 +152,7 @@ func dialCanvas(
 		Height:  bh,
 		Version: canvasVersion(box, r, ink, seconds),
 		OnDraw: func(dc *gogui.DrawContext) {
-			date := Lettering(glyph.TypefaceRegular, d*0.075, ink.Muted)
+			date := r.lettering(glyph.TypefaceRegular, d*0.075, ink.Muted, ink)
 			dateH, under := float32(0), float32(0)
 			if r.Dated() {
 				dateH, under = dc.FontHeight(date), d*0.10

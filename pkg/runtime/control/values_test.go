@@ -4,6 +4,8 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+
+	"github.com/ygelfand/libcountertop/pkg/android/logd"
 )
 
 type face string
@@ -97,14 +99,17 @@ func TestMapReadsThroughTheView(t *testing.T) {
 }
 
 func TestLogLevelChangesTheThreshold(t *testing.T) {
-	var v slog.LevelVar
-	if got, err := LogLevel(&v, []string{"debug"}); err != nil || got != "debug" {
+	v := logd.NewLog("test")
+	if got, err := LogLevel(v, []string{"debug"}); err != nil || got != "debug" {
 		t.Fatalf("debug: %q, %v", got, err)
 	}
-	if got, _ := LogLevel(&v, nil); got != "debug" {
+	if got, _ := LogLevel(v, nil); got != "debug" {
 		t.Errorf("reads back as %q", got)
 	}
-	if _, err := LogLevel(&v, []string{"loud"}); err == nil {
+	if v.Level.Level() != slog.LevelDebug {
+		t.Errorf("threshold is %v", v.Level.Level())
+	}
+	if _, err := LogLevel(v, []string{"loud"}); err == nil {
 		t.Error("loud was accepted as a level")
 	}
 }

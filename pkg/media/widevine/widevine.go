@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"sync/atomic"
 	"time"
@@ -20,6 +21,7 @@ const (
 	provisionFor = 30 * time.Second
 	drmWait      = 30 * time.Second
 	drmRetry     = 2 * time.Second
+	clockWait    = 30 * time.Second
 )
 
 var probe = []byte{
@@ -33,6 +35,11 @@ type Network interface {
 	Wait(ctx context.Context) bool
 }
 
+type Clock interface {
+	Valid() bool
+	WaitSet(ctx context.Context, most time.Duration) bool
+}
+
 type Level string
 
 const (
@@ -43,12 +50,18 @@ const (
 type Provisioner struct {
 	helper  func() *surface.Client
 	network Network
+	clock   Clock
 	floor   Level
 	boot    atomic.Pointer[startup.Progress]
 }
 
-func New(helper func() *surface.Client, network Network, floor Level) *Provisioner {
-	return &Provisioner{helper: helper, network: network, floor: floor}
+func New(
+	helper func() *surface.Client,
+	network Network,
+	clock Clock,
+	floor Level,
+) *Provisioner {
+	return &Provisioner{helper: helper, network: network, clock: clock, floor: floor}
 }
 
 func (d *Provisioner) Name() string { return "drm" }
@@ -112,6 +125,9 @@ func (d *Provisioner) bring(ctx context.Context) startup.Progress {
 	if !d.network.Wait(ctx) {
 		return startup.Progress{Failed: true, Doing: "no network"}
 	}
+	if !d.waitClock(ctx) {
+		return startup.Progress{Failed: true, Doing: "clock not set"}
+	}
 	d.set(startup.Progress{Doing: "provisioning"})
 	if err := provision(ctx, c); err != nil {
 		slog.Warn("widevine provisioning failed", "err", err)
@@ -119,6 +135,19 @@ func (d *Provisioner) bring(ctx context.Context) startup.Progress {
 	}
 	slog.Info("widevine provisioned")
 	return startup.Progress{Done: true, Doing: "provisioned"}
+}
+
+func (d *Provisioner) waitClock(ctx context.Context) bool {
+	if d.clock.Valid() {
+		return true
+	}
+	d.set(startup.Progress{Doing: "waiting for the clock"})
+	if d.clock.WaitSet(ctx, clockWait) {
+		return true
+	}
+	slog.Warn("widevine provisioning is waiting for the clock", "waited", clockWait)
+	d.set(startup.Progress{Failed: true, Doing: "clock not set"})
+	return d.clock.WaitSet(ctx, math.MaxInt64)
 }
 
 func provisioned(c *surface.Client) (string, bool, error) {

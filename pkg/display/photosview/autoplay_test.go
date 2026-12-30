@@ -302,3 +302,5 @@ func TestStaleVideoCardCannotPlayAnEntryAfterTheFrameAdvanced(t *testing.T) {
 		t.Fatal("stale card started a video over a later image")
 	}
 }
+
+func (s *autoplaySource) Empty() bool { return len(s.pictures) == 0 }

@@ -39,6 +39,43 @@ func TestFailedCallSettingPublishesSavedValue(t *testing.T) {
 	}
 }
 
+func TestKioskCallsAlwaysHaveAKey(t *testing.T) {
+	settings := &callSettings{value: schema.DefaultCall()}
+	c := New(Dependencies{Settings: settings})
+	t.Cleanup(c.Close)
+	c.Restore(settings.Read())
+	if settings.Read().KioskKey != "" {
+		t.Fatal("a key was made with kiosk calls off")
+	}
+	c.SetKiosks(true)
+	first := settings.Read().KioskKey
+	if len(first) < kioskKeyLeast {
+		t.Fatalf("turning it on made a key of %d characters", len(first))
+	}
+	c.SetKiosks(false)
+	c.SetKiosks(true)
+	if settings.Read().KioskKey != first {
+		t.Error("turning it off and on replaced the key")
+	}
+	c.SetKioskKey("too short")
+	if settings.Read().KioskKey != first {
+		t.Error("a short key was saved")
+	}
+	c.SetKioskKey("a key from the other kiosk")
+	if settings.Read().KioskKey != "a key from the other kiosk" {
+		t.Error("the other kiosk's key was not saved")
+	}
+	c.SetKioskKey("")
+	if got := settings.Read().KioskKey; len(got) < kioskKeyLeast || got == first {
+		t.Error("clearing the key did not make a new one")
+	}
+	settings.value.KioskKey = ""
+	c.Restore(settings.Read())
+	if settings.Read().KioskKey == "" {
+		t.Error("a device that was on without a key started without one")
+	}
+}
+
 func advertised(c *Calls, name string) bool {
 	return c.Controls().Entity(name).(*esphome.Switch).Get()
 }

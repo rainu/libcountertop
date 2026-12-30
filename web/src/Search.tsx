@@ -6,15 +6,25 @@ import type { Description, State } from "./api";
 import { readable, shown } from "./entities";
 import type { Section } from "./sections";
 
+export type Place = {
+  id: string;
+  label: string;
+  where: string;
+  slug: string;
+  icon: Icon;
+  keywords?: string[];
+};
+
 type Props = {
   sections: Section[];
+  places: Place[];
   entities: Description[];
   states: Map<string, State["state"]>;
   apps: { slug: string; label: string; icon: Icon }[];
   go: (slug: string, focus?: string) => void;
 };
 
-export function Search({ sections, entities, states, apps, go }: Props) {
+export function Search({ sections, places, entities, states, apps, go }: Props) {
   const actions = useMemo<SpotlightActionGroupData[]>(() => {
     const pages = [
       {
@@ -47,13 +57,21 @@ export function Search({ sections, entities, states, apps, go }: Props) {
         g.entries.map(({ field }) => ({
           id: `f-${field.id}`,
           label: field.title,
-          description: g.title === s.title ? s.title : `${s.title} › ${g.title}`,
+          description: !g.title || g.title === s.title ? s.title : `${s.title} › ${g.title}`,
           leftSection: <s.icon size={18} stroke={1.6} />,
           keywords: [field.id, field.name, g.title, s.title, ...(field.help ? [field.help] : [])],
           onClick: () => go(s.slug, field.id),
         })),
       ),
     );
+    const blocks = places.map((p) => ({
+      id: p.id,
+      label: p.label,
+      description: p.where,
+      leftSection: <p.icon size={18} stroke={1.6} />,
+      keywords: [p.where, ...(p.keywords ?? [])],
+      onClick: () => go(p.slug, p.id),
+    }));
     const live = entities
       .filter((d) => readable.has(d.kind))
       .map((d) => {
@@ -70,10 +88,10 @@ export function Search({ sections, entities, states, apps, go }: Props) {
       });
     return [
       { group: "Pages", actions: pages },
-      { group: "Settings", actions: settings },
+      { group: "Settings", actions: [...settings, ...blocks] },
       { group: "Readings", actions: live },
     ];
-  }, [sections, entities, states, apps, go]);
+  }, [sections, places, entities, states, apps, go]);
 
   return (
     <Spotlight

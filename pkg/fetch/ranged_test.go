@@ -3,9 +3,11 @@ package fetch
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -49,6 +51,80 @@ func TestAStreamReadsBackWhole(t *testing.T) {
 			t.Errorf("%d bytes: size reads %d", n, r.Size())
 		}
 		_ = r.Close()
+	}
+}
+
+func TestAWindowChangedPartWayReadsBackWhole(t *testing.T) {
+	for _, window := range []int64{40, 3000} {
+		body := content(5000)
+		url, _ := served(t, body)
+		r := NewRanged(t.Context(), http.DefaultClient, url, 0, Chunks{Size: 100, Ahead: 3})
+		head := make([]byte, 250)
+		if _, err := io.ReadFull(r, head); err != nil {
+			t.Fatal(err)
+		}
+		r.SetWindow(window)
+		rest, err := io.ReadAll(r)
+		if err != nil {
+			t.Fatalf("window %d: %v", window, err)
+		}
+		if got := append(head, rest...); !bytes.Equal(got, body) {
+			t.Errorf(
+				"window %d: read back %d of %d bytes, or out of order",
+				window,
+				len(got),
+				len(body),
+			)
+		}
+		_ = r.Close()
+	}
+}
+
+func TestAWiderWindowHoldsMoreThanTheRequestsInFlight(t *testing.T) {
+	url, requests := served(t, content(10_000))
+	r := NewRanged(t.Context(), http.DefaultClient, url, 0, Chunks{Size: 100, Ahead: 2})
+	defer r.Close()
+	r.SetWindow(1000)
+
+	time.Sleep(200 * time.Millisecond)
+	if got := requests.Load(); got < 10 || got > 12 {
+		t.Errorf("%d chunks fetched with nothing read, want the window's worth", got)
+	}
+}
+
+func TestARangeCutOffPartWayIsFetchedOnFromWhereItStopped(t *testing.T) {
+	body := content(1000)
+	var mu sync.Mutex
+	cut := map[string]bool{}
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var from, to int
+		if _, err := fmt.Sscanf(r.Header.Get("Range"), "bytes=%d-%d", &from, &to); err != nil {
+			http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(body))
+			return
+		}
+		to = min(to, len(body)-1)
+		mu.Lock()
+		first := !cut[r.Header.Get("Range")]
+		cut[r.Header.Get("Range")] = true
+		mu.Unlock()
+		w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", from, to, len(body)))
+		w.Header().Set("Content-Length", strconv.Itoa(to-from+1))
+		w.WriteHeader(http.StatusPartialContent)
+		if first && to-from > 10 {
+			_, _ = w.Write(body[from : from+(to-from)/2])
+			return
+		}
+		_, _ = w.Write(body[from : to+1])
+	}))
+	defer s.Close()
+	r := NewRanged(t.Context(), http.DefaultClient, s.URL, 0, Chunks{Size: 100, Ahead: 3})
+	defer r.Close()
+	got, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, body) {
+		t.Errorf("read back %d of %d bytes, or not the same bytes", len(got), len(body))
 	}
 }
 
@@ -237,6 +313,26 @@ func TestARefusedChunkPartWayIsTriedAgain(t *testing.T) {
 	}
 	if n := refusals.Load(); n != 3 {
 		t.Errorf("the refused chunk was asked for %d times, want 3", n)
+	}
+}
+
+func TestRangedErrorsLeaveTheAddressOut(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	address := srv.URL + "/resolve/torbox/SECRETKEY/hash/file.mkv"
+	srv.Close()
+	r := NewRanged(
+		context.Background(),
+		srv.Client(),
+		address,
+		1<<20,
+		Chunks{Size: 1 << 16, Ahead: 1},
+	)
+	_, _, err := r.once(context.Background(), 0, 1024)
+	if err == nil {
+		t.Fatal("a closed server answered")
+	}
+	if strings.Contains(err.Error(), "SECRETKEY") {
+		t.Fatalf("the error names the address: %v", err)
 	}
 }
 

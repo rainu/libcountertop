@@ -38,8 +38,13 @@ func (c *Calls) Action(peers func() []discovery.Peer, video bool) actions.Action
 			if !ok {
 				return say.SpeakF("actions.call.unknown", map[string]any{"Peer": name}), nil
 			}
+			p = c.fresh(p)
 			err := c.Start(p, video && call.Bool("video") && p.Video())
 			switch {
+			case errors.Is(err, ErrBlocked):
+				return say.SpeakF("actions.call.blocked", map[string]any{
+					"Peer": p.Name, "Why": say.Speak(p.Blocked),
+				}), nil
 			case errors.Is(err, ErrBusy):
 				return say.Speak("actions.call.busy"), nil
 			case errors.Is(err, ErrForeign):

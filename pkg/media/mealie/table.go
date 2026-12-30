@@ -22,6 +22,7 @@ func NewTable() *Table {
 		func(c *schema.Mealie) *string { return &c.Token },
 	)
 	token.Kind = setting.Secret
+	token.NoEntity = true
 	return setting.NewTable("mealie", []setting.Group{Group}, []Setting{
 		setting.Words(
 			Setting{Name: "server", Group: Group, Icon: "mdi:server"},

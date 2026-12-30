@@ -84,11 +84,14 @@ func (r *Rail) Entries() []Entry {
 }
 
 func (r *Rail) Gesture(g touch.Gesture) {
+	if g.Kind == touch.Swipe && g.From == AsTouch(r.opts.Edge()) {
+		r.Reveal()
+	}
+}
+
+func (r *Rail) Reveal() {
 	s := r.opts.Shell
 	if !s.Docked() || s.Closing() {
-		return
-	}
-	if g.Kind != touch.Swipe || g.From != AsTouch(r.opts.Edge()) {
 		return
 	}
 	if shown, _ := s.Dock(); !shown {

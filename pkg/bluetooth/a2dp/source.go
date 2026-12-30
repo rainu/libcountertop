@@ -61,9 +61,13 @@ func nowOf(state avrcp.State, streaming bool, queue []nowplaying.Track) nowplayi
 func (source) Kind() nowplaying.Kind { return nowplaying.FromBluetooth }
 func (s source) Label() string       { return s.sink.Label() }
 
-func (s source) Play()     { s.sink.press(avrcp.OpPlay) }
-func (s source) Pause()    { s.sink.press(avrcp.OpPause) }
-func (s source) Stop()     { s.sink.press(avrcp.OpStop) }
+func (s source) Play()  { s.sink.press(avrcp.OpPlay) }
+func (s source) Pause() { s.sink.press(avrcp.OpPause) }
+func (s source) Stop() {
+	s.sink.Stand(true)
+	s.sink.options.Arbitration.Gave(s.sink)
+	s.sink.press(avrcp.OpStop)
+}
 func (s source) Next()     { s.sink.press(avrcp.OpNext) }
 func (s source) Previous() { s.sink.press(avrcp.OpPrevious) }
 

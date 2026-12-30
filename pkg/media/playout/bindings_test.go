@@ -18,16 +18,17 @@ var testPlayer *fakePlayer
 func newOutput() *Output {
 	p := &fakePlayer{
 		owner: ownership.New[nowplaying.Source](
-			func(s nowplaying.Source) uint8 { return uint8(s.Kind()) },
+			func(s nowplaying.Source) any { return s.(interface{ Playback() any }).Playback() },
 		),
 	}
 	testPlayer = p
 	return New(
 		Options{
-			Queue: &fakeQueue{},
-			Media: func() Media { return p },
-			Took:  func(pcm.Producer) {},
-			Gave:  func(pcm.Producer) {},
+			Queue:  &fakeQueue{},
+			Media:  func() Media { return p },
+			Took:   func(pcm.Producer) {},
+			Gave:   func(pcm.Producer) {},
+			Paused: func(pcm.Producer, bool) {},
 		},
 	)
 }

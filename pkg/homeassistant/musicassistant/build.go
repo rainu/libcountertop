@@ -18,11 +18,22 @@ func BuildLikes(p product.Context, player func() string) *Likes {
 	return NewLikes(LikesOptions{HA: p.Controller, Player: player, Changed: p.Redraw})
 }
 
-func Build(p product.Context, player func() string) *Queue {
+func BuildWaveforms(p product.Context, player func() string) *Waveforms {
+	return NewWaveforms(WaveformOptions{HA: p.Controller, Player: player, Changed: p.Redraw})
+}
+
+func BuildSeeker(p product.Context, player func() string) *Seeker {
+	return NewSeeker(SeekerOptions{HA: p.Controller, Player: player, Changed: p.Redraw})
+}
+
+func Build(p product.Context, player func() string, changed func()) *Queue {
 	return New(Options{
-		HA:      p.Controller,
-		Player:  player,
-		Client:  fetch.Client(askTime),
-		Changed: p.Redraw,
+		HA:     p.Controller,
+		Player: player,
+		Client: fetch.Client(askTime),
+		Changed: func() {
+			p.Redraw()
+			changed()
+		},
 	})
 }

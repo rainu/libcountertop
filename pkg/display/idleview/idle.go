@@ -382,6 +382,10 @@ func (i *Idle) SetPhotoChange(t schema.PhotoTransition) {
 	i.set("photo_transition", func(c *schema.Idle) { c.PhotoChange = t })
 }
 
+func (i *Idle) SetPhotoDetails(on bool) {
+	i.set("photo_details", func(c *schema.Idle) { c.PhotoDetails = on })
+}
+
 func (i *Idle) SetSource(n int, s schema.Source) {
 	i.set("visual.source", func(c *schema.Idle) { slot(c, n).Source = s })
 }

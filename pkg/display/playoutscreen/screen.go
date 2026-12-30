@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"image"
 	"io"
 	"log/slog"
 	"sync"
@@ -14,10 +13,12 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/display/theme"
 	"github.com/ygelfand/libcountertop/pkg/display/ui"
 	"github.com/ygelfand/libcountertop/pkg/display/videopage"
+	"github.com/ygelfand/libcountertop/pkg/media/castto"
 	"github.com/ygelfand/libcountertop/pkg/media/cenc"
 	"github.com/ygelfand/libcountertop/pkg/media/nowplaying"
 	"github.com/ygelfand/libcountertop/pkg/media/playback"
 	"github.com/ygelfand/libcountertop/pkg/media/playout"
+	"github.com/ygelfand/libcountertop/pkg/media/subtitles"
 	video "github.com/ygelfand/libcountertop/pkg/media/videostream"
 )
 
@@ -89,6 +90,12 @@ func (s *Screen) Release(handing bool) {
 	gen := s.viewGen
 	if s.viewTimer != nil {
 		s.viewTimer.Stop()
+		s.viewTimer = nil
+	}
+	if _, small := view.SmallWindowState(); small && !handing {
+		s.mu.Unlock()
+		s.retire(gen)
+		return
 	}
 	s.viewTimer = time.AfterFunc(viewGrace, func() { s.retire(gen) })
 	s.mu.Unlock()
@@ -112,6 +119,12 @@ func (s *Screen) Say(note string) {
 	}
 }
 
+func (s *Screen) Loading(on bool) {
+	if view := s.current(); view != nil {
+		view.SetLoading(on)
+	}
+}
+
 func (s *Screen) Fail(note string) {
 	if view := s.current(); view != nil {
 		view.SetPicture(false)
@@ -129,10 +142,10 @@ func (s *Screen) Logo(raw []byte, id uint64) {
 	}
 }
 
-func (s *Screen) Backdrop(img *image.RGBA) {
+func (s *Screen) Backdrop(src string, width, height int) {
 	if view := s.current(); view != nil {
 		view.SetNote("")
-		view.SetBackdrop(ui.FromRGBA(img))
+		view.SetBackdrop(src, width, height)
 	}
 }
 
@@ -206,6 +219,8 @@ func (s *Screen) hold(c playout.Controls) (*videopage.Page, *video.Beneath) {
 		s.under.Stalled = func() { view.SetLoading(true) }
 		s.under.Resumed = func() { view.SetLoading(false) }
 		view.SlideWith(s.under.Slide)
+		view.FloatWith(s.under.Float)
+		view.TakeOverSmallWindow()
 		done := make(chan struct{})
 		s.viewDone = done
 		go func() { defer close(done); view.Run(ctx) }()
@@ -357,6 +372,26 @@ type marked struct{ playout.Controls }
 func (m marked) Wakes() bool {
 	w, ok := m.Controls.(interface{ Wakes() bool })
 	return ok && w.Wakes()
+}
+
+func (m marked) Captions() (subtitles.Playing, bool) {
+	c, ok := m.Controls.(interface {
+		Captions() (subtitles.Playing, bool)
+	})
+	if !ok {
+		return subtitles.Playing{}, false
+	}
+	return c.Captions()
+}
+
+func (m marked) Cast() (castto.Handoff, bool) {
+	c, ok := m.Controls.(interface {
+		Cast() (castto.Handoff, bool)
+	})
+	if !ok {
+		return castto.Handoff{}, false
+	}
+	return c.Cast()
 }
 
 func (m marked) Marks() []videopage.Mark {

@@ -129,19 +129,13 @@ func (b *Proxy) scanning() hci.Scanning {
 	return hci.Scanning{Active: b.proxy.Active(), Percent: b.options.Settings.Read().Scan.Percent()}
 }
 func (b *Proxy) Restore() { b.knobs.Publish(); b.apply() }
-func (b *Proxy) SetProxy(on bool) {
-	if err := b.knobs.Change("proxy", setting.OnOff(on)); err != nil {
-		slog.Error("saving bluetooth proxy setting failed", "err", err)
-		b.Restore()
-	}
-}
 func (b *Proxy) store(s setting.Setting[schema.Bluetooth], v string) error {
 	err := setting.Store(b.options.Settings, s, v)
 	b.apply()
 	if err != nil {
 		return err
 	}
-	if b.options.Reconnect != nil {
+	if s.Name == "proxy" && b.options.Reconnect != nil {
 		b.options.Reconnect()
 	}
 	return nil

@@ -19,11 +19,12 @@ type Language interface {
 }
 
 var languages = map[string]Language{
-	"de": german{},
-	"en": english{},
-	"it": italian{},
-	"nl": dutch{},
-	"vi": vietnamese{},
+	"de":    german{},
+	"en":    english{},
+	"it":    italian{},
+	"nl":    dutch{},
+	"vi":    vietnamese{},
+	"zh-TW": english{},
 }
 
 func Current() Language { return For(say.Voice()) }

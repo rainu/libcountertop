@@ -36,7 +36,7 @@ actions:
     none: Je hebt geen komende wekker
     not_ringing: Er gaat geen wekker af
     not_snoozed: Er is geen afgaande wekker om te snoozen
-    "off": '{{.Alarm}}, uitgeschakeld'
+    'off': '{{.Alarm}}, uitgeschakeld'
     once: eenmalig
     sentence:
       delete: (verwijder|wis) [de|mijn] wekker {target}
@@ -69,6 +69,7 @@ actions:
   call:
     _: Een apparaat bellen
     busy: Al in gesprek
+    blocked: 'Ik kan {{.Peer}} niet bellen: {{.Why}}'
     foreign: '{{.Peer}} hoort niet bij dit huis'
     sentence:
       call: (bel|intercom) {peer}
@@ -91,6 +92,28 @@ actions:
       bare: ophangen
       call: (hang [de] (oproep|telefoon) op|beëindig [de] oproep)
       end: (weiger|negeer) [de] oproep
+  iptv:
+    _: IPTV kijken
+    account: Stel eerst IPTV in op dit apparaat
+    channel: Noem een zender
+    ending: op iptv
+    failed: Kan de IPTV-server niet bereiken
+    playing: '{{.Channel}} speelt af'
+    sentence:
+      watch: (kijk naar|kijk) {channel}
+      watch_service: (kijk naar|kijk) {channel} op iptv
+    unknown: Ik kon {{.Channel}} niet vinden op IPTV
+  stremio:
+    _: 'Stremio-titel openen'
+    ending: 'op stremio'
+    failed: 'Kan de Stremio-addons niet bereiken'
+    noaddons: 'Voeg eerst Stremio-addons toe op dit apparaat'
+    opening: '{{.Title}} wordt geopend'
+    sentence:
+      open: '(open|zoek) [de] (film|serie) {title}'
+      open_service: '(open|zoek) {title} op stremio'
+    unknown: 'Ik kon {{.Title}} niet vinden op Stremio'
+    which: 'Noem een titel'
   personal:
     _: Persoonlijke verzoeken
     reply:
@@ -109,7 +132,7 @@ actions:
       no_phone: '{{.Name}}, er is geen telefoon voor je ingesteld.'
       remind:
         not_caught: Sorry, ik verstond niet wanneer.
-        set: I'll send a reminder to your phone in {{if .Hours}}{{.Hours}} hour{{if ne .Hours 1}}s{{end}}{{else}}{{.Minutes}} minute{{if ne .Minutes 1}}s{{end}}{{end}}.
+        set: 'Ik stuur je over {{if .Hours}}{{.Hours}} uur{{else}}{{.Minutes}} minu{{if eq .Minutes 1}}ut{{else}}ten{{end}}{{end}} een herinnering op je telefoon.'
       unlinked: '{{.Name}}, je stem is nog niet aan een persoon gekoppeld.'
       unrecognized: Sorry, ik herkende je stem niet.
     sentence:
@@ -151,7 +174,7 @@ actions:
   youtube_tv:
     _: YouTube TV kijken
     channel: Noem een zender of programma
-    device: Er is geen apparaat met de naam {{.Device}}
+    ending: op youtube tv
     here:
       _: '{{.Show}} op {{.Channel}} wordt afgespeeld'
       channel: '{{.Channel}} wordt afgespeeld'
@@ -159,10 +182,12 @@ actions:
     sentence:
       watch: (kijk naar|kijk) {channel}
       watch_on: (kijk naar|kijk) {channel} op [de] {device}
+      watch_service: (kijk naar|kijk) {channel} op youtube tv
     unknown: Ik heb {{.Channel}} gezocht op YouTube TV, maar het is niet beschikbaar of kan nu niet worden afgespeeld
     watching:
       _: '{{.Show}} op {{.Channel}} wordt afgespeeld op {{.Device}}'
       channel: '{{.Channel}} wordt afgespeeld op {{.Device}}'
+    device: Er is geen apparaat met de naam {{.Device}}
 airplay:
   code: Voer deze code in op {{.Client}}
 alarm:
@@ -175,8 +200,9 @@ alarm:
   light: Wekkerlicht
   minute: Minuut
   minutes: '{{.N}} min'
+  more: "Meer opties"
   name: Naam
-  "on": Wekker aan
+  'on': Wekker aan
   once: Eenmalig
   ramp: Zacht beginnen
   repeat: Herhalen
@@ -232,15 +258,35 @@ align:
   left: Links
   random: Willekeurig
   right: Rechts
+appsections:
+  group: "Groepen"
+  title: "Dock en app-launcher"
 apps:
   empty: Geen apps
   group:
     apps: Apps
   hint: Tik op de ster om een app in het dock te houden. Houd een tegel vast en sleep om hem te verplaatsen.
+  icons:
+    large: "Groot"
+    medium: "Middel"
+    small: "Klein"
+  section:
+    home: "Thuis"
+    everyday: "Dagelijks"
+    listen: "Luisteren"
+    watch: "Kijken"
+    talk: "Praten"
+    more: "Meer"
   setting:
+    icons:
+      _: "Pictogramgrootte"
+      help: "Hoe groot het Apps-scherm pictogrammen toont"
     dock:
       _: Apps in het dock
       help: Door komma's gescheiden app-id's in het dock, in app-volgorde
+    hidden:
+      _: Verborgen apps
+      help: Door komma's gescheiden app-id's die niet in de appslijst en het dock staan
     order:
       _: Volgorde van apps
       help: Door komma's gescheiden app-id's die eerst staan, in deze volgorde; overige apps volgen
@@ -277,6 +323,9 @@ assistants:
     gemini:
       _: Gemini-activeringswoord
       help: Biedt Googles activeringswoord "Hey Google" aan en downloadt het model bij keuze
+    follow_up_chime:
+      _: Vervolgtoon
+      help: Speelt de activeringstoon als er na een antwoord opnieuw wordt geluisterd
     known_voices:
       _: Alleen herkende stemmen
       help: Start een verzoek alleen als het activeringswoord bij een ingeleerd stemprofiel past
@@ -338,7 +387,36 @@ bluetooth:
   connected_sources: Verbonden apparaten
   group:
     bluetooth: Bluetooth
+  out:
+    also_here: Ook hier afspelen
+    autoconnect: Automatisch verbinden
+    connect: Verbinden
+    connected: Verbonden
+    connecting: Bezig met verbinden
+    decibels: '{{.N}} dB'
+    delay: Vertraging
+    disconnect: Verbinding verbreken
+    in_room: In deze kamer
+    offset: Vertragingscorrectie
+    media_only: Alleen media
+    milliseconds: '{{.N}} ms'
+    unreported: Niet gemeld
+    forget: Vergeten
+    level: Niveau
+    off: Niet verbonden
+    failed: Zoeken mislukt
+    nearby: In de buurt
+    none: Geen koptelefoons of speakers gevonden
+    playing: Speelt af
+    scan: Opnieuw zoeken
+    scanning: Zoeken naar koptelefoons en speakers…
   setting:
+    also_here:
+      _: Ook hier afspelen
+      help: Speelt ook op dit apparaat terwijl Bluetooth-speakers of koptelefoons spelen
+    media_only:
+      _: Bluetooth alleen media
+      help: Stuurt alleen muziek en video naar Bluetooth-speakers; meldingen en spraak blijven op dit apparaat
     proxy:
       _: Bluetooth-proxy
       help: Stuurt Bluetooth-apparaten in de buurt door naar Home Assistant als ESPHome-Bluetooth-proxy
@@ -356,7 +434,16 @@ boot:
   skip: Overslaan
   stranded: Contact met het scherm verloren
 broadcast:
+  all: Omroepen naar alle
+  away: 'Niet beschikbaar: {{.Names}}'
+  connecting: Verbinden…
+  done: Klaar
   from: Van {{.Peer}}
+  heard: 'Te horen op: {{.Names}}'
+  hold: Ingedrukt houden om te praten
+  muted: Microfoon is gedempt
+  nobody: Geen apparaat kan dit horen
+  talking: Loslaten om te stoppen
   title: Omroepbericht
 buttons:
   dynamic: Wat er speelt
@@ -396,12 +483,12 @@ calendar:
   setting:
     colors:
       _: Agendakleuren
-      example: calendar.family=#e8a33d, calendar.work=#3a7bd5
       help: Door komma's gescheiden paren entity=#rrggbb; agenda's zonder paar krijgen de volgende paletkleur
+      example: calendar.family=#e8a33d, calendar.work=#3a7bd5
     entities:
       _: Agenda's
-      example: calendar.family, calendar.work
       help: Door komma's gescheiden Home Assistant-agenda-entiteiten waarvan de afspraken worden getoond; leeg toont niets
+      example: calendar.family, calendar.work
     opening:
       _: Opent op
       help: 'Weergave waarmee de agenda opent: dag, week, maand of de laatst gebruikte'
@@ -439,8 +526,8 @@ call:
   busy: Bezet
   calling: Bellen…
   camera:
-    "off": Camera uit
-    "on": Camera aan
+    'off': Camera uit
+    'on': Camera aan
   caps: Kan
   declined: Geweigerd
   dropped: Gesprek verbroken
@@ -453,9 +540,21 @@ call:
     _: Inkomende oproep
     allow: Inkomende oproepen
     video: Inkomend videogesprek
+  kiosk:
+    _: Kiosk Satellite
+    empty: Geen kiosken gevonden
+    hint: Gesprekken met Kiosk Satellite-apparaten
+    short_key: Voer minstens 16 tekens in
+    status:
+      checking: Controleren…
+      different_key: Andere sleutel
+      do_not_disturb: Niet storen
+      'off': Intercom uit
+      ready: Gereed
+      unreachable: Antwoordt niet
   model: Model
   mute: Dempen
-  "no": Nee
+  'no': Nee
   pausewake: Activeringswoord pauzeren tijdens gesprekken
   reconnecting: Opnieuw verbinden…
   ring: Beltoon
@@ -486,6 +585,12 @@ call:
     incoming:
       _: Inkomende oproepen
       help: Accepteert inkomende oproepen; uit weigert elke oproep
+    kiosk_key:
+      _: Intercomsleutel
+      help: Moet overeenkomen met de sleutel in Settings > Intercom op de Kiosk Satellite-apparaten
+    kiosks:
+      _: Kiosk Satellite-gesprekken
+      help: Meldt dit apparaat bij Kiosk Satellite-apparaten op het netwerk en belt die met dezelfde intercomsleutel
     pause_wake:
       _: Activeringswoord pauzeren tijdens gesprekken
       help: Stopt de detectie van het activeringswoord tijdens een gesprek
@@ -532,7 +637,7 @@ camera:
       50hz: 50 Hz
       60hz: 60 Hz
       auto: Auto
-      "off": Uit
+      'off': Uit
     brightness:
       high: Hoog
       low: Laag
@@ -559,7 +664,7 @@ camera:
       fast: Snel
       high_quality: Hoge kwaliteit
       minimal: Minimaal
-      "off": Uit
+      'off': Uit
     quality:
       high: Hoog
       low: Laag
@@ -689,8 +794,8 @@ cameras:
       help: Voegt een tabblad Camera's toe aan het dashboard als er camera's gekozen zijn
     url:
       _: Home Assistant-URL
-      example: http://homeassistant.local:8123
       help: Adres van Home Assistant voor camerabeelden en streams; leeg zoekt het via mDNS
+      example: http://homeassistant.local:8123
   why:
     display: Live video wordt op dit scherm niet ondersteund
     failed: Live video niet beschikbaar
@@ -714,12 +819,31 @@ cast:
   entity:
     bundle: Cast-bundel
     forecast: Cast-forecast
+    forecast_id: Cast-forecastidentiteit
+    multizone: Cast-speakergroepen
     oracle: Cast-oracle
     receiver: Cast-receiver
     youtube:
       skip: YouTube SponsorBlock-categorieën
   group:
     cast: Cast
+  groups:
+    google_home: Google Home
+    led_by: Geleid door {{.Name}}
+    link:
+      changed: Gekoppeld, netwerk gewijzigd
+      linked: Gekoppeld
+      not_linked: Niet gekoppeld
+      "off": Uit
+    none: Geen speakergroepen gevonden
+    role:
+      leader: Leider
+      member: Lid
+      none: Geen lid
+    state:
+      looking: Groep zoeken
+      playing: Speelt af
+      ready: Klaar
   refused: 'Chromecast: {{.Name}} kan niet op dit apparaat afspelen'
   setting:
     bundle:
@@ -728,6 +852,12 @@ cast:
     forecast:
       _: Forecast
       help: URL van een forecast-ondertekendienst, gebruikt als de bundel niets geeft en Oracle leeg is
+    forecast_id:
+      _: Forecastidentiteit
+      help: MAC van de identiteit; leeg gebruikt de standaard
+    multizone:
+      _: Speakergroepen
+      help: Neemt deel aan Google Home-speakergroepen en koppelt aan een huis; vereist Forecast
     oracle:
       _: Oracle
       help: URL van een cast-oracle voor inloggegevens als de bundel niets geeft; leeg en zonder Forecast geeft het apparaat ze zelf uit
@@ -737,8 +867,8 @@ cast:
     youtube:
       skip:
         _: SponsorBlock-categorieën
-        example: sponsor, selfpromo, intro
         help: SponsorBlock-segmentcategorieën die in YouTube-video's worden overgeslagen, door komma's gescheiden
+        example: sponsor, selfpromo, intro
   starting: '{{.Name}} wordt gestart…'
 certs:
   entity:
@@ -751,8 +881,8 @@ certs:
   setting:
     cert:
       _: Certificaatnaam
-      example: kitchen-display
       help: Naam van de privé-certificaatketen in Cert Warden die het apparaat downloadt
+      example: kitchen-display
     cert_api_key:
       _: API-sleutel van het certificaat
       help: Cert Warden-API-sleutel voor het certificaat
@@ -761,8 +891,8 @@ certs:
       help: Cert Warden-API-sleutel voor de privésleutel
     server:
       _: Cert Warden-server
-      example: https://certs.example.com
       help: Adres van de Cert Warden-server; zonder schema wordt https aangenomen
+      example: https://certs.example.com
   status:
     expired: Verlopen
     fetching: Ophalen
@@ -779,54 +909,6 @@ chime:
   rise: Stijgend
   timer: Timer
   trouble: Storing
-clawtalk:
-  agent: Agent
-  agent_number: Agent {{.N}}
-  caption_assistant: Assistant
-  caption_empty: No recognized speech yet
-  caption_hint: Newest first · recognized text, not an audio recording
-  caption_user: You
-  configure_target: Select OpenClaw as the speech target in this assistant’s settings.
-  context: Conversation context
-  context_number: Conversation {{.N}}
-  default_tone: Default
-  delete_all: Delete all histories
-  delete_hint: Removes only text cached on this Echo. Gateway conversations remain unchanged. A deleted active history stays hidden until the next activation.
-  delete_one: Delete this history
-  device_context: Echo conversation
-  end: End conversation
-  end_hint: Say “end conversation” or use the button below.
-  end_tone: End tone
-  gateway_default: Gateway default
-  history: Conversation history
-  history_local: Local display history
-  loading: Loading…
-  mic_live: 'Microphone: capturing audio'
-  mic_off: 'Microphone: not capturing'
-  mic_wait: 'Microphone: waiting for audio'
-  model: Voice model
-  model_hint: Use the Gateway default or choose a native Live model from its current catalogue.
-  new_context: New conversation on next activation
-  new_each: A new context is created for every activation.
-  resume: Resume conversation
-  resume_hint: Reuse the selected context across activations. Turn off to start fresh each time.
-  seconds: '{{.N}} seconds'
-  select_agent: Select an agent
-  start_tone: Start tone
-  state:
-    connecting: Connecting…
-    ended: Conversation ended
-    error: OpenClaw conversation failed. No Home Assistant fallback was used.
-    listening: Listening
-    muted: Microphone muted — conversation ended
-    speaking: Speaking
-    thinking: Thinking…
-  target: Conversation target
-  timeout: Inactivity timeout
-  tone_preview: Preview
-  tone_preview_hint: Preview does not save or start a conversation. Available outside active conversations; Off stays silent.
-  tone_use: Use this tone
-  unavailable: OpenClaw is unavailable. Check the connection and Talk authorization.
 clock:
   backing:
     _: Achtergrond
@@ -837,15 +919,6 @@ clock:
     _: Kleur
     title: Klokkleur
   date: Datum tonen
-  date_format:
-    _: Date format
-    custom: Custom
-    default: Language default
-  date_pattern:
-    _: Custom date pattern
-    hint: 'Example: dd.MM.yyyy'
-  example:
-    date_pattern: dd.MM.yyyy
   face: Wijzerplaat
   group:
     clock: Klok
@@ -863,8 +936,6 @@ clock:
     date:
       _: Datum bij de klok
       help: Toont de datum bij de dashboardklok
-    date_format: Date format
-    date_pattern: Custom date pattern
     face:
       _: Wijzerplaat
       help: Klokontwerp op het dashboard, zoals eenvoudig, flip, analoog of nixie
@@ -877,13 +948,30 @@ clock:
     size:
       _: Klokgrootte
       help: Grootte van de dashboardklok, van nano tot groot, als deel van zijn vlak
+    date_format: Date format
+    date_pattern: Custom date pattern
   title: Klok
   zone: Tijdzone
+  date_format:
+    _: Date format
+    custom: Custom
+    default: Language default
+  date_pattern:
+    _: Custom date pattern
+    hint: 'Example: dd.MM.yyyy'
+  example:
+    date_pattern: dd.MM.yyyy
 common:
   actions:
     cancel: Annuleren
     retry: Opnieuw proberen
     save: Opslaan
+  date:
+    long: '{{.Weekday}} {{.Day}} {{.Month}}'
+    month_day: '{{.Day}} {{.Month}}'
+    month_year: '{{.Month}} {{.Year}}'
+    short: '{{.Day}} {{.ShortMonth}}'
+    short_weekday: '{{.ShortWeekday}} {{.Day}} {{.ShortMonth}}'
   day:
     fri: Vrijdag
     mon: Maandag
@@ -892,65 +980,103 @@ common:
     thu: Donderdag
     tue: Dinsdag
     wed: Woensdag
+  day_short:
+    fri: Vr
+    mon: Ma
+    sat: Za
+    sun: Zo
+    thu: Do
+    tue: Di
+    wed: Wo
+  meridiem:
+    am: a.m.
+    pm: p.m.
+  month:
+    apr: april
+    aug: augustus
+    dec: december
+    feb: februari
+    jan: januari
+    jul: juli
+    jun: juni
+    mar: maart
+    may: mei
+    nov: november
+    oct: oktober
+    sep: september
+  month_short:
+    apr: apr
+    aug: aug
+    dec: dec
+    feb: feb
+    jan: jan
+    jul: jul
+    jun: jun
+    mar: mrt
+    may: mei
+    nov: nov
+    oct: okt
+    sep: sep
   states:
     connected: Verbonden
     connecting: Verbinden…
-    "off": Uit
-    "on": Aan
+    'off': Uit
+    'on': Aan
     unavailable: Niet beschikbaar
     unset: Niet ingesteld
     waiting: Wachten
+  time:
+    am: '{{.Hour}} a.m.'
+    am_minute: '{{.Hour}}:{{.Minute}} a.m.'
+    pm: '{{.Hour}} p.m.'
+    pm_minute: '{{.Hour}}:{{.Minute}} p.m.'
 controls:
   dock:
     _: Positie van het dock
     hide: Dock verbergen na
   volume: Positie van het volumepaneel
+customdashboards:
+  group:
+    dashboard: Dashboard {{.N}}
+  on_screen: '{{.Page}} ({{.Screen}})'
+  option:
+    dashboard:
+      none: Geen
+      tessera: Tessera
+    icon:
+      default: Standaard
+    view:
+      first: Eerste weergave
+  page: Pagina {{.N}}
+  screen:
+    dashboard: Dashboard
+    landscape: Liggend
+    portrait: Staand
+  setting:
+    app:
+      _: App-ID
+      help: ID voor de actie app openen, kleine letters, cijfers, - en _; leeg gebruikt {{.ID}}
+    dashboard:
+      _: Dashboard
+      help: Home Assistant-dashboard of Tessera dat de app opent; Geen verwijdert de app
+    icon:
+      _: Pictogram
+      help: Pictogram in Apps en het dock; Standaard gebruikt {{.Icon}}
+    kept:
+      _: Geladen houden
+      help: Het dashboard blijft na het verlaten op de achtergrond open; opent sneller, gebruikt meer geheugen
+    name:
+      _: Naam
+      help: Naam van de app in Apps en het dock
+    tessera:
+      _: Tessera-pagina's ondersteunen zonder geselecteerd Tessera-dashboard
+    view:
+      _: Weergave
+      help: Weergave van het dashboard of pagina van Tessera die opent; leeg opent de eerste
+  tessera_page: Tessera-pagina
+  title: Eigen dashboards
 dashboard:
   title: Dashboard
-date:
-  layout: Monday, 2 January
-  month:
-    april: April
-    august: August
-    december: December
-    february: February
-    january: January
-    july: July
-    june: June
-    march: March
-    may: May
-    november: November
-    october: October
-    september: September
-  month_short:
-    april: Apr
-    august: Aug
-    december: Dec
-    february: Feb
-    january: Jan
-    july: Jul
-    june: Jun
-    march: Mar
-    may: May
-    november: Nov
-    october: Oct
-    september: Sep
-  weekday:
-    friday: Friday
-    monday: Monday
-    saturday: Saturday
-    sunday: Sunday
-    thursday: Thursday
-    tuesday: Tuesday
-    wednesday: Wednesday
-  weekday_short:
-    friday: Fri
-    monday: Mon
-    saturday: Sat
-    sunday: Sun
-    thursday: Thu
-    tuesday: Tue
-    wednesday: Wed
 datetime:
   title: Datum & tijd
 debug:
@@ -970,18 +1096,18 @@ debug:
     gesture: 'Laatste gebaar: {{.Name}}'
   visuals: Visuals
 delay:
-  1m: 1 minuut
-  2m: 2 minuten
-  3m: 3 minuten
-  5m: 5 minuten
-  5s: 5 seconden
   10m: 10 minuten
   10s: 10 seconden
   15m: 15 minuten
   15s: 15 seconden
+  1m: 1 minuut
+  2m: 2 minuten
   30m: 30 minuten
   30s: 30 seconden
+  3m: 3 minuten
   45s: 45 seconden
+  5m: 5 minuten
+  5s: 5 seconden
   never: Nooit
 delivery:
   stream: Streamen
@@ -1030,6 +1156,13 @@ display:
   theme: Thema
   timer: Timerstijl
   title: Scherm
+dock:
+  group:
+    dock: Oplaadstation
+  setting:
+    flash:
+      _: Nachtlampje knippert bij wekkers
+      help: Het nachtlampje van het oplaadstation knippert terwijl een wekker of timer afgaat
 doorbell:
   add: Deurbel toevoegen
   added: Toegevoegd
@@ -1053,6 +1186,7 @@ doorbell:
     chime: Belgeluid van de deurbel
     door:
       events: Gebeurtenisbron deurbel {{.N}}
+      full_duplex: Full-duplexaudio deurbel {{.N}}
       name: Naam deurbel {{.N}}
       talk: Terugspreekbron deurbel {{.N}}
       video: Videobron deurbel {{.N}}
@@ -1116,6 +1250,9 @@ doorbell:
       events:
         _: Gebeurtenissen
         help: 'Waar deurbelgebeurtenissen vandaan komen: Reolink, ONVIF, Home Assistant of automatisch'
+      full_duplex:
+        _: Full-duplexaudio
+        help: Blijf de bezoeker horen terwijl je praat. Dit kan een echo veroorzaken.
       name:
         _: Naam
         help: Deurnaam als titel van de deurbelmeldingen en de liveweergave
@@ -1220,12 +1357,21 @@ features:
   dial:
     _: YouTube-casten
     hint: YouTube, YouTube Music en YouTube TV zonder Google Cast
+  groups:
+    _: Speakergroepen
+    hint: Afspelen in Google Home-speakergroepen
+  iptv:
+    _: IPTV
+    hint: Server en account
   jellyfin:
     _: Jellyfin
     hint: Server en aanmelding
   mealie:
     _: Mealie
     hint: Recepten en kookmodus
+  output:
+    _: Bluetooth-koptelefoons en -speakers
+    hint: Speel het geluid van dit apparaat erop af
   plex:
     _: Plex
     hint: Inloggen, profiel en server
@@ -1238,16 +1384,19 @@ features:
   sendspin:
     _: Sendspin
     hint: Audio in het hele huis
-  smb:
-    _: SMB network videos
-    hint: SMB 2/3
   speaker:
     _: Bluetooth-luidspreker
     hint: Afspelen vanaf een telefoon via Bluetooth
+  stremio:
+    _: Stremio
+    hint: Add-ons voor films en series
   title: Verbonden diensten
   twitch:
     _: Twitch
     hint: Aanmelden, chat, advertenties en punten
+  smb:
+    _: SMB network videos
+    hint: SMB 2/3
 feedback:
   group:
     feedback: Feedbackgeluiden
@@ -1316,7 +1465,7 @@ home:
   loading: Laden…
   noarea: Geen ruimte
   none: Geen
-  "off":
+  'off':
     _: Home Assistant staat uit
     hint: Zet huisbediening aan via Instellingen → Huisbediening
   picked:
@@ -1329,7 +1478,7 @@ home:
     hint: Open ESPHome, tik op het instellingentandwiel bij {{.Name}} en schakel „Allow the device to perform Home Assistant actions” in.
   saver:
     _: Schermbeveiliging
-    "off": Zet Automatische stand-by aan in de scherminstellingen van Tessera om de schermbeveiliging ervan te gebruiken
+    'off': Zet Automatische stand-by aan in de scherminstellingen van Tessera om de schermbeveiliging ervan te gebruiken
   search: Zoeken
   selection:
     cameras: Camera's
@@ -1397,12 +1546,6 @@ home:
       home_after_idle:
         _: 'Tessera: terug naar de startpagina na de schermbeveiliging'
         help: Tessera keert terug naar de startpagina als de schermbeveiliging eindigt
-      landscape:
-        _: 'Tessera: liggend scherm'
-        help: Biedt het liggende Tessera-scherm aan Home Assistant aan op boards die draaien
-      portrait:
-        _: 'Tessera: staand scherm'
-        help: Biedt het staande Tessera-scherm aan Home Assistant aan op boards die draaien
       rows:
         _: Tessera-tegels langs de korte kant
         help: Aantal Tessera-tegels langs de korte kant van het scherm, 1 tot 12
@@ -1412,6 +1555,12 @@ home:
       turn:
         _: 'Tessera: paginaovergang'
         help: 'Animatie tussen Tessera-pagina''s: geen, schuiven, bedekken, onthullen, stapel, zoom of vervagen'
+      landscape:
+        _: 'Tessera: liggend scherm'
+        help: Biedt het liggende Tessera-scherm aan Home Assistant aan op boards die draaien
+      portrait:
+        _: 'Tessera: staand scherm'
+        help: Biedt het staande Tessera-scherm aan Home Assistant aan op boards die draaien
   tab:
     labels: Labels
     manual: Handmatig
@@ -1420,16 +1569,16 @@ home:
     columns: Lange kant
     follow: Pagina volgt vinger
     grid: Raster
-    landscape: Liggend inschakelen
-    portrait: Staand inschakelen
     return: Terug naar de startpagina na de schermbeveiliging
     rows: Korte kant
     themed: Thema van dit apparaat gebruiken
     turn: Paginaovergang
+    landscape: Liggend inschakelen
+    portrait: Staand inschakelen
   tile:
     all:
-      "off": Alles uit
-      "on": Alles aan
+      'off': Alles uit
+      'on': Alles aan
     area: '{{.N}} van {{.Of}} aan'
     level: '{{.N}}%'
   title: Huisbediening
@@ -1627,13 +1776,14 @@ homealarm:
     page: Zones {{.From}}–{{.To}} / {{.Of}}
     shown: '{{.N}} van {{.Of}}'
 hours:
-  "12": 12 uur
-  "24": 24 uur
+  '12': 12 uur
+  '24': 24 uur
 idle:
   after:
     _: Starten na
     title: Starten na
   entity:
+    photo_details: Schermbeveiliging fotodetails
     photo_every: Schermbeveiliging volgende foto elke
     photo_fit: Schermbeveiliging fotopassing
     photo_transition: Schermbeveiliging fotoovergang
@@ -1653,7 +1803,7 @@ idle:
       value: '{{.N}} lx'
     mode: Modus
   none: Geen
-  "off": Scherm uit
+  'off': Scherm uit
   setting:
     after:
       _: Schermbeveiliging na
@@ -1679,6 +1829,9 @@ idle:
       lux:
         _: Nachtmodus onder
         help: Omgevingslicht, 0 tot 100 lux, waaronder de kamer als donker geldt
+    photo_details:
+      _: Fotodetails
+      help: Toont beschrijving, plaats, maand en jaar van elke foto op de schermbeveiliging, voor zover bekend
     photo_every:
       _: Volgende foto elke
       help: 'Hoe vaak de schermbeveiliging de volgende foto toont: 10 seconden tot 5 minuten'
@@ -1726,6 +1879,70 @@ ink:
   red: Rood
   theme: Thema
   violet: Violet
+iptv:
+  all: Alle zenders
+  app: IPTV
+  connecting: Verbinden met je IPTV-server…
+  empty: Geen zenders hier
+  expires: Account verloopt
+  find: Zenders zoeken
+  group:
+    iptv: IPTV
+  allmovies: Alle films
+  allshows: Alle series
+  cast: 'Cast: {{.Names}}'
+  director: 'Regie: {{.Name}}'
+  episode: 'Aflevering {{.N}}'
+  findmovies: Films zoeken
+  findshows: Series zoeken
+  hours: '{{.N}} u'
+  hours_minutes: '{{.H}} u {{.M}} min'
+  kinds: '{{.N}} categorieën'
+  live: Live-tv
+  minutes: '{{.N}} min'
+  movies: Films
+  none: Hier is nog niets
+  play: Afspelen
+  season: 'Seizoen {{.N}}'
+  series: Series
+  noaccount: Vul het adres van een zenderlijst of je IPTV-server, gebruikersnaam en wachtwoord in bij Instellingen
+  noguide: Geen gids
+  favorites: Favorieten
+  more: '{{.N}} meer'
+  picks:
+    live: Live-tv-categorieën
+    all: Alle categorieën
+    none: Geen
+    find: Categorieën zoeken
+    count: '{{.N}} van {{.Of}}'
+  nothing: Geen zenders gevonden
+  refused: De IPTV-server heeft dit account geweigerd
+  setting:
+    password:
+      _: Wachtwoord
+      help: Wachtwoord van je IPTV-account
+    playlist:
+      _: Zenderlijst
+      help: Adres van een M3U-zenderlijst; indien ingevuld worden die zenders getoond in plaats van het account hieronder
+    server:
+      _: Server
+      help: Adres van de Xtream Codes-server van je IPTV-aanbieder, bijvoorbeeld tv.example.com:8080; zonder schema wordt http aangenomen
+    user_agent:
+      _: User-agent
+      help: Spelernaam die bij elk verzoek naar je IPTV-aanbieder wordt gestuurd
+    username:
+      _: Gebruikersnaam
+      help: Gebruikersnaam van je IPTV-account
+  starting: starten…
+  status:
+    _: Status
+    connecting: Verbinden…
+    noaccount: Geen account ingesteld
+    ready: Verbonden
+    refused: Account geweigerd
+    unreachable: Server onbereikbaar
+  unreachable: IPTV-server onbereikbaar
+  ungrouped: Overige zenders
 jellyfin:
   app: Jellyfin
   asking: Aanmeldcode ophalen…
@@ -1776,7 +1993,6 @@ jellyfin:
     signing: Aanmelden…
     unreachable: Server niet bereikbaar
     noserver: Geen server ingesteld
-  cantplay: Dit kan hier niet worden afgespeeld
   empty: Hier is nog niets
   episode: S{{.S}} A{{.E}}
   episodes: '{{.N}} afleveringen'
@@ -1806,6 +2022,7 @@ jellyfin:
     server:
       _: Jellyfin-server
       help: Adres van de Jellyfin-server waarvan de Jellyfin-app afspeelt; zonder schema wordt http aangenomen
+  cantplay: Dit kan hier niet worden afgespeeld
 keyboard:
   code_expired: Code verlopen
   compact: Compact
@@ -1850,12 +2067,13 @@ lovelace:
   entity:
     dashboard: Dashboard
     saver_dashboard: Schermbeveiligingsdashboard
-    saver_scale: Weergaveschaal van de schermbeveiliging
+    saver_kept: Schermbeveiliging geladen houden
     saver_view: Schermbeveiligingsweergave
-    scale: Weergaveschaal van het dashboard
     theme: Dashboardthema
     user: Dashboardgebruiker
     view: Dashboardweergave
+    saver_scale: Weergaveschaal van de schermbeveiliging
+    scale: Weergaveschaal van het dashboard
   first: Eerste weergave
   group:
     lovelace: Home Assistant-dashboard
@@ -1864,24 +2082,25 @@ lovelace:
     integration: Installeer de EchoLocal-integratie in Home Assistant
     user: Kies een gebruiker via Instellingen › Dashboard
   loading: Home Assistant laden
-  scale:
-    value: '{{.N}}%'
   setting:
     dashboard:
       _: Dashboard
       help: Home Assistant-dashboard in dashboardmodus; leeg gebruikt het standaarddashboard
+    header:
+      _: Kopbalk
+      help: De kopbalk van Home Assistant boven aan het dashboard, met de weergavetabbladen
     saver_dashboard:
       _: Schermbeveiligingsdashboard
       help: Home Assistant-dashboard als schermbeveiliging; leeg gebruikt het standaarddashboard
-    saver_scale:
-      _: Weergaveschaal van de schermbeveiliging
-      help: Zoom van de dashboardpagina van de schermbeveiliging, van 50 tot 100 procent
+    saver_kept:
+      _: Schermbeveiliging geladen houden
+      help: Het dashboard van de schermbeveiliging blijft tussen schermbeveiligingen op de achtergrond open
     saver_view:
       _: Schermbeveiligingsweergave
       help: Weergave van het schermbeveiligingsdashboard om te openen; leeg opent de eerste weergave
-    scale:
-      _: Weergaveschaal
-      help: Zoom van de Home Assistant-dashboardpagina, van 50 tot 100 procent
+    sidebar:
+      _: Zijbalk
+      help: De zijbalk van Home Assistant naast het dashboard
     theme:
       _: Thema
       help: Home Assistant-thema voor de dashboardpagina's; leeg houdt het standaardthema
@@ -1891,11 +2110,19 @@ lovelace:
     view:
       _: Weergave
       help: Weergave van het Home Assistant-dashboard om te openen; leeg opent de eerste weergave
+    saver_scale:
+      _: Weergaveschaal van de schermbeveiliging
+      help: Zoom van de dashboardpagina van de schermbeveiliging, van 50 tot 100 procent
+    scale:
+      _: Weergaveschaal
+      help: Zoom van de Home Assistant-dashboardpagina, van 50 tot 100 procent
   theme:
     default: Home Assistant-standaard
   unreachable:
     _: Home Assistant is niet bereikbaar
     retry: Automatisch opnieuw proberen · tik om het nu te proberen
+  scale:
+    value: '{{.N}}%'
 mealie:
   group:
     mealie: Mealie
@@ -1940,12 +2167,18 @@ media:
     mini:
       _: Minispeler
       help: Toont een kleine spelerbalk terwijl media speelt en er geen pagina open is
+    picture_size:
+      _: Beeld-in-beeld
+      help: Breedte van de verkleinde video, in procent van de lange schermzijde; 0 om uit te schakelen
     player:
       _: Speler bij start
       help: Of de volledige spelerkaart opent als het afspelen begint
     sendspin:
       _: Sendspin
       help: Draait de Sendspin-speler
+    tv:
+      _: Standaard tv-dienst
+      help: Dienst die een zender afspeelt als een spraakverzoek er geen noemt
 message:
   close: Sluiten
 microphone:
@@ -2007,6 +2240,7 @@ music:
     radio: Radiozender
     track: Nummer
   library: Bibliotheek
+  mine: Hier
   next: Hierna afspelen
   none: Geen Music Assistant-luidsprekers
   nothing: Hier staat niets
@@ -2054,104 +2288,17 @@ night:
   clock: Dimmen tot een klok
   dim: Dimmen
   none: Niets
-  "off": Scherm uitzetten
+  'off': Scherm uitzetten
 onboard:
   add: Scan de code en voeg toe
   hint: Scan de code en voer dan dit adres in.
   or: of voer dit adres in
   title: Voeg mij toe aan Home Assistant
-openclaw:
-  action:
-    cancel: Cancel
-    connect: Connect / test
-    delete: Delete credentials
-    disconnect: Disconnect
-    forget: Forget
-    pair_again: Pair again
-    save: Save
-  boot:
-    authentication: Credentials rejected
-    connected: Connected
-    connecting: Connecting
-    disabled: Disabled
-    identity: Invalid device identity
-    not_configured: Not configured
-    offline: Offline; reconnecting in background
-    pairing: Approve the device on the Gateway
-    protocol: Incompatible protocol
-    settings: Check settings
-    storage: Credentials unreadable
-    tls: TLS verification failed
-  connection: Connection
-  diagnostics:
-    clear: Clear diagnostics
-    direction:
-      in: Received
-      local: Local
-      out: Sent
-      unknown: Event
-    hint: Limited technical events, without content or credentials.
-    label: Diagnostics
-    received: Event received
-    title: OpenClaw diagnostics
-    unknown: Unknown result
-  endpoint:
-    hint: Saved WSS address; editable here.
-    label: Gateway address
-  error:
-    approval_required: Approve the device on the Gateway, then test again here.
-    authentication: Credentials were rejected. Check the token and device approval.
-    credentials_missing: Enter and save the Gateway token first.
-    dns: The Gateway name could not be resolved.
-    identity: The local device identity is invalid.
-    invalid_endpoint: Enter a valid wss:// address without credentials, query or fragment.
-    network: Network interrupted or Gateway unreachable.
-    protocol: The Gateway protocol is incompatible.
-    settings: Check connection settings and credentials.
-    storage: Local credentials could not be read or saved.
-    timeout: The connection timed out.
-    tls: The TLS certificate or server name could not be verified.
-    unavailable: Gateway temporarily unavailable.
-  event:
-    application_event: Application event
-    backoff: Reconnect delay
-    challenge: Connection challenge
-    close: Socket closed
-    connect: Connection
-    credentials: Credential storage
-    disconnect: Disconnect
-    forget: Local credentials removed
-    hello: Gateway handshake
-    pair_again: Pair again
-    settings_saved: Settings saved
-    shutdown: Gateway shutdown
-    stop: Connection stopped
-    transport: Transport
-    upgrade: WebSocket upgrade
-  forget:
-    hint: Gateway authorization remains and must be revoked separately there.
-    label: Delete locally only
-    title: Forget OpenClaw locally?
-  notice:
-    saved: Saved.
-  pairing:
-    hint: Save the address and token, connect, and approve the device on the Gateway. Then connect again.
-    title: Device pairing
-  state:
-    connected: Connected
-    connecting: Connecting
-    disconnected: Disconnected
-    error: Connection failed
-    pairing: Gateway approval required
-    reconnecting: Reconnecting
-  title: OpenClaw
-  token:
-    hint: Saved access or device token; masked and editable.
-    label: Gateway token
 peer:
   cap:
     audio: Gesprekken
     broadcast: Omroepberichten
+    live: Live omroepen
     sync: Instellingen synchroniseren
     video: Videogesprekken
   checking: Controleren
@@ -2169,14 +2316,11 @@ photos:
   app: Foto's
   entity:
     app:
+      details: Foto's-app fotodetails
       every: Foto's-app volgende foto elke
       fit: Foto's-app passing
-      source: Photos app sources
       transition: Foto's-app overgang
-    feed:
-      enabled: JSON Feed enabled
-      refresh: JSON Feed refresh
-      url: JSON Feed URL
+      source: Photos app sources
     google:
       album1:
         _: Google Foto's-album 1 link
@@ -2200,24 +2344,23 @@ photos:
       people: Immich-personen
       quality: Immich-kwaliteit
       server: Immich-server
+      skip_albums: Over te slaan Immich-albums
       tags: Immich-tags
+    status: Foto's {{.Source}} status
+    feed:
+      enabled: JSON Feed enabled
+      refresh: JSON Feed refresh
+      url: JSON Feed URL
     saver:
       source: Screen saver sources
-    status: Foto's {{.Source}} status
     wallpaper:
       source: Wallpaper sources
-  feed:
-    no_player: Video playback unavailable
-    play: Play video
   google: Google Foto's
   group:
-    feed: JSON Feed
     google: Google Foto's
     immich: Immich
     photos: Foto's
-  help:
-    feed:
-      refresh: Changing either direction restarts the ranked list and renews media links. Automatically reloads after each complete traversal.
+    feed: JSON Feed
   immich: Immich
   page: Foto's
   quality:
@@ -2225,57 +2368,56 @@ photos:
     preview: Voorbeeld
   setting:
     app:
+      details:
+        _: Foto's-app fotodetails
+        help: Toont beschrijving, plaats, maand en jaar van elke foto in de Foto's-app, voor zover bekend
       every:
         _: Foto's-app volgende foto elke
         help: Hoe vaak de Foto's-app naar de volgende foto gaat; Nooit blijft bij één foto
       fit:
         _: Foto's-app passing
         help: Hoe de Foto's-app elke foto op het scherm past
-      source: Photos app sources
       transition:
         _: Foto's-app overgang
         help: Animatie van de Foto's-app tussen foto's
-    feed:
-      enabled: Enable JSON Feed
-      refresh: Refresh feed (toggle)
-      url: Feed URL
+      source: Photos app sources
     google:
       album1:
         _: Album 1 link
-        example: https://photos.app.goo.gl/…
         help: Link naar een gedeeld Google Foto's-album als fotobron
         weight:
           _: Album 1 aandeel
           help: Hoe vaak dit album wordt gekozen ten opzichte van de andere, 0 tot 10; 0 slaat het over
+        example: https://photos.app.goo.gl/…
       album2:
         _: Album 2 link
-        example: https://photos.app.goo.gl/…
         help: Link naar een gedeeld Google Foto's-album als fotobron
         weight:
           _: Album 2 aandeel
           help: Hoe vaak dit album wordt gekozen ten opzichte van de andere, 0 tot 10; 0 slaat het over
+        example: https://photos.app.goo.gl/…
       album3:
         _: Album 3 link
-        example: https://photos.app.goo.gl/…
         help: Link naar een gedeeld Google Foto's-album als fotobron
         weight:
           _: Album 3 aandeel
           help: Hoe vaak dit album wordt gekozen ten opzichte van de andere, 0 tot 10; 0 slaat het over
+        example: https://photos.app.goo.gl/…
       album4:
         _: Album 4 link
-        example: https://photos.app.goo.gl/…
         help: Link naar een gedeeld Google Foto's-album als fotobron
         weight:
           _: Album 4 aandeel
           help: Hoe vaak dit album wordt gekozen ten opzichte van de andere, 0 tot 10; 0 slaat het over
+        example: https://photos.app.goo.gl/…
       enabled:
         _: Inschakelen
         help: Gebruikt de gedeelde Google Foto's-albums als fotobron
     immich:
       albums:
         _: Albums
-        example: Family, Summer 2026
         help: Door komma's gescheiden Immich-albumnamen als bron; leeg betekent elk album
+        example: Family, Summer 2026
       enabled:
         _: Inschakelen
         help: Gebruikt een Immich-server als fotobron
@@ -2290,38 +2432,51 @@ photos:
         help: Toont Immich-herinneringen "Op deze dag" vóór willekeurige foto's
       people:
         _: Personen
-        example: Alex, Sam
         help: Door komma's gescheiden Immich-personen als bron; leeg betekent iedereen
+        example: Alex, Sam
       quality:
         _: Kwaliteit
         help: Downloadt het voorbeeldformaat van Immich of de afbeelding op volledig formaat
       server:
         _: Server
-        example: https://photos.example.com
         help: Adres van de Immich-server
+        example: https://photos.example.com
+      skip_albums:
+        _: Albums overslaan
+        help: Door komma's gescheiden Immich-albumnamen om over te slaan, ook als een foto in een ander album staat
       tags:
         _: Tags
-        example: kitchen, favorites
         help: Door komma's gescheiden Immich-tags als bron; leeg betekent elke tag
+        example: kitchen, favorites
+    feed:
+      enabled: Enable JSON Feed
+      refresh: Refresh feed (toggle)
+      url: Feed URL
     saver:
       source: Screen saver sources
     wallpaper:
       source: Wallpaper sources
-  source:
-    existing: Immich / Google Photos
-    feed: JSON Feed
-    mixed: Existing + JSON Feed
   sources: Bronnen
   status:
     _: Status
     empty: Geen passende foto's
-    feed_invalid: Invalid JSON Feed 1.1. Check format and URL.
-    feed_partial: Some links were skipped or a limit reached. Check MIME types and refresh expired links.
     key: Verkeerde API-sleutel
     old: 'Immich {{.Version}}: vereist 3.2 of nieuwer'
     permission: API-sleutel heeft {{.Name}} nodig
     unknown: Niets met de naam {{.Name}}
     unreachable: Server niet bereikbaar
+    feed_invalid: Invalid JSON Feed 1.1. Check format and URL.
+    feed_partial: Some links were skipped or a limit reached. Check MIME types and refresh expired links.
+  feed:
+    no_player: Video playback unavailable
+    play: Play video
+  help:
+    feed:
+      refresh: Changing either direction restarts the ranked list and renews media links. Automatically reloads after each complete traversal.
+  source:
+    existing: Immich / Google Photos
+    feed: JSON Feed
+    mixed: Existing + JSON Feed
 phototransition:
   cut: Geen
   dissolve: Oplossen
@@ -2336,6 +2491,11 @@ place:
 player:
   ad: Advertentie
   ad_clip: Advertentie {{.Clip}} van {{.Clips}}
+  cast_failed: Niet gestart
+  cast_none: Geen apparaten gevonden
+  cast: Casten
+  cast_idle: Er wordt niets afgespeeld
+  cast_to: Casten naar
   full: Volledige speler
   live: LIVE
   lyrics: Songtekst
@@ -2345,8 +2505,6 @@ player:
 plex:
   app: Plex
   asking: Inlogcode ophalen…
-  cantplay: Dit kan hier niet worden afgespeeld
-  categories: Categorieën
   connecting: Verbinden met Plex…
   empty: Hier is nog niets
   episode: S{{.S}} A{{.E}}
@@ -2355,37 +2513,41 @@ plex:
   home: Start
   hours: '{{.N}} u'
   hours_minutes: '{{.H}} u {{.M}} min'
+  categories: Categorieën
   library: Bibliotheek
   mark_unwatched: Markeren als niet gezien
   mark_watched: Markeren als gezien
   minutes: '{{.N}} min'
   nothing: Niets gevonden
+  recommended: Aanbevolen
+  see_all: Alles tonen
+  shuffle: Willekeurig
+  sort: 'Sorteren: {{.Name}}'
+  subtitles: 'Ondertitels: {{.Name}}'
+  titles: '{{.N}} titels'
+  unwatched_only: Niet gezien
   pin:
     _: Voer de pincode van {{.Name}} in
     wrong: Verkeerde pincode, probeer opnieuw
   play: Afspelen
   profile:
     switch: Profiel wisselen
-  recommended: Aanbevolen
   refused: Plex heeft dit apparaat afgemeld
   resume: Hervatten vanaf {{.Time}}
   search:
     _: Zoeken
     hint: Zoek films, series en muziek
-  see_all: Alles tonen
-  shuffle: Willekeurig
   signin:
     _: Inloggen
     again: Nieuwe code ophalen
-    enter: en voer in
     expired: De code is verlopen
     failed: Plex is niet bereikbaar om in te loggen
+    enter: en voer in
     go: Ga op je telefoon of computer naar
     hint: Log in met je Plex-account om je bibliotheken hier te bekijken
     title: Inloggen bij Plex
     waiting: Wachten op goedkeuring…
   signout: Afmelden
-  sort: 'Sorteren: {{.Name}}'
   status:
     _: Status
     choosing: Profiel kiezen
@@ -2395,12 +2557,10 @@ plex:
     signedout: Niet ingelogd
     signing: Inloggen…
     unreachable: Server niet bereikbaar
-  subtitles: 'Ondertitels: {{.Name}}'
-  titles: '{{.N}} titels'
   unreachable: Je Plex-server is niet bereikbaar
   unwatched: '{{.N}} niet gezien'
-  unwatched_only: Niet gezien
   who: Wie kijkt er?
+  cantplay: Dit kan hier niet worden afgespeeld
 position:
   bottom: Onder
   center: Midden
@@ -2411,7 +2571,7 @@ poster:
   entity:
     every: Achtergrond wisselt
     fit: Achtergrond passing
-    "on": Achtergrond
+    'on': Achtergrond
     transition: Achtergrond overgang
   every: Wisselen elke
   group:
@@ -2425,7 +2585,7 @@ poster:
     fit:
       _: Passing
       help: Hoe de achtergrondfoto op het scherm past
-    "on":
+    'on':
       _: Achtergrond tonen
       help: Toont een foto uit de fotobronnen achter het rustscherm
     transition:
@@ -2448,6 +2608,9 @@ presence:
     range:
       _: Detectiebereik
       help: Hoe ver weg de nabijheidssensor iemand als aanwezig telt, 1 dichtbij tot 5 ver
+    dock:
+      _: Dock tonen bij nadering
+      help: Iemand die dichtbij komt toont het verborgen dock tot het weer verdwijnt
     wake:
       _: Wekken bij beweging
       help: Iemand in de buurt wekt het scherm uit rust en houdt het wakker
@@ -2595,8 +2758,8 @@ rtsp:
       help: Wachtwoord dat RTSP-clients moeten opgeven; leeg laat iedereen toe
     username:
       _: Gebruikersnaam
-      example: viewer
       help: Gebruikersnaam die RTSP-clients samen met het wachtwoord moeten opgeven
+      example: viewer
 screen:
   group:
     lock: Vergrendeling
@@ -2605,18 +2768,11 @@ screen:
     alert:
       _: Meldingsstijl
       help: 'Hoe schermmeldingen verschijnen: banner, kaart, volledig scherm of toast'
-    video:
-      backlight:
-        _: Videohelderheid
-        help: Opgeslagen videohelderheid, 0 tot 100%; correctie in automatische modus
-      auto:
-        _: Automatische videohelderheid
-        help: Gebruik de lichtsensor tijdens videoweergave
     auto:
-      _: Automatische helderheid zonder video
+      _: Automatische helderheid
       help: Stelt de schermhelderheid in met de omgevingslichtsensor
     backlight:
-      _: Helderheid zonder video
+      _: Helderheid
       help: Schermhelderheid, 0 tot 100%; met automatische helderheid verschuift het het automatische niveau
     custom:
       accent:
@@ -2676,7 +2832,20 @@ screen:
     volume:
       _: Positie van het volumepaneel
       help: Kant van het scherm waar het volumepaneel verschijnt
+    video:
+      backlight:
+        _: Videohelderheid
+        help: Opgeslagen videohelderheid, 0 tot 100%; correctie in automatische modus
+      auto:
+        _: Automatische videohelderheid
+        help: Gebruik de lichtsensor tijdens videoweergave
 settings:
+  connectivity: "Connectiviteit"
+  tier:
+    applications: "Toepassingen"
+    general: "Algemene instellingen"
+    interface: "Interface"
+    voice: "Spraak"
   about: Over
   assistants: Spraakassistenten
   camera: Camera
@@ -2743,6 +2912,75 @@ stream:
   main: Hoofd
   media: Media
   voice: Spraak
+stremio:
+  genre:
+    all: 'Alle genres'
+  remaining: 'Nog {{.Left}}'
+  short: 'S{{.S}} E{{.E}}'
+  watching: 'Verder kijken'
+  account:
+    _: 'Stremio-account'
+    again: 'Nieuwe code'
+    asking: 'Inlogcode ophalen…'
+    ended: 'De aanmelding is verlopen; log opnieuw in'
+    enter: 'en voer in'
+    expired: 'De code is verlopen'
+    failed: 'Stremio niet bereikbaar om in te loggen'
+    follows: 'De addonlijst volgt je Stremio-account; voeg addons toe in Stremio en tik op Addons synchroniseren'
+    go: 'Open op een telefoon of computer'
+    hint: 'Haal de addonlijst uit je Stremio-account met een korte code'
+    keep: 'De addonlijst blijft zoals hij is'
+    signin: 'Inloggen bij Stremio'
+    signout: 'Uitloggen bij Stremio'
+    sync: 'Addons synchroniseren'
+    synced: '{{.N}} addons, om {{.At}}'
+    syncfailed: 'Synchroniseren mislukt'
+    syncing: 'Synchroniseren…'
+    title: 'Inloggen bij Stremio'
+    waiting: 'Wachten op bevestiging…'
+  addons: Add-ons
+  app: Stremio
+  broken: '{{.N}} add-ons konden niet gelezen worden'
+  empty: Je add-ons hebben hier niets te tonen
+  episode: 'Aflevering {{.N}}'
+  failed: '{{.N}} add-ons gaven geen antwoord'
+  finding: Je add-ons vragen naar streams…
+  fromstart: 'Vanaf het begin'
+  group:
+    stremio: Stremio
+  kind:
+    channel: Kanalen
+    movie: Films
+    series: Series
+    tv: TV
+  loading: Je add-ons lezen…
+  noaddons: Voeg een Stremio-add-on toe in Instellingen
+  noepisodes: Geen afleveringen vermeld
+  norows: Je add-ons hebben geen catalogi; voeg Cinemeta toe voor films en series
+  nostreamaddon: Geen van je add-ons geeft hiervoor streams; voeg een stream-add-on toe in Instellingen
+  nostreams: Geen streams gevonden
+  nothing: Niets gevonden
+  unplayable: Geen afspeelbare streams
+  play: Afspelen
+  resume: 'Verder vanaf {{.At}}'
+  row: '{{.Name}} · {{.Kind}}'
+  search: Films en series zoeken
+  season: 'Seizoen {{.N}}'
+  setting:
+    addons:
+      _: Add-ons
+      help: Manifest-adressen van je Stremio-add-ons, één per regel, in de volgorde waarin ze gevraagd worden; Cinemeta geeft catalogi, een stream-add-on iets om af te spelen
+  specials: Specials
+  starting: starten…
+  status:
+    _: Status
+    loading: Add-ons lezen…
+    noaddons: Geen add-ons ingesteld
+    ready: Klaar
+    unreachable: Add-ons niet bereikbaar
+  streams: Streams
+  unreachable: Je add-ons zijn niet bereikbaar
+  watched: 'Gekeken tot {{.At}}'
 style:
   eink: E-ink
   glass: Glas
@@ -2754,6 +2992,12 @@ style:
   standard: Standaard
   terminal: Terminal
   title: Stijl
+subtitles:
+  closed: Ondertiteling (CC)
+  none: Geen ondertiteling
+  off: Uit
+  reading: Ondertiteling laden…
+  title: Ondertiteling
 sync:
   busy: '{{.Peer}} is bezet'
   cancelled: Synchronisatie geannuleerd
@@ -2779,6 +3023,19 @@ system:
     hint: TLS-certificaatcontrole
   title: Systeem
 tessera:
+  bottom:
+    dock: Paginapaneel
+    home: Startpagina
+    'off': Niets
+  starting: Tessera wordt gestart
+  turn:
+    cover: Bedekken
+    deck: Stapel
+    fade: Vervagen
+    none: Geen
+    reveal: Onthullen
+    slide: Schuiven
+    zoom: Zoom
   again: Tik nogmaals om te ontgrendelen
   ago: '{{.T}} geleden'
   alarm:
@@ -2879,10 +3136,6 @@ tessera:
     window:
       "off": Dicht
       "on": Open
-  bottom:
-    dock: Paginapaneel
-    home: Startpagina
-    "off": Niets
   card:
     empty: Geen geschiedenis voor deze periode
     high: Hoog {{.V}} om {{.T}}
@@ -2946,14 +3199,6 @@ tessera:
     name: Zon
     rise: Zonsopkomst {{.T}}
     set: Zonsondergang {{.T}}
-  turn:
-    cover: Bedekken
-    deck: Stapel
-    fade: Vervagen
-    none: Geen
-    reveal: Onthullen
-    slide: Schuiven
-    zoom: Zoom
   updating: Bijwerken…
   vacuum:
     battery: Batterij {{.N}}%
@@ -3027,8 +3272,8 @@ thermostat:
     low: Laag
     medium: Gemiddeld
     middle: Midden
-    "off": Uit
-    "on": Aan
+    'off': Uit
+    'on': Aan
   fanning: Ventilator draait
   full: Maximaal {{.N}}; zet er eerst een uit
   group:
@@ -3058,7 +3303,7 @@ thermostat:
     fan_only: Ventilator
     heat: Verwarmen
     heat_cool: Auto
-    "off": Uit
+    'off': Uit
   no-preset: Geen voorinstelling
   none: Geen thermostaten gekozen
   out: Buiten
@@ -3097,6 +3342,12 @@ timer:
   new: "Nieuwe timer"
   pause: "Pauzeren"
   preset: "{{.Minutes}} min"
+  custom: "Aangepast"
+  running: "Lopend"
+  hours: "Uren"
+  minutes: "Minuten"
+  seconds: "Seconden"
+  in_minutes: "(minuten)"
   resume: "Hervatten"
   start: "Starten"
   failed: "Niet verzonden"
@@ -3128,8 +3379,8 @@ todo:
       help: Toont afgevinkte items onder de open items, met een knop om ze te wissen
     entities:
       _: Takenlijsten
-      example: todo.shopping_list,todo.hardware
       help: Getoonde Home Assistant-takenlijsten, als door komma's gescheiden lijst
+      example: todo.shopping_list,todo.hardware
   title: Boodschappenlijst
 tone:
   alert: Alarm
@@ -3140,7 +3391,7 @@ tone:
 touches:
   details: Details
   dots: Stippen
-  "off": Uit
+  'off': Uit
 tv:
   app: Tv
   empty: Niets op tv
@@ -3154,8 +3405,8 @@ tv:
   setting:
     default:
       _: Standaard-tv
-      example: media_player.yttv_living_room
       help: Tv waarop YouTube TV-spraakverzoeken spelen als er geen tv wordt genoemd
+      example: media_player.yttv_living_room
     favorites:
       _: Favorieten
       help: YouTube TV-zenders met een ster die bovenaan de tv-gids staan
@@ -3222,7 +3473,6 @@ twitch:
     rating: Waardering
     played: Laatst bekeken
     runtime: Speelduur
-  cantplay: Dit kan hier niet worden afgespeeld
   empty: Hier is nog niets
   episode: S{{.S}} A{{.E}}
   fromstart: Vanaf het begin afspelen
@@ -3243,6 +3493,7 @@ twitch:
   play: Afspelen
   resume: Hervatten vanaf {{.Time}}
   signout: Afmelden
+  cantplay: Dit kan hier niet worden afgespeeld
 uisize:
   compact: Compact
   large: Groot
@@ -3253,6 +3504,7 @@ update:
   available: '{{.Version}} beschikbaar'
   channel:
     _: Updatekanaal
+    custom: Aangepast
     dev: Ontwikkeling
     stable: Stabiel
   check: Zoeken naar updates
@@ -3267,6 +3519,9 @@ update:
     channel:
       _: Updatekanaal
       help: Releasekanaal waar firmware-updates vandaan komen; wijzigen zoekt naar een update
+    source:
+      _: Aangepaste updatebron
+      help: GitHub-repository (eigenaar/naam) waarvan de nieuwste release wordt geïnstalleerd, of het adres van een manifest.json
   title: Software-update
   unreachable: Kon de updateserver niet bereiken
   versions:
@@ -3281,6 +3536,13 @@ upgrade:
   line: Bijwerken naar {{.Version}} · {{.Status}}
   percent: '{{.N}}%'
   preparing: '{{.Name}} wordt klaargemaakt · {{.Status}}'
+usb:
+  group:
+    usb: USB
+  setting:
+    power:
+      _: USB-voeding
+      help: Laadt apparaten op via de USB-poort. Uit zolang er een computer is aangesloten
 visual:
   aurora: Noorderlicht
   classic-vu: Klassieke VU
@@ -3323,8 +3585,8 @@ visual:
       help: Animatie die de visualizer tekent als reactie op geluid
     label:
       _: Label van de visual
-      example: Kitchen
       help: Tekst tot 32 tekens, getoond door visuals die een label tekenen
+      example: Kitchen
     lift:
       _: Visualizer-versterking
       help: Versterking van 0 tot 40 dB voor het microfoongeluid waarop visuals reageren
@@ -3364,6 +3626,12 @@ voice:
       call_hangup:
         _: Een oproep beëindigen
         help: Laat zinnen in Home Assistant Assist zoals "ophangen" een oproep beëindigen of weigeren
+      iptv:
+        _: IPTV kijken
+        help: Laat zinnen in Home Assistant Assist een IPTV-zender aanzetten
+      stremio:
+        _: 'Stremio-titel openen'
+        help: 'Laat Home Assistant Assist-zinnen zoals "open de film Dune" een film of serie openen in de Stremio-app'
       personal:
         _: Persoonlijke verzoeken
         help: Laat zinnen in Home Assistant Assist zoals "wat staat er in mijn agenda" of "zet melk op mijn lijst" handelen voor de persoon wiens stem herkend is
@@ -3437,6 +3705,7 @@ weather:
   alerts:
     hint: Waarschuwingen voor zwaar weer in de VS van de National Weather Service voor je huis
   animate: Animeren
+  backing: Achtergrond
   cond:
     clear-night: Helder
     cloudy: Bewolkt
@@ -3466,6 +3735,9 @@ weather:
     weather: Weer
   humidity: Luchtvochtigheid {{.N}}%
   idle: Tonen op de schermbeveiliging
+  level:
+    _: Uitlijnen met klok
+    hint: Staat op gelijke hoogte met de klok in plaats van aan de schermrand
   look:
     _: Weergave
     card: Kaart
@@ -3485,20 +3757,26 @@ weather:
     animate:
       _: Dashboardweer animeren
       help: Animeert het weerpictogram op het dashboard
+    backing:
+      _: Achtergrond van het dashboardweer
+      help: Tekent niets, een zachte schaduw of een kaart achter het dashboardweer
     dashboard:
       _: Weer op het dashboard
       help: Toont het huidige weer op het dashboard
     entity:
       _: Weerentiteit
-      example: weather.home
       help: Home Assistant-weerentiteit voor het huidige weer; leeg kiest de eerste die wordt gevonden
+      example: weather.home
     forecast:
       _: Verwachtingsentiteit
-      example: weather.home
       help: Weerentiteit waar de dagverwachting vandaan komt; leeg gebruikt de weerentiteit
+      example: weather.home
     idle:
       _: Weer op de schermbeveiliging
       help: Toont het huidige weer op de schermbeveiliging
+    level:
+      _: Dashboardweer uitlijnen met klok
+      help: Zet het dashboardweer op de hoogte van de klok, ongeacht de verticale positie
     look:
       _: Weergave van het dashboardweer
       help: 'Indeling van het dashboardweer: compact, stapel, pictogram, woorden, kaart of detail'
@@ -3518,6 +3796,12 @@ weather:
       animate:
         _: Weer op de schermbeveiliging animeren
         help: Animeert het weerpictogram op de schermbeveiliging
+      backing:
+        _: Achtergrond van het weer op de schermbeveiliging
+        help: Tekent niets, een zachte schaduw of een kaart achter het weer op de schermbeveiliging
+      level:
+        _: Weer op de schermbeveiliging uitlijnen met klok
+        help: Zet het weer op de schermbeveiliging op de hoogte van de klok, ongeacht de verticale positie
       look:
         _: Weergave van het weer op de schermbeveiliging
         help: 'Indeling van het weer op de schermbeveiliging: compact, stapel, pictogram, woorden, kaart of detail'
@@ -3618,3 +3902,183 @@ youtube:
   waiting: Wachten op goedkeuring…
 zone:
   title: Tijdzone
+clawtalk:
+  agent: Agent
+  agent_number: Agent {{.N}}
+  caption_assistant: Assistant
+  caption_empty: No recognized speech yet
+  caption_hint: Newest first · recognized text, not an audio recording
+  caption_user: You
+  configure_target: Select OpenClaw as the speech target in this assistant’s settings.
+  context: Conversation context
+  context_number: Conversation {{.N}}
+  default_tone: Default
+  delete_all: Delete all histories
+  delete_hint: Removes only text cached on this Echo. Gateway conversations remain unchanged. A deleted active history stays hidden until the next activation.
+  delete_one: Delete this history
+  device_context: Echo conversation
+  end: End conversation
+  end_hint: Say “end conversation” or use the button below.
+  end_tone: End tone
+  gateway_default: Gateway default
+  history: Conversation history
+  history_local: Local display history
+  loading: Loading…
+  mic_live: 'Microphone: capturing audio'
+  mic_off: 'Microphone: not capturing'
+  mic_wait: 'Microphone: waiting for audio'
+  model: Voice model
+  model_hint: Use the Gateway default or choose a native Live model from its current catalogue.
+  new_context: New conversation on next activation
+  new_each: A new context is created for every activation.
+  resume: Resume conversation
+  resume_hint: Reuse the selected context across activations. Turn off to start fresh each time.
+  seconds: '{{.N}} seconds'
+  select_agent: Select an agent
+  start_tone: Start tone
+  state:
+    connecting: Connecting…
+    ended: Conversation ended
+    error: OpenClaw conversation failed. No Home Assistant fallback was used.
+    listening: Listening
+    muted: Microphone muted — conversation ended
+    speaking: Speaking
+    thinking: Thinking…
+  target: Conversation target
+  timeout: Inactivity timeout
+  tone_preview: Preview
+  tone_preview_hint: Preview does not save or start a conversation. Available outside active conversations; Off stays silent.
+  tone_use: Use this tone
+  unavailable: OpenClaw is unavailable. Check the connection and Talk authorization.
+date:
+  layout: Monday, 2 January
+  month:
+    april: April
+    august: August
+    december: December
+    february: February
+    january: January
+    july: July
+    june: June
+    march: March
+    may: May
+    november: November
+    october: October
+    september: September
+  month_short:
+    april: Apr
+    august: Aug
+    december: Dec
+    february: Feb
+    january: Jan
+    july: Jul
+    june: Jun
+    march: Mar
+    may: May
+    november: Nov
+    october: Oct
+    september: Sep
+  weekday:
+    friday: Friday
+    monday: Monday
+    saturday: Saturday
+    sunday: Sunday
+    thursday: Thursday
+    tuesday: Tuesday
+    wednesday: Wednesday
+  weekday_short:
+    friday: Fri
+    monday: Mon
+    saturday: Sat
+    sunday: Sun
+    thursday: Thu
+    tuesday: Tue
+    wednesday: Wed
+openclaw:
+  action:
+    cancel: Cancel
+    connect: Connect / test
+    delete: Delete credentials
+    disconnect: Disconnect
+    forget: Forget
+    pair_again: Pair again
+    save: Save
+  boot:
+    authentication: Credentials rejected
+    connected: Connected
+    connecting: Connecting
+    disabled: Disabled
+    identity: Invalid device identity
+    not_configured: Not configured
+    offline: Offline; reconnecting in background
+    pairing: Approve the device on the Gateway
+    protocol: Incompatible protocol
+    settings: Check settings
+    storage: Credentials unreadable
+    tls: TLS verification failed
+  connection: Connection
+  diagnostics:
+    clear: Clear diagnostics
+    direction:
+      in: Received
+      local: Local
+      out: Sent
+      unknown: Event
+    hint: Limited technical events, without content or credentials.
+    label: Diagnostics
+    received: Event received
+    title: OpenClaw diagnostics
+    unknown: Unknown result
+  endpoint:
+    hint: Saved WSS address; editable here.
+    label: Gateway address
+  error:
+    approval_required: Approve the device on the Gateway, then test again here.
+    authentication: Credentials were rejected. Check the token and device approval.
+    credentials_missing: Enter and save the Gateway token first.
+    dns: The Gateway name could not be resolved.
+    identity: The local device identity is invalid.
+    invalid_endpoint: Enter a valid wss:// address without credentials, query or fragment.
+    network: Network interrupted or Gateway unreachable.
+    protocol: The Gateway protocol is incompatible.
+    settings: Check connection settings and credentials.
+    storage: Local credentials could not be read or saved.
+    timeout: The connection timed out.
+    tls: The TLS certificate or server name could not be verified.
+    unavailable: Gateway temporarily unavailable.
+  event:
+    application_event: Application event
+    backoff: Reconnect delay
+    challenge: Connection challenge
+    close: Socket closed
+    connect: Connection
+    credentials: Credential storage
+    disconnect: Disconnect
+    forget: Local credentials removed
+    hello: Gateway handshake
+    pair_again: Pair again
+    settings_saved: Settings saved
+    shutdown: Gateway shutdown
+    stop: Connection stopped
+    transport: Transport
+    upgrade: WebSocket upgrade
+  forget:
+    hint: Gateway authorization remains and must be revoked separately there.
+    label: Delete locally only
+    title: Forget OpenClaw locally?
+  notice:
+    saved: Saved.
+  pairing:
+    hint: Save the address and token, connect, and approve the device on the Gateway. Then connect again.
+    title: Device pairing
+  state:
+    connected: Connected
+    connecting: Connecting
+    disconnected: Disconnected
+    error: Connection failed
+    pairing: Gateway approval required
+    reconnecting: Reconnecting
+  title: OpenClaw
+  token:
+    hint: Saved access or device token; masked and editable.
+    label: Gateway token

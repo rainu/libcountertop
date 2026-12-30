@@ -1,8 +1,6 @@
 package schema
 
 import (
-	"maps"
-
 	"github.com/ygelfand/libcountertop/pkg/settings/storage"
 )
 
@@ -20,6 +18,7 @@ type Shared struct {
 	Certs      Certs      `json:"certs"`
 	Cast       Cast       `json:"cast"`
 	Clock      Clock      `json:"clock"`
+	Dashboards Dashboards `json:"dashboards"`
 	Diag       Diag       `json:"diag"`
 	Dial       Dial       `json:"dial"`
 	Doorbell   Doorbell   `json:"doorbell"`
@@ -53,6 +52,8 @@ type Shared struct {
 	Plex            Plex            `json:"plex,omitzero"`
 	Jellyfin        Jellyfin        `json:"jellyfin,omitzero"`
 	Twitch          Twitch          `json:"twitch,omitzero"`
+	IPTV            IPTV            `json:"iptv,omitzero"`
+	Stremio         Stremio         `json:"stremio,omitzero"`
 }
 
 func DefaultShared() Shared {
@@ -74,6 +75,8 @@ func DefaultShared() Shared {
 		Home:       DefaultHome(),
 		HomeAlarm:  DefaultHomeAlarm(),
 		Idle:       DefaultIdle(),
+		IPTV:       DefaultIPTV(),
+		Stremio:    DefaultStremio(),
 		Lovelace:   DefaultLovelace(),
 		Mealie:     DefaultMealie(),
 		Media:      DefaultMedia(),
@@ -97,7 +100,6 @@ func DefaultShared() Shared {
 }
 
 func (s Shared) Clone() Shared {
-	s.Calendar.Colors = maps.Clone(s.Calendar.Colors)
 	s.Wake = s.Wake.Clone()
 	s.Cast = s.Cast.Clone()
 	s.Camera = s.Camera.Clone()
@@ -106,10 +108,16 @@ func (s Shared) Clone() Shared {
 	s.HomeAlarm = s.HomeAlarm.Clone()
 	s.Thermostat = s.Thermostat.Clone()
 	s.Apps = s.Apps.Clone()
+	s.Dashboards = s.Dashboards.Clone()
 	s.Todo = s.Todo.Clone()
 	s.Radio = s.Radio.Clone()
 	s.Voice = s.Voice.Clone()
 	s.YouTubeAccounts = s.YouTubeAccounts.Clone()
+	s.IPTV = s.IPTV.Clone()
+	s.Stremio = s.Stremio.Clone()
+	s.TV = s.TV.Clone()
+	s.Calendar = s.Calendar.Clone()
+	s.Media = s.Media.Clone()
 	return s
 }
 
@@ -126,6 +134,7 @@ type Sections[C any] struct {
 	Certs      storage.Binding[C, Certs]
 	Cast       storage.Binding[C, Cast]
 	Clock      storage.Binding[C, Clock]
+	Dashboards storage.Binding[C, Dashboards]
 	Diag       storage.Binding[C, Diag]
 	Dial       storage.Binding[C, Dial]
 	Doorbell   storage.Binding[C, Doorbell]
@@ -160,6 +169,8 @@ type Sections[C any] struct {
 	Plex            storage.Binding[C, Plex]
 	Jellyfin        storage.Binding[C, Jellyfin]
 	Twitch          storage.Binding[C, Twitch]
+	IPTV            storage.Binding[C, IPTV]
+	Stremio         storage.Binding[C, Stremio]
 }
 
 func NewSections[C any](store func() *storage.Store[C], shared func(*C) *Shared) Sections[C] {
@@ -176,6 +187,11 @@ func NewSections[C any](store func() *storage.Store[C], shared func(*C) *Shared)
 		Certs:     bind(store, shared, func(s *Shared) *Certs { return &s.Certs }),
 		Cast:      bind(store, shared, func(s *Shared) *Cast { return &s.Cast }),
 		Clock:     bind(store, shared, func(s *Shared) *Clock { return &s.Clock }),
+		Dashboards: bind(
+			store,
+			shared,
+			func(s *Shared) *Dashboards { return &s.Dashboards },
+		),
 		Diag:      bind(store, shared, func(s *Shared) *Diag { return &s.Diag }),
 		Dial:      bind(store, shared, func(s *Shared) *Dial { return &s.Dial }),
 		Doorbell:  bind(store, shared, func(s *Shared) *Doorbell { return &s.Doorbell }),
@@ -214,8 +230,10 @@ func NewSections[C any](store func() *storage.Store[C], shared func(*C) *Shared)
 			shared,
 			func(s *Shared) *YouTubeAccounts { return &s.YouTubeAccounts },
 		),
-		Plex:   bind(store, shared, func(s *Shared) *Plex { return &s.Plex }),
-		Twitch: bind(store, shared, func(s *Shared) *Twitch { return &s.Twitch }),
+		Plex:    bind(store, shared, func(s *Shared) *Plex { return &s.Plex }),
+		Twitch:  bind(store, shared, func(s *Shared) *Twitch { return &s.Twitch }),
+		IPTV:    bind(store, shared, func(s *Shared) *IPTV { return &s.IPTV }),
+		Stremio: bind(store, shared, func(s *Shared) *Stremio { return &s.Stremio }),
 		Jellyfin: bind(
 			store,
 			shared,

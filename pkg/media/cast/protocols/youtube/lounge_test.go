@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/ygelfand/libcountertop/pkg/media/cast"
+	"github.com/ygelfand/libcountertop/pkg/media/cast/preferences"
+	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 )
 
 type stalling struct{ first string }
@@ -66,6 +68,85 @@ func (r *recording) RoundTrip(req *http.Request) (*http.Response, error) {
 		Body:       io.NopCloser(strings.NewReader("")),
 		Header:     http.Header{},
 	}, nil
+}
+
+type canned struct {
+	status int
+	body   string
+	asked  []*http.Request
+	forms  []url.Values
+}
+
+func (c *canned) RoundTrip(req *http.Request) (*http.Response, error) {
+	var form url.Values
+	if req.Body != nil {
+		b, _ := io.ReadAll(req.Body)
+		form, _ = url.ParseQuery(string(b))
+	}
+	c.asked = append(c.asked, req)
+	c.forms = append(c.forms, form)
+	return &http.Response{
+		StatusCode: c.status,
+		Status:     http.StatusText(c.status),
+		Body:       io.NopCloser(strings.NewReader(c.body)),
+		Header:     http.Header{},
+	}, nil
+}
+
+func TestANewScreenComesWithItsSecret(t *testing.T) {
+	c := &canned{status: http.StatusOK, body: `{"screenId":"sid","screenIdSecret":"sec"}`}
+	got, err := NewScreenID(context.Background(), &http.Client{Transport: c})
+	if err != nil || got.ID != "sid" || got.Secret != "sec" {
+		t.Fatalf("got %+v err %v", got, err)
+	}
+	if c.asked[0].URL.Query().Get("enable_screen_id_secret_generation") != "true" {
+		t.Errorf("asked %s", c.asked[0].URL)
+	}
+
+	c = &canned{status: http.StatusOK, body: "sid"}
+	if _, err := NewScreenID(context.Background(), &http.Client{Transport: c}); err == nil {
+		t.Error("a screen id without a secret was taken")
+	}
+}
+
+func TestBindAndPairingSendTheScreenSecret(t *testing.T) {
+	screen := Screen{ID: "sid", Secret: "sec", Device: "dev", Theme: ThemeYouTube}
+	c := &canned{
+		status: http.StatusOK,
+		body:   "35\n[[0,[\"c\",\"SID\",\"\",8]],[1,[\"S\",\"GID\"]]]\n",
+	}
+	h := &http.Client{Transport: c}
+	if _, err := Bind(context.Background(), h, h, screen, Token{Token: "tok"}); err != nil {
+		t.Fatal(err)
+	}
+	q := c.asked[0].URL.Query()
+	if q.Get("screenIdSecret") != "sec" || q.Get("enforce_screen_id_secret_validation") != "true" {
+		t.Errorf("bind asked %v", q)
+	}
+
+	if err := RegisterPairingCode(context.Background(), h, screen, "code"); err != nil {
+		t.Fatal(err)
+	}
+	f := c.forms[1]
+	if f.Get("screenId") != "sid" || f.Get("screenIdSecret") != "sec" ||
+		f.Get("enforce_screen_id_secret_validation") != "true" {
+		t.Errorf("pairing sent %v", f)
+	}
+}
+
+func TestAForbiddenAnswerIsARefusal(t *testing.T) {
+	c := &canned{status: http.StatusForbidden, body: "Invalid or missing screen id secret."}
+	_, err := LoungeToken(context.Background(), &http.Client{Transport: c}, "sid")
+	if !errors.Is(err, ErrRefused) || errors.Is(err, ErrExpired) {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func TestASavedScreenWithoutItsSecretIsNotOffered(t *testing.T) {
+	k := &screens{id: preferences.YouTube{Video: schema.LoungeScreen{ID: "v"}}}
+	if _, _, ok := k.screen("233637DE"); ok {
+		t.Error("a screen without its secret was offered")
+	}
 }
 
 func TestTheScreenNamesItsCastDevice(t *testing.T) {

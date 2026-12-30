@@ -3,8 +3,11 @@ package call
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"testing"
+
+	esphome "github.com/ygelfand/go-esphome-device"
 
 	discovery "github.com/ygelfand/libcountertop/pkg/network/peer"
 	"github.com/ygelfand/libcountertop/pkg/settings/schema"
@@ -13,6 +16,44 @@ import (
 type homeCalls struct {
 	actions []string
 	data    []map[string]string
+	stun    []string
+	refused error
+	blocked bool
+}
+
+func (h *homeCalls) Allowed(context.Context) bool { return !h.blocked }
+
+func TestAHomeOfferItCannotAnswerNeverRings(t *testing.T) {
+	c := New(Dependencies{
+		Settings: &callSettings{value: schema.DefaultCall()},
+		Home:     &homeCalls{blocked: true},
+	})
+	t.Cleanup(c.Close)
+	offer, err := esphome.NewCall(map[string]any{"session": "s1", "sdp": "v=0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.homeOffer(offer)
+	if status, _ := got.(map[string]any); err != nil || status["status"] != "no_actions" {
+		t.Errorf("answered %v, %v, want no_actions", got, err)
+	}
+	if _, ringing := c.Now(); ringing {
+		t.Error("it rings with no way to answer")
+	}
+}
+
+func (h *homeCalls) StunServers(context.Context) ([]string, error) { return h.stun, h.refused }
+
+func TestOnlyStunServersReachTheLink(t *testing.T) {
+	home := &homeCalls{stun: []string{"stun:a.example:3478", "turn:b.example:3478", "nonsense"}}
+	got := homeLine{home: home}.stun(context.Background())
+	if len(got) != 1 || got[0] != "stun:a.example:3478" {
+		t.Errorf("using %v, want only the stun: address", got)
+	}
+	home.refused = errors.New("action not found")
+	if got := (homeLine{home: home}).stun(context.Background()); len(got) != 0 {
+		t.Errorf("an integration without the action gave %v", got)
+	}
 }
 
 func (h *homeCalls) Call(_ context.Context, action string, data map[string]string) error {

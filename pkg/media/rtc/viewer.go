@@ -57,11 +57,7 @@ func NewViewer(
 	if err != nil {
 		return nil, err
 	}
-	kinds := []webrtc.RTPCodecType{webrtc.RTPCodecTypeVideo}
-	if play != nil {
-		kinds = append(kinds, webrtc.RTPCodecTypeAudio)
-	}
-	for _, kind := range kinds {
+	for _, kind := range []webrtc.RTPCodecType{webrtc.RTPCodecTypeAudio, webrtc.RTPCodecTypeVideo} {
 		if _, err := pc.AddTransceiverFromKind(
 			kind,
 			webrtc.RTPTransceiverInit{Direction: webrtc.RTPTransceiverDirectionRecvonly},
@@ -70,12 +66,18 @@ func NewViewer(
 			return nil, err
 		}
 	}
+	if _, err := pc.CreateDataChannel("data", nil); err != nil {
+		_ = pc.Close()
+		return nil, err
+	}
 	v := &Viewer{pc: pc}
 	pc.OnTrack(func(t *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
 		switch {
 		case t.Kind() == webrtc.RTPCodecTypeVideo:
 			v.workers.Go(func() { follow(t, pc, &v.count, show) })
-		case t.Kind() == webrtc.RTPCodecTypeAudio && play != nil:
+		case t.Kind() == webrtc.RTPCodecTypeAudio && play == nil:
+			v.workers.Go(func() { drain(t) })
+		case t.Kind() == webrtc.RTPCodecTypeAudio:
 			slog.Info("camera audio", "codec", t.Codec().MimeType, "rate", t.Codec().ClockRate)
 			v.workers.Go(func() { hear(t, &v.count, play) })
 		}

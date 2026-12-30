@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Sendspin/sendspin-go/pkg/protocol"
@@ -26,6 +27,21 @@ const (
 // sendspin-go exports no protocol version constant and does not default it; zero is refused.
 const protocolVersion = 1
 
+// Servers differ on whether they read these from the hello or from the state.
+var accepted = []string{"volume", "mute"}
+
+type clientState struct {
+	Player playerState `json:"player"`
+}
+
+// protocol.PlayerState has no supported_commands, and leaves out a volume of 0 and an unmute.
+type playerState struct {
+	State             string   `json:"state"`
+	Volume            int      `json:"volume"`
+	Muted             bool     `json:"muted"`
+	SupportedCommands []string `json:"supported_commands"`
+}
+
 type Session struct {
 	client    *protocol.Client
 	clock     *ssync.ClockSync
@@ -36,9 +52,12 @@ type Session struct {
 	dec    decoder
 	chunks int
 
+	offset atomic.Bool
+	early  []earlyChunk
+	held   int
+
 	lastTS int64
 	opened bool
-	muted  bool
 
 	mu sync.Mutex
 
@@ -81,7 +100,7 @@ func newSession(
 		PlayerV1Support: protocol.PlayerV1Support{
 			SupportedFormats:  offered,
 			BufferCapacity:    bufferCapacity,
-			SupportedCommands: []string{"volume", "mute"},
+			SupportedCommands: accepted,
 		},
 		ArtworkV1Support: &protocol.ArtworkV1Support{
 			Channels: []protocol.ArtworkChannel{{
@@ -114,14 +133,22 @@ func (s *Session) run(ctx context.Context) error {
 		return err
 	}
 
+	changed := make(chan struct{}, 1)
+	defer s.out.Watch(func() {
+		select {
+		case changed <- struct{}{}:
+		default:
+		}
+	})()
+
 	s.reported()
-	s.out.use(s.clock)
+	s.out.Use(serverClock{s.clock})
 	safe.Go("sendspin clock", func() { s.synced(ctx) })
 
 	for {
 		select {
 		case <-ctx.Done():
-			_ = s.client.SendGoodbye("user_request")
+			_ = s.client.SendGoodbye("shutdown")
 			return nil
 
 		case <-s.client.Done():
@@ -132,17 +159,21 @@ func (s *Session) run(ctx context.Context) error {
 				return nil
 			}
 			s.began(start)
+			s.reported()
+
+		case <-changed:
+			s.reported()
 
 		// Music Assistant ends the stream instead; the spec has this for seeks.
 		case <-s.client.StreamClear:
 			s.cleared()
 
 		case <-s.client.StreamEnd:
-			late, dropped := s.out.misses()
+			late, dropped := s.out.Misses()
 			slog.Debug(
 				"sendspin stream end",
 				"queued_ms",
-				s.out.queuedMs(),
+				s.out.QueuedMs(),
 				"late",
 				late,
 				"dropped",
@@ -189,7 +220,7 @@ func (s *Session) began(start protocol.StreamStart) {
 			"rate", p.SampleRate, "ch", p.Channels, "bits", p.BitDepth, "err", err)
 		return
 	}
-	if err := s.out.open(p.SampleRate, p.Channels, p.BitDepth); err != nil {
+	if err := s.out.Open(p.SampleRate, p.Channels, p.BitDepth); err != nil {
 		slog.Error("sendspin", "err", err)
 		return
 	}
@@ -227,8 +258,9 @@ func (s *Session) cleared() {
 		case <-s.client.AudioChunks:
 			drained++
 		default:
-			slog.Debug("sendspin clear", "undecoded", drained, "queued_ms", s.out.queuedMs())
-			s.out.flush()
+			slog.Debug("sendspin clear", "undecoded", drained, "queued_ms", s.out.QueuedMs())
+			s.forgetEarly()
+			s.out.Flush()
 			return
 		}
 	}
@@ -239,7 +271,7 @@ func (s *Session) grouped(g protocol.GroupUpdate) {
 	if g.PlaybackState == nil {
 		return
 	}
-	slog.Info("sendspin group", "state", *g.PlaybackState, "queued_ms", s.out.queuedMs())
+	slog.Info("sendspin group", "state", *g.PlaybackState, "queued_ms", s.out.QueuedMs())
 	s.callbacks.grouped(*g.PlaybackState)
 }
 
@@ -291,7 +323,7 @@ func (s *Session) ended() {
 	}
 	s.dec = nil
 	s.cleared()
-	s.out.close()
+	s.out.Close()
 	s.bg.Gave(s.out)
 	s.callbacks.state(stateJoined)
 }
@@ -309,7 +341,12 @@ func (s *Session) heard(chunk protocol.AudioChunk) {
 	if len(pcm) == 0 {
 		return
 	}
-	s.out.write(chunk.Timestamp, pcm)
+	if !s.offset.Load() {
+		s.hold(chunk.Timestamp, pcm)
+		return
+	}
+	s.release()
+	s.out.Write(chunk.Timestamp, pcm)
 
 	if s.opened {
 		s.opened = false
@@ -317,15 +354,15 @@ func (s *Session) heard(chunk protocol.AudioChunk) {
 			"lead_ms", (chunk.Timestamp-s.clock.ServerMicrosNow())/1000,
 			"prev_last_lead_ms", (s.lastTS-s.clock.ServerMicrosNow())/1000,
 			"overlap_ms", (s.lastTS-chunk.Timestamp)/1000,
-			"queued_ms", s.out.queuedMs())
+			"queued_ms", s.out.QueuedMs())
 	}
 	s.lastTS = chunk.Timestamp
 
 	if s.chunks++; s.chunks%250 == 0 {
-		late, dropped := s.out.misses()
-		drift, corrected := s.out.drifting()
+		late, dropped := s.out.Misses()
+		drift, corrected := s.out.Drifting()
 		slog.Debug("sendspin ahead",
-			"queued_ms", s.out.queuedMs(),
+			"queued_ms", s.out.QueuedMs(),
 			"undecoded", len(s.client.AudioChunks),
 			"lead_ms", (chunk.Timestamp-s.clock.ServerMicrosNow())/1000,
 			"late", late,
@@ -335,23 +372,51 @@ func (s *Session) heard(chunk protocol.AudioChunk) {
 	}
 }
 
+type earlyChunk struct {
+	at  int64
+	pcm []int16
+}
+
+func (s *Session) hold(at int64, pcm []int16) {
+	if s.held+len(pcm) > bufferSeconds*Rate*Channels {
+		return
+	}
+	s.early = append(s.early, earlyChunk{at: at, pcm: slices.Clone(pcm)})
+	s.held += len(pcm)
+}
+
+func (s *Session) release() {
+	if len(s.early) == 0 {
+		return
+	}
+	slog.Debug("sendspin audio held until the clock synced",
+		"chunks", len(s.early), "ms", int64(s.held/Channels)*1000/Rate)
+	for _, c := range s.early {
+		s.out.Write(c.at, c.pcm)
+	}
+	s.forgetEarly()
+}
+
+func (s *Session) forgetEarly() { s.early, s.held = nil, 0 }
+
 func (s *Session) told(cmd protocol.PlayerCommand) {
+	slog.Debug("sendspin told", "command", cmd.Command, "volume", cmd.Volume, "mute", cmd.Mute)
 	switch cmd.Command {
 	case "volume":
-		s.out.setVolume(cmd.Volume)
+		s.out.SetVolume(cmd.Volume)
 	case "mute":
-		s.muted = cmd.Mute
-		s.out.setMuted(cmd.Mute)
+		s.out.SetMuted(cmd.Mute)
 	}
 	s.reported()
 }
 
 func (s *Session) reported() {
-	if err := s.client.SendState(protocol.PlayerState{
-		State:  "synchronized",
-		Volume: s.out.volume(),
-		Muted:  s.muted,
-	}); err != nil {
+	if err := s.client.Send("client/state", clientState{Player: playerState{
+		State:             "synchronized",
+		Volume:            s.out.Volume(),
+		Muted:             s.out.Muted(),
+		SupportedCommands: accepted,
+	}}); err != nil {
 		slog.Debug("sendspin client state", "err", err)
 	}
 }
@@ -420,6 +485,7 @@ drain:
 		best.ServerTransmitted,
 		arrived,
 	)
+	s.offset.Store(true)
 }
 
 func (s *Session) finish() {
@@ -430,6 +496,11 @@ func (s *Session) finish() {
 func micros() int64 { return time.Now().UnixMicro() }
 
 func (s *Session) Close() { s.client.Close() }
+
+func (s *Session) Quiet() {
+	s.out.Close()
+	s.bg.Gave(s.out)
+}
 
 func (s *Session) Command(want ...string) bool { return s.tell(want...) }
 

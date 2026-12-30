@@ -20,9 +20,10 @@ type Log struct {
 }
 
 type Options struct {
-	Emit   func(map[string]string)
-	Duck   func(map[string]string)
-	DuckDB func() float64
+	Emit     func(map[string]string)
+	Duck     func(map[string]string)
+	DuckDB   func() float64
+	StopWord func(map[string]string)
 }
 
 func New(opts Options) *Log {
@@ -91,6 +92,16 @@ func (l *Log) Ducked(on bool) {
 		fields["duck_db"] = strconv.FormatFloat(l.opts.DuckDB(), 'f', -1, 64)
 	}
 	l.opts.Duck(fields)
+}
+
+func (l *Log) StopWord(handled bool) {
+	if l.opts.StopWord == nil {
+		return
+	}
+	l.opts.StopWord(map[string]string{
+		"version": Version,
+		"handled": strconv.FormatBool(handled),
+	})
 }
 
 func (l *Log) Heard(text string) {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"os"
+	"slices"
 	"sync/atomic"
 	"unsafe"
 
@@ -12,7 +13,9 @@ import (
 )
 
 const (
-	headerSize = 64
+	recentAt   = 64
+	recent     = 64
+	headerSize = recentAt + recent*8
 	magic      = 0x42465354
 )
 
@@ -78,24 +81,80 @@ func (f *Frame) Rest(on bool) {
 	atomic.StoreUint32(f.word(40), v)
 }
 
+func (f *Frame) Hide(on bool) {
+	var v uint32
+	if on {
+		v = 1
+	}
+	atomic.StoreUint32(f.word(56), v)
+}
+
 func (f *Frame) Woke() uint32 { return atomic.LoadUint32(f.word(52)) }
 
 func (f *Frame) Ready() bool { return atomic.LoadUint32(f.word(0)) == magic }
 
 func (f *Frame) Seq() uint32 { return atomic.LoadUint32(f.word(8)) }
 
-func (f *Frame) Copy(dst []byte) (uint32, bool) {
-	before := f.Seq()
-	if before%2 != 0 {
-		return before, false
-	}
+// Drawing is what the helper drew between two reads: Pixels holds each area's RGB565 rows in turn.
+type Drawing struct {
+	Seq           uint32
+	Width, Height int
+	Areas         []image.Rectangle
+	Pixels        []byte
+}
+
+// Read fills d with what was drawn since d.Seq, or the whole picture, and reports false when nothing complete was there.
+func (f *Frame) Read(d *Drawing, whole bool) bool {
+	seq := f.Seq()
 	w, h := f.Size()
-	if w == 0 || headerSize+w*h*2 > len(f.mem) {
-		return before, false
+	if seq%2 != 0 || w == 0 || headerSize+w*h*2 > len(f.mem) {
+		return false
 	}
-	copy(dst, f.mem[headerSize:headerSize+w*h*2])
-	after := f.Seq()
-	return after, after == before
+	all := image.Rect(0, 0, w, h)
+	known := !whole && w == d.Width && h == d.Height
+	if known {
+		d.Areas, known = f.drawn(d.Areas[:0], d.Seq, seq, all)
+	}
+	if !known {
+		d.Areas = append(d.Areas[:0], all)
+	}
+	d.Pixels = d.Pixels[:0]
+	for _, r := range d.Areas {
+		for y := r.Min.Y; y < r.Max.Y; y++ {
+			at := headerSize + (y*w+r.Min.X)*2
+			d.Pixels = append(d.Pixels, f.mem[at:at+r.Dx()*2]...)
+		}
+	}
+	if f.Seq() != seq {
+		return false
+	}
+	d.Seq, d.Width, d.Height = seq, w, h
+	return true
+}
+
+func (f *Frame) drawn(
+	areas []image.Rectangle,
+	since, seq uint32,
+	all image.Rectangle,
+) ([]image.Rectangle, bool) {
+	if behind := seq - since; behind%2 != 0 || behind > 2*recent {
+		return areas, false
+	}
+	left := all.Dx() * all.Dy()
+	for s := since; s != seq; s += 2 {
+		at := recentAt + int(s/2%recent)*8
+		xy, wh := atomic.LoadUint32(f.word(at)), atomic.LoadUint32(f.word(at+4))
+		x, y := int(xy&0xffff), int(xy>>16)
+		r := image.Rect(x, y, x+int(wh&0xffff), y+int(wh>>16)).Intersect(all)
+		if r.Empty() || slices.ContainsFunc(areas, r.In) {
+			continue
+		}
+		if left -= r.Dx() * r.Dy(); left <= 0 {
+			return areas, false
+		}
+		areas = append(areas, r)
+	}
+	return areas, true
 }
 
 func (f *Frame) Touch(x, y int, down bool) {

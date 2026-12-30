@@ -44,9 +44,26 @@ STUB(a34, "_ZN7android16ScreenshotClient7captureERKNS_2spINS_7IBinderEEENS_4Rect
 STUB(a36, "_ZN7android21SurfaceComposerClient14getDisplayInfoERKNS_2spINS_7IBinderEEEPNS_11DisplayInfoE")
 STUB(a35,"_ZN7android21SurfaceComposerClient11Transaction20setDisplayProjectionERKNS_2spINS_7IBinderEEEjRKNS_4RectES9_")
 #endif
+#if __ANDROID_API__ >= 29
+STUB(a37, "_ZN7android13LayerMetadataC1Ev")
+STUB(a38, "_ZN7android21SurfaceComposerClient13createSurfaceERKNS_7String8EjjijPNS_14SurfaceControlENS_13LayerMetadataE")
+STUB(a39, "_ZN7android21SurfaceComposerClient23getInternalDisplayTokenEv")
+STUB(a40, "_ZN7android16ScreenshotClient7captureERKNS_2spINS_7IBinderEEENS_8hardware8graphics6common4V1_29DataspaceENS9_11PixelFormatENS_4RectEjjbjPNS1_INS_13GraphicBufferEEE")
+#endif
 #elif defined(LIBUI)
 STUB(d1, "_ZN7android13GraphicBuffer4lockEjPPv")
 STUB(d2, "_ZN7android13GraphicBuffer6unlockEv")
+#if __ANDROID_API__ >= 29
+STUB(d3, "_ZN7android13GraphicBuffer4lockEjPPvPiS3_")
+#endif
+STUB(d5, "_ZNK7android13GraphicBuffer15getNativeBufferEv")
+STUB(d6, "_ZNK7android13GraphicBuffer9initCheckEv")
+#if __ANDROID_API__ >= 26
+STUB(d4, "_ZN7android13GraphicBufferC1EPK13native_handleNS0_16HandleWrapMethodEjjijyj")
+#else
+STUB(d4, "_ZN7android13GraphicBufferC1EjjijjP13native_handleb")
+STUB(d7, "_ZN7android19GraphicBufferMapper14registerBufferEPK13native_handle")
+#endif
 #elif defined(LIBUTILS)
 STUB(b1, "_ZNK7android7RefBase9incStrongEPKv")
 STUB(b2, "_ZNK7android7RefBase9decStrongEPKv")

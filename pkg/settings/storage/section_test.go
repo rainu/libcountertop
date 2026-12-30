@@ -12,7 +12,7 @@ type sectionRoot struct {
 	Labels        map[string]string
 }
 
-func TestSectionsKeepConcurrentUpdatesAndDetachedReads(t *testing.T) {
+func TestSectionsKeepConcurrentUpdatesAndEarlierReads(t *testing.T) {
 	s, err := Load(
 		filepath.Join(t.TempDir(), "state.json"),
 		sectionRoot{Labels: map[string]string{"name": "saved"}},
@@ -50,8 +50,11 @@ func TestSectionsKeepConcurrentUpdatesAndDetachedReads(t *testing.T) {
 		func() *Store[sectionRoot] { return s },
 		func(c *sectionRoot) *map[string]string { return &c.Labels },
 	)
-	labels.Read()["name"] = "changed"
-	if labels.Read()["name"] != "saved" {
-		t.Fatal("section read exposed saved mutable state")
+	before := labels.Read()
+	if err := labels.Update(func(v *map[string]string) { (*v)["name"] = "changed" }); err != nil {
+		t.Fatal(err)
+	}
+	if before["name"] != "saved" || labels.Read()["name"] != "changed" {
+		t.Fatal("a write changed what a reader already held", before, labels.Read())
 	}
 }

@@ -141,6 +141,13 @@ func (p *BasicPages) Photos() *shell.Page {
 					nil,
 				)
 			}))
+			details := c.Read().AppDetails
+			rows = append(rows, menu.Row{
+				Label: say.T("photos.setting.app.details"),
+				Kind:  menu.Toggle,
+				On:    details,
+			})
+			acts = append(acts, func(int) { change("app.details", setting.OnOff(!details)) })
 			for _, src := range p.options.Photos.Providers() {
 				rows = append(rows, menu.Row{
 					Label: src.Name(),

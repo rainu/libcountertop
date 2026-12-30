@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ygelfand/libcountertop/pkg/media/immich"
 	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 )
 
@@ -24,6 +25,7 @@ type server struct {
 	perms   []string
 	deny    string
 	gone    string
+	skipped string
 
 	mu       sync.Mutex
 	down     bool
@@ -98,7 +100,18 @@ func (s *server) start(t *testing.T) string {
 		s.mu.Lock()
 		s.searches = append(s.searches, body)
 		s.mu.Unlock()
-		var out []map[string]any
+		out := []map[string]any{}
+		filter, _ := body["filter"].(map[string]any)
+		if either, ok := filter["or"].([]any); ok {
+			for _, one := range either {
+				id := one.(map[string]any)["id"].(map[string]any)["eq"]
+				if id != s.skipped {
+					out = append(out, map[string]any{"id": id, "type": "IMAGE"})
+				}
+			}
+			_ = json.NewEncoder(w).Encode(out)
+			return
+		}
 		for i := range s.assets {
 			out = append(out, map[string]any{
 				"id":            fmt.Sprintf("a%d", i),
@@ -268,6 +281,72 @@ func TestNamesResolveAndUnknownNamesSaySo(t *testing.T) {
 	l.step(context.Background())
 	if st := l.State("immich"); st.Status != Unknown || st.Missing != "Trips" {
 		t.Errorf("state %+v", st)
+	}
+}
+
+func TestSkippedAlbumsAreLeftOutOfDrawsAndMemories(t *testing.T) {
+	for _, skipped := range []string{"mem", ""} {
+		srv := &server{version: "v3.3.1", key: "k", assets: 6, memory: "mem", skipped: skipped}
+		l, _ := library(t, on(schema.Immich{
+			Server: srv.start(t), Key: "k", Memories: true, SkipAlbums: "kitchen",
+		}), t.TempDir())
+		l.step(context.Background())
+		if len(srv.searches) != 2 {
+			t.Fatalf(
+				"%d searches, want one for the memories and one for the rest",
+				len(srv.searches),
+			)
+		}
+		for _, body := range srv.searches {
+			filter, _ := body["filter"].(map[string]any)
+			albums, _ := filter["albumIds"].(map[string]any)
+			if fmt.Sprint(albums["none"]) != "[album-1]" || albums["any"] != nil {
+				t.Errorf("albums %v, want none of album-1", albums)
+			}
+		}
+		if first, ok := l.Next(); !ok || (first.ID == "mem") != (skipped == "") {
+			t.Errorf("skipping %q, the first picture is %q", skipped, first.ID)
+		}
+	}
+}
+
+func TestAnUnknownAlbumToSkipShowsNothing(t *testing.T) {
+	srv := &server{version: "v3.3.1", key: "k", assets: 2}
+	l, _ := library(t, on(schema.Immich{Server: srv.start(t), Key: "k", SkipAlbums: "Kichen"}),
+		t.TempDir())
+	l.step(context.Background())
+	if st := l.State("immich"); st.Status != Unknown || st.Missing != "Kichen" {
+		t.Errorf("state %+v", st)
+	}
+	if _, ok := l.Next(); ok {
+		t.Error("a picture is shown while an album to skip is not known")
+	}
+}
+
+func TestAPhotoKeepsTheMonthItWasTakenIn(t *testing.T) {
+	evening := immich.Asset{
+		ID:    "a",
+		Local: "2019-12-31T21:00:00.000Z",
+		Exif:  &immich.Exif{Taken: "2020-01-01T02:00:00.000Z"},
+	}
+	if got := describe(evening, 0).Taken; got != evening.Local {
+		t.Errorf("taken %s, want the local time %s", got, evening.Local)
+	}
+	evening.Exif.Description = " New Year's\n\n Eve  at home "
+	if got := describe(evening, 0).Caption; got != "New Year's Eve at home" {
+		t.Errorf("caption %q, want it on one line", got)
+	}
+	evening.Local = ""
+	if got := describe(evening, 0).Taken; got != evening.Exif.Taken {
+		t.Errorf("with no local time, taken %s", got)
+	}
+}
+
+func TestEveryAlbumOfASkippedNameIsSkipped(t *testing.T) {
+	all := []immich.Album{{ID: "1", Name: "Trip"}, {ID: "2", Name: "Home"}, {ID: "3", Name: "trip"}}
+	got, err := everyAlbum([]string{"Trip", "2"}, all)
+	if err != nil || !slices.Equal(got, []string{"1", "3", "2"}) {
+		t.Errorf("skipping %v, %v", got, err)
 	}
 }
 
@@ -478,5 +557,148 @@ func TestMissingPermissionsAreNamed(t *testing.T) {
 				t.Errorf("state %+v, want %v %q", st, c.want, c.says)
 			}
 		})
+	}
+}
+
+func shownIDs(t *testing.T, l *Library, n int) []string {
+	t.Helper()
+	var ids []string
+	for range n {
+		p, ok := l.Next()
+		if !ok {
+			t.Fatalf("no picture after %v", ids)
+		}
+		ids = append(ids, p.ID)
+	}
+	return ids
+}
+
+func TestARestartGoesOnWhereTheFrameLeftOff(t *testing.T) {
+	dir := t.TempDir()
+	srv := &server{version: "v3.3.1", key: "k", assets: 10}
+	l, _ := library(t, on(schema.Immich{Server: srv.start(t), Key: "k"}), dir)
+	l.step(context.Background())
+	before := shownIDs(t, l, 2)
+	l.step(context.Background())
+
+	again, _ := library(t, on(schema.Immich{Server: "http://127.0.0.1:1", Key: "k"}), dir)
+	if p, ok := again.Next(); !ok || slices.Contains(before, p.ID) {
+		t.Errorf("after a restart showed %q again; shown before %v", p.ID, before)
+	}
+}
+
+func TestAnOldIndexStillLoads(t *testing.T) {
+	dir := t.TempDir()
+	old := []entry{{Source: "immich", ID: "x"}}
+	data, _ := json.Marshal(old)
+	_ = os.WriteFile(filepath.Join(dir, index), data, 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "immich-x.jpg"), []byte("jpeg x"), 0o644)
+	l, _ := library(t, on(schema.Immich{Server: "http://127.0.0.1:1", Key: "k"}), dir)
+	if p, ok := l.Next(); !ok || p.ID != "x" {
+		t.Errorf("got %+v %v from an old index", p, ok)
+	}
+}
+
+func drawn(l *Library) []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var ids []string
+	for _, e := range l.ready {
+		ids = append(ids, e.ID)
+	}
+	for _, f := range l.feeds {
+		for _, e := range f.deck {
+			ids = append(ids, e.ID)
+		}
+	}
+	return ids
+}
+
+func TestRecentlyShownPicturesAreNotDrawnAgain(t *testing.T) {
+	srv := &server{version: "v3.3.1", key: "k", assets: 6}
+	l, _ := library(t, on(schema.Immich{Server: srv.start(t), Key: "k"}), t.TempDir())
+	l.mu.Lock()
+	l.remember(entry{Source: "immich", ID: "a0"})
+	l.remember(entry{Source: "immich", ID: "a3"})
+	l.mu.Unlock()
+	l.step(context.Background())
+	got := drawn(l)
+	if len(got) != 4 || slices.Contains(got, "a0") || slices.Contains(got, "a3") {
+		t.Errorf("drew %v, want the four not shown lately", got)
+	}
+}
+
+func TestASmallSelectionRepeatsInsteadOfStalling(t *testing.T) {
+	srv := &server{version: "v3.3.1", key: "k", assets: 2}
+	l, _ := library(t, on(schema.Immich{Server: srv.start(t), Key: "k"}), t.TempDir())
+	l.mu.Lock()
+	l.remember(entry{Source: "immich", ID: "a0"})
+	l.remember(entry{Source: "immich", ID: "a1"})
+	l.mu.Unlock()
+	l.step(context.Background())
+	if got := drawn(l); len(got) != 2 {
+		t.Errorf("drew %v; with everything shown lately it must still draw", got)
+	}
+	if _, ok := l.Next(); !ok {
+		t.Error("nothing to show")
+	}
+}
+
+func TestASmallSelectionIsNotAskedForOnEveryStep(t *testing.T) {
+	const photos, steps = 200, 6
+	srv := &server{version: "v3.3.1", key: "k", assets: 40}
+	l, _ := library(t, on(schema.Immich{Server: srv.start(t), Key: "k"}), t.TempDir())
+	for range photos {
+		for range steps {
+			l.step(context.Background())
+		}
+		shownIDs(t, l, 1)
+	}
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	if n := len(srv.searches); n > photos/10 {
+		t.Errorf("%d searches for %d photos out of a selection of %d", n, photos, srv.assets)
+	}
+}
+
+func TestShownPicturesAreRememberedAcrossARestart(t *testing.T) {
+	dir := t.TempDir()
+	srv := &server{version: "v3.3.1", key: "k", assets: 20}
+	url := srv.start(t)
+	l, _ := library(t, on(schema.Immich{Server: url, Key: "k"}), dir)
+	l.mu.Lock()
+	for i := range saveShown {
+		l.remember(entry{Source: "immich", ID: fmt.Sprintf("old%d", i)})
+	}
+	l.remember(entry{Source: "immich", ID: "a1"})
+	l.mu.Unlock()
+	l.step(context.Background())
+
+	data, err := os.ReadFile(filepath.Join(dir, history))
+	if err != nil {
+		t.Fatalf("no history written: %v", err)
+	}
+	var shown []string
+	_ = json.Unmarshal(data, &shown)
+	if len(shown) != saveShown+1 || !slices.Contains(shown, "immich/a1") {
+		t.Errorf("history %d entries", len(shown))
+	}
+	back, _ := library(t, on(schema.Immich{Server: url, Key: "k"}), dir)
+	back.step(context.Background())
+	if got := drawn(back); slices.Contains(got, "a1") {
+		t.Errorf("after a restart drew %v again including a1", got)
+	}
+}
+
+func TestTheHistoryKeepsOnlyTheLatest(t *testing.T) {
+	l, _ := library(t, schema.Photos{}, t.TempDir())
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for i := range remember + 5 {
+		l.remember(entry{Source: "s", ID: fmt.Sprint(i)})
+	}
+	if len(l.shown) != remember || len(l.known) != remember || l.known["s/0"] ||
+		!l.known[fmt.Sprintf("s/%d", remember+4)] {
+		t.Errorf("history %d known %d", len(l.shown), len(l.known))
 	}
 }

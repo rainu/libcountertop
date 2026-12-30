@@ -13,10 +13,12 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-gui-org/go-glyph"
 
+	"github.com/ygelfand/libcountertop/pkg/display/graphicbuffer"
 	"github.com/ygelfand/libcountertop/pkg/display/icons"
 
 	"github.com/go-gui-org/go-gui/gui"
@@ -41,6 +43,9 @@ const (
 	slotShadow   = 2
 	slotGradient = 3
 	slotImage    = 4
+
+	runReplace = 1 << 31
+	cutShader  = "countertop:cut"
 
 	quadFloats = 36
 	runWords   = 40
@@ -172,6 +177,9 @@ type Renderer struct {
 	mem       map[string]memPicture
 	memGen    uint64
 	live      map[string]uint32
+	graphics  map[*graphicbuffer.Buffer]uint32
+	closedMu  sync.Mutex
+	closed    []*graphicbuffer.Buffer
 	free      []uint32
 	frame     uint64
 	nextImage uint32
@@ -209,13 +217,14 @@ func New(sink Sink, w *gui.Window) (*Renderer, error) {
 		return nil, err
 	}
 	r := &Renderer{
-		sink:   sink,
-		images: map[string]picture{},
-		mem:    map[string]memPicture{},
-		live:   map[string]uint32{},
-		events: make(chan gui.Event, 256),
-		wake:   make(chan struct{}, 1),
-		still:  map[uint64][2]float32{},
+		sink:     sink,
+		images:   map[string]picture{},
+		mem:      map[string]memPicture{},
+		live:     map[string]uint32{},
+		graphics: map[*graphicbuffer.Buffer]uint32{},
+		events:   make(chan gui.Event, 256),
+		wake:     make(chan struct{}, 1),
+		still:    map[uint64][2]float32{},
 	}
 	r.back = &glyphBack{r: r, textures: map[glyph.TextureID]*page{}}
 	if err := os.Setenv("XDG_DATA_DIRS", "/system"); err != nil {
@@ -612,6 +621,14 @@ func (r *Renderer) quad(x, y, w, h float32, c gui.Color, radius, thickness float
 	r.push(&v)
 }
 
+func Cut() *gui.Shader { return &gui.Shader{GLSL: cutShader} }
+
+func (r *Renderer) cut(x, y, w, h float32) {
+	r.run(slotSolid|runReplace, 0)
+	v := buildQuad(x, y, w, h, gui.Color{}, 0, 0)
+	r.push(&v)
+}
+
 func (r *Renderer) setClip(x, y, w, h float32) {
 	cx, cy, cw, ch := clipRect(x, y, w, h)
 	r.clip = [4]uint32{
@@ -699,6 +716,7 @@ func (r *Renderer) draw(w *gui.Window) (Stats, error) {
 	cmds := w.Renderers()
 	t1 := time.Now()
 
+	r.dropClosed()
 	r.quads, r.runs = r.quads[:0], r.runs[:0]
 	r.clip, r.open, r.spin = [4]uint32{}, false, glyph.AffineTransform{}
 	r.frame++
@@ -728,6 +746,10 @@ func (r *Renderer) draw(w *gui.Window) (Stats, error) {
 			r.image(c)
 		case gui.RenderSvg:
 			r.triangles(c)
+		case gui.RenderCustomShader:
+			if c.Shader != nil && c.Shader.GLSL == cutShader {
+				r.cut(c.X, c.Y, c.W, c.H)
+			}
 		case gui.RenderRotateBegin:
 			r.spin = glyph.AffineRotationAround(c.RotAngle*math.Pi/180, c.RotCX, c.RotCY)
 		case gui.RenderRotateEnd:

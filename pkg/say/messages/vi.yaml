@@ -36,7 +36,7 @@ actions:
     none: Bạn không có báo thức sắp tới
     not_ringing: Không có báo thức nào đang reo
     not_snoozed: Không có báo thức đang reo để báo lại
-    "off": '{{.Alarm}}, đã tắt'
+    'off': '{{.Alarm}}, đã tắt'
     once: một lần
     sentence:
       delete: (xóa|xoá|hủy|huỷ) báo thức {target}
@@ -69,6 +69,7 @@ actions:
   call:
     _: Gọi thiết bị
     busy: Đang trong cuộc gọi
+    blocked: 'Không thể gọi {{.Peer}}: {{.Why}}'
     foreign: '{{.Peer}} không thuộc nhà này'
     sentence:
       call: (gọi|gọi điện) cho {peer}
@@ -91,6 +92,28 @@ actions:
       bare: cúp máy
       call: (cúp|tắt) [cuộc] (gọi|điện thoại)
       end: (kết thúc|từ chối) cuộc gọi
+  iptv:
+    _: Xem IPTV
+    account: Hãy thiết lập IPTV trên thiết bị này trước
+    channel: Hãy nói tên kênh
+    ending: trên iptv
+    failed: Không kết nối được máy chủ IPTV
+    playing: Đang phát {{.Channel}}
+    sentence:
+      watch: (xem|mở) {channel}
+      watch_service: (xem|mở) {channel} trên iptv
+    unknown: Tôi không tìm thấy {{.Channel}} trên IPTV
+  stremio:
+    _: 'Mở phim Stremio'
+    ending: 'trên stremio'
+    failed: 'Không kết nối được các addon Stremio'
+    noaddons: 'Hãy thêm addon Stremio trên thiết bị này trước'
+    opening: 'Đang mở {{.Title}}'
+    sentence:
+      open: '(mở|xem|tìm) phim {title}'
+      open_service: '(mở|xem|tìm) {title} trên stremio'
+    unknown: 'Tôi không tìm thấy {{.Title}} trên Stremio'
+    which: 'Hãy nói tên phim'
   personal:
     _: Yêu cầu cá nhân
     reply:
@@ -102,14 +125,14 @@ actions:
         empty_today: Hôm nay lịch của bạn trống.
         empty_tomorrow: Ngày mai lịch của bạn trống.
         none: '{{.Name}}, bạn chưa thiết lập lịch.'
-        today: 'You have {{.Count}} thing{{if ne .Count 1}}s{{end}} today: {{range $i, $e := .Events}}{{if $i}}, {{end}}{{$e.Summary}}{{if $e.Time}} at {{$e.Time}}{{else}} all day{{end}}{{end}}{{if .More}}, and {{.More}} more{{end}}.'
-        tomorrow: 'You have {{.Count}} thing{{if ne .Count 1}}s{{end}} tomorrow: {{range $i, $e := .Events}}{{if $i}}, {{end}}{{$e.Summary}}{{if $e.Time}} at {{$e.Time}}{{else}} all day{{end}}{{end}}{{if .More}}, and {{.More}} more{{end}}.'
+        today: 'Hôm nay bạn có {{.Count}} việc: {{range $i, $e := .Events}}{{if $i}}, {{end}}{{$e.Summary}}{{if $e.Time}} lúc {{$e.Time}}{{else}} cả ngày{{end}}{{end}}{{if .More}} và {{.More}} việc khác{{end}}.'
+        tomorrow: 'Ngày mai bạn có {{.Count}} việc: {{range $i, $e := .Events}}{{if $i}}, {{end}}{{$e.Summary}}{{if $e.Time}} lúc {{$e.Time}}{{else}} cả ngày{{end}}{{end}}{{if .More}} và {{.More}} việc khác{{end}}.'
       failed: Xin lỗi, không thực hiện được.
       no_notify: '{{.Name}}, điện thoại của bạn không nhận được thông báo.'
       no_phone: '{{.Name}}, bạn chưa thiết lập điện thoại.'
       remind:
         not_caught: Xin lỗi, tôi không nghe rõ khi nào.
-        set: I'll send a reminder to your phone in {{if .Hours}}{{.Hours}} hour{{if ne .Hours 1}}s{{end}}{{else}}{{.Minutes}} minute{{if ne .Minutes 1}}s{{end}}{{end}}.
+        set: 'Tôi sẽ gửi lời nhắc đến điện thoại của bạn sau {{if .Hours}}{{.Hours}} giờ{{else}}{{.Minutes}} phút{{end}}.'
       unlinked: '{{.Name}}, giọng của bạn chưa được liên kết với người nào.'
       unrecognized: Xin lỗi, tôi không nhận ra giọng của bạn.
     sentence:
@@ -144,14 +167,14 @@ actions:
       timer: (bắt đầu|bật) hẹn giờ [cho] bước [này]
     showing: Đây là {{.Recipe}}
     step: 'Bước {{.N}} trên {{.Of}}: {{.Text}}'
-    timer: Timer started for {{.Minutes}} minute{{if ne .Minutes 1}}s{{end}}
+    timer: Đã hẹn giờ {{.Minutes}} phút
     unreachable: Tôi không kết nối được Mealie
     unset: Hãy thiết lập Mealie trong ứng dụng Công thức trước
     which: Công thức nào?
   youtube_tv:
     _: Xem YouTube TV
     channel: Đọc tên kênh hoặc chương trình
-    device: Không có thiết bị nào tên {{.Device}}
+    ending: trên youtube tv
     here:
       _: Đang phát {{.Show}} trên {{.Channel}}
       channel: Đang phát {{.Channel}}
@@ -159,10 +182,12 @@ actions:
     sentence:
       watch: (xem|mở) {channel}
       watch_on: (xem|mở) {channel} trên {device}
+      watch_service: (xem|mở) {channel} trên youtube tv
     unknown: Tôi đã tìm {{.Channel}} trên YouTube TV, nhưng kênh không khả dụng hoặc không thể phát lúc này
     watching:
       _: Đang phát {{.Show}} trên {{.Channel}} trên {{.Device}}
       channel: Đang phát {{.Channel}} trên {{.Device}}
+    device: Không có thiết bị nào tên {{.Device}}
 airplay:
   code: Nhập mã này trên {{.Client}}
 alarm:
@@ -175,8 +200,9 @@ alarm:
   light: Đèn đánh thức
   minute: Phút
   minutes: '{{.N}} phút'
+  more: "Tùy chọn khác"
   name: Tên
-  "on": Báo thức bật
+  'on': Báo thức bật
   once: Một lần
   ramp: Khởi động nhẹ nhàng
   repeat: Lặp lại
@@ -232,15 +258,35 @@ align:
   left: Trái
   random: Ngẫu nhiên
   right: Phải
+appsections:
+  group: "Nhóm"
+  title: "Thanh dock và trình khởi chạy"
 apps:
   empty: Không có ứng dụng
   group:
     apps: Ứng dụng
   hint: Chạm vào ngôi sao để giữ ứng dụng trên dock. Giữ một ô rồi kéo để di chuyển.
+  icons:
+    large: "Lớn"
+    medium: "Vừa"
+    small: "Nhỏ"
+  section:
+    home: "Nhà"
+    everyday: "Hằng ngày"
+    listen: "Nghe"
+    watch: "Xem"
+    talk: "Trò chuyện"
+    more: "Thêm"
   setting:
+    icons:
+      _: "Cỡ biểu tượng"
+      help: "Kích thước biểu tượng trên màn hình Ứng dụng"
     dock:
       _: Ứng dụng trên dock
       help: Mã ứng dụng trên dock, cách nhau bằng dấu phẩy, theo thứ tự ứng dụng
+    hidden:
+      _: Ứng dụng ẩn
+      help: Mã ứng dụng không hiện trong danh sách ứng dụng và trên dock, cách nhau bằng dấu phẩy
     order:
       _: Thứ tự ứng dụng
       help: Mã ứng dụng xếp đầu, cách nhau bằng dấu phẩy, theo thứ tự này; các ứng dụng khác theo sau
@@ -277,6 +323,9 @@ assistants:
     gemini:
       _: Từ đánh thức Gemini
       help: Cung cấp từ đánh thức "Hey Google" của Google, tải mô hình khi được chọn
+    follow_up_chime:
+      _: Âm báo hỏi tiếp
+      help: Phát âm báo đánh thức khi nghe tiếp sau một câu trả lời
     known_voices:
       _: Chỉ giọng nói đã nhận diện
       help: Chỉ bắt đầu yêu cầu khi từ đánh thức khớp với hồ sơ giọng nói đã đăng ký
@@ -338,7 +387,36 @@ bluetooth:
   connected_sources: Thiết bị đã kết nối
   group:
     bluetooth: Bluetooth
+  out:
+    also_here: Cũng phát ở đây
+    autoconnect: Tự động kết nối
+    connect: Kết nối
+    connected: Đã kết nối
+    connecting: Đang kết nối
+    decibels: '{{.N}} dB'
+    delay: Độ trễ
+    disconnect: Ngắt kết nối
+    in_room: Trong phòng này
+    offset: Điều chỉnh độ trễ
+    media_only: Chỉ đa phương tiện
+    milliseconds: '{{.N}} ms'
+    unreported: Không báo
+    forget: Quên
+    level: Mức âm lượng
+    off: Chưa kết nối
+    failed: Tìm kiếm thất bại
+    nearby: Ở gần
+    none: Không tìm thấy tai nghe hoặc loa
+    playing: Đang phát
+    scan: Tìm lại
+    scanning: Đang tìm tai nghe và loa…
   setting:
+    also_here:
+      _: Cũng phát ở đây
+      help: Cũng phát trên thiết bị này trong khi loa hoặc tai nghe Bluetooth đang phát
+    media_only:
+      _: Bluetooth chỉ đa phương tiện
+      help: Chỉ gửi nhạc và video tới loa Bluetooth; cảnh báo và giọng nói vẫn ở thiết bị này
     proxy:
       _: Proxy Bluetooth
       help: Chuyển tiếp các thiết bị Bluetooth gần đó tới Home Assistant như một proxy Bluetooth ESPHome
@@ -356,7 +434,16 @@ boot:
   skip: Bỏ qua
   stranded: Mất liên lạc với màn hình
 broadcast:
+  all: Thông báo đến tất cả
+  away: 'Không khả dụng: {{.Names}}'
+  connecting: Đang kết nối…
+  done: Xong
   from: Từ {{.Peer}}
+  heard: 'Đang nghe: {{.Names}}'
+  hold: Giữ để nói
+  muted: Micrô đang tắt tiếng
+  nobody: Không có thiết bị nào nghe được
+  talking: Thả ra để dừng
   title: Phát thông báo
 buttons:
   dynamic: Đang phát gì
@@ -365,8 +452,8 @@ calendar:
   add: Sự kiện mới
   allday: Cả ngày
   app: Lịch
-  chosen: '{{.N}} calendar{{if ne .N 1}}s{{end}}'
-  count: '{{.N}} day{{if ne .N 1}}s{{end}}'
+  chosen: '{{.N}} lịch'
+  count: '{{.N}} ngày'
   date: Ngày
   days: Số ngày
   empty: Không có gì sắp tới
@@ -396,12 +483,12 @@ calendar:
   setting:
     colors:
       _: Màu lịch
-      example: calendar.family=#e8a33d, calendar.work=#3a7bd5
       help: Các cặp thực thể=#rrggbb cách nhau bằng dấu phẩy; lịch không có cặp nhận màu kế tiếp
+      example: calendar.family=#e8a33d, calendar.work=#3a7bd5
     entities:
       _: Lịch
-      example: calendar.family, calendar.work
       help: Các thực thể lịch Home Assistant được hiển thị sự kiện, cách nhau bằng dấu phẩy; để trống thì không hiển thị
+      example: calendar.family, calendar.work
     opening:
       _: Mở ở chế độ
       help: 'Chế độ xem khi mở lịch: ngày, tuần, tháng hoặc lần dùng gần nhất'
@@ -439,8 +526,8 @@ call:
   busy: Đang bận
   calling: Đang gọi…
   camera:
-    "off": Camera tắt
-    "on": Camera bật
+    'off': Camera tắt
+    'on': Camera bật
   caps: Có thể làm
   declined: Đã từ chối
   dropped: Cuộc gọi bị ngắt
@@ -453,9 +540,21 @@ call:
     _: Cuộc gọi đến
     allow: Cuộc gọi đến
     video: Cuộc gọi video đến
+  kiosk:
+    _: Kiosk Satellite
+    empty: Không tìm thấy kiosk nào
+    hint: Gọi với các thiết bị Kiosk Satellite
+    short_key: Nhập ít nhất 16 ký tự
+    status:
+      checking: Đang kiểm tra…
+      different_key: Khóa khác
+      do_not_disturb: Không làm phiền
+      'off': Liên lạc nội bộ tắt
+      ready: Sẵn sàng
+      unreachable: Không trả lời
   model: Kiểu máy
   mute: Tắt tiếng
-  "no": Không
+  'no': Không
   pausewake: Tạm dừng từ đánh thức khi gọi
   reconnecting: Đang kết nối lại…
   ring: Chuông
@@ -486,6 +585,12 @@ call:
     incoming:
       _: Cuộc gọi đến
       help: Nhận cuộc gọi đến; tắt thì từ chối mọi cuộc gọi
+    kiosk_key:
+      _: Khóa liên lạc nội bộ
+      help: Phải trùng với khóa trong Settings > Intercom trên các thiết bị Kiosk Satellite
+    kiosks:
+      _: Cuộc gọi Kiosk Satellite
+      help: Thông báo thiết bị này cho các thiết bị Kiosk Satellite trong mạng và gọi các thiết bị có cùng khóa liên lạc nội bộ
     pause_wake:
       _: Tạm dừng từ đánh thức khi gọi
       help: Tạm dừng nhận diện từ đánh thức trong khi đang gọi
@@ -532,7 +637,7 @@ camera:
       50hz: 50 Hz
       60hz: 60 Hz
       auto: Tự động
-      "off": Tắt
+      'off': Tắt
     brightness:
       high: Cao
       low: Thấp
@@ -559,7 +664,7 @@ camera:
       fast: Nhanh
       high_quality: Chất lượng cao
       minimal: Tối thiểu
-      "off": Tắt
+      'off': Tắt
     quality:
       high: Cao
       low: Thấp
@@ -689,8 +794,8 @@ cameras:
       help: Thêm thẻ Camera vào bảng điều khiển khi đã chọn camera
     url:
       _: URL Home Assistant
-      example: http://homeassistant.local:8123
       help: Địa chỉ Home Assistant cho ảnh và luồng camera; để trống thì tìm qua mDNS
+      example: http://homeassistant.local:8123
   why:
     display: Màn hình này không hỗ trợ video trực tiếp
     failed: Video trực tiếp không khả dụng
@@ -714,12 +819,31 @@ cast:
   entity:
     bundle: Cast bundle
     forecast: Cast forecast
+    forecast_id: Danh tính forecast Cast
+    multizone: Nhóm loa Cast
     oracle: Cast oracle
     receiver: Bộ nhận Cast
     youtube:
       skip: Danh mục YouTube SponsorBlock
   group:
     cast: Cast
+  groups:
+    google_home: Google Home
+    led_by: Do {{.Name}} dẫn
+    link:
+      changed: Đã liên kết, mạng đã đổi
+      linked: Đã liên kết
+      not_linked: Chưa liên kết
+      "off": Tắt
+    none: Không tìm thấy nhóm loa
+    role:
+      leader: Loa chính
+      member: Thành viên
+      none: Không phải thành viên
+    state:
+      looking: Đang tìm nhóm
+      playing: Đang phát
+      ready: Sẵn sàng
   refused: 'Chromecast: {{.Name}} không thể phát trên thiết bị này'
   setting:
     bundle:
@@ -728,6 +852,12 @@ cast:
     forecast:
       _: Forecast
       help: URL của dịch vụ ký forecast, dùng khi gói không cho gì và Oracle để trống
+    forecast_id:
+      _: Danh tính forecast
+      help: MAC danh tính; để trống dùng mặc định
+    multizone:
+      _: Nhóm loa
+      help: Tham gia nhóm loa Google Home và liên kết với một nhà; cần Forecast
     oracle:
       _: Oracle
       help: URL của oracle cấp chứng thực cast khi gói không cho gì; để trống mà không có forecast thì tự cấp
@@ -737,8 +867,8 @@ cast:
     youtube:
       skip:
         _: Danh mục SponsorBlock
-        example: sponsor, selfpromo, intro
         help: Các loại đoạn SponsorBlock được bỏ qua trong video YouTube, cách nhau bằng dấu phẩy
+        example: sponsor, selfpromo, intro
   starting: Đang khởi động {{.Name}}…
 certs:
   entity:
@@ -751,8 +881,8 @@ certs:
   setting:
     cert:
       _: Tên chứng chỉ
-      example: kitchen-display
       help: Tên chuỗi chứng chỉ riêng trên Cert Warden mà thiết bị tải về
+      example: kitchen-display
     cert_api_key:
       _: Khóa API chứng chỉ
       help: Khóa API Cert Warden cho chứng chỉ
@@ -761,8 +891,8 @@ certs:
       help: Khóa API Cert Warden cho khóa riêng
     server:
       _: Máy chủ Cert Warden
-      example: https://certs.example.com
       help: Địa chỉ máy chủ Cert Warden; không ghi giao thức thì dùng https
+      example: https://certs.example.com
   status:
     expired: Đã hết hạn
     fetching: Đang lấy
@@ -779,54 +909,6 @@ chime:
   rise: Tăng dần
   timer: Hẹn giờ
   trouble: Sự cố
-clawtalk:
-  agent: Trợ lý
-  agent_number: Trợ lý {{.N}}
-  caption_assistant: Trợ lý
-  caption_empty: Chưa nhận dạng được lời nói
-  caption_hint: Mới nhất trước · văn bản nhận dạng, không ghi âm
-  caption_user: Bạn
-  configure_target: Chọn OpenClaw làm đích giọng nói trong cài đặt của trợ lý này.
-  context: Ngữ cảnh hội thoại
-  context_number: Hội thoại {{.N}}
-  default_tone: Mặc định
-  delete_all: Xóa tất cả lịch sử
-  delete_hint: Chỉ xóa văn bản trên Echo này. Hội thoại trên Gateway vẫn được giữ lại. Lịch sử đang hoạt động đã xóa sẽ ẩn cho đến lần kích hoạt tiếp theo.
-  delete_one: Xóa lịch sử này
-  device_context: Hội thoại trên Echo này
-  end: Kết thúc hội thoại
-  end_hint: Nói “kết thúc cuộc trò chuyện” hoặc dùng nút bên dưới.
-  end_tone: Âm báo kết thúc
-  gateway_default: Mặc định Gateway
-  history: Lịch sử hội thoại
-  history_local: Lịch sử hiển thị cục bộ
-  loading: Đang tải…
-  mic_live: 'Micrô: đang thu âm thanh'
-  mic_off: 'Micrô: không thu âm thanh'
-  mic_wait: 'Micrô: đang chờ âm thanh'
-  model: Mô hình giọng nói
-  model_hint: Dùng mặc định của Gateway hoặc chọn mô hình Live gốc từ danh mục hiện tại.
-  new_context: Hội thoại mới ở lần kích hoạt tiếp theo
-  new_each: Một ngữ cảnh mới được tạo mỗi lần kích hoạt.
-  resume: Tiếp tục hội thoại
-  resume_hint: Dùng lại ngữ cảnh đã chọn khi kích hoạt lần sau. Tắt để bắt đầu hội thoại mới mỗi lần.
-  seconds: '{{.N}} giây'
-  select_agent: Chọn trợ lý
-  start_tone: Âm báo bắt đầu
-  state:
-    connecting: Đang kết nối…
-    ended: Đã kết thúc hội thoại
-    error: Hội thoại OpenClaw thất bại. Không chuyển sang Home Assistant.
-    listening: Đang lắng nghe
-    muted: Micrô đã tắt — đã kết thúc hội thoại
-    speaking: Đang nói
-    thinking: Đang suy nghĩ…
-  target: Đích hội thoại
-  timeout: Thời gian chờ khi không hoạt động
-  tone_preview: Nghe thử
-  tone_preview_hint: Nghe thử không lưu và không bắt đầu hội thoại. Chỉ dùng khi không có hội thoại đang hoạt động; Không có sẽ im lặng.
-  tone_use: Dùng âm này
-  unavailable: OpenClaw không khả dụng. Hãy kiểm tra kết nối và quyền Talk.
 clock:
   backing:
     _: Nền đồng hồ
@@ -837,15 +919,6 @@ clock:
     _: Màu
     title: Màu đồng hồ
   date: Hiện ngày
-  date_format:
-    _: Date format
-    custom: Custom
-    default: Language default
-  date_pattern:
-    _: Custom date pattern
-    hint: 'Example: dd.MM.yyyy'
-  example:
-    date_pattern: dd.MM.yyyy
   face: Mặt đồng hồ
   group:
     clock: Đồng hồ
@@ -863,8 +936,6 @@ clock:
     date:
       _: Ngày trên đồng hồ
       help: Hiển thị ngày cùng đồng hồ bảng điều khiển
-    date_format: Date format
-    date_pattern: Custom date pattern
     face:
       _: Mặt đồng hồ
       help: Kiểu đồng hồ trên bảng điều khiển, như đơn giản, lật, kim hoặc nixie
@@ -877,13 +948,30 @@ clock:
     size:
       _: Kích thước đồng hồ
       help: Kích thước đồng hồ bảng điều khiển, từ nhỏ nhất đến lớn, theo phần diện tích của nó
+    date_format: Date format
+    date_pattern: Custom date pattern
   title: Đồng hồ
   zone: Múi giờ
+  date_format:
+    _: Date format
+    custom: Custom
+    default: Language default
+  date_pattern:
+    _: Custom date pattern
+    hint: 'Example: dd.MM.yyyy'
+  example:
+    date_pattern: dd.MM.yyyy
 common:
   actions:
     cancel: Hủy
     retry: Thử lại
     save: Lưu
+  date:
+    long: '{{.Weekday}}, {{.Day}} {{.Month}}'
+    month_day: '{{.Day}} {{.Month}}'
+    month_year: '{{.Month}} năm {{.Year}}'
+    short: '{{.Day}} {{.ShortMonth}}'
+    short_weekday: '{{.ShortWeekday}}, {{.Day}} {{.ShortMonth}}'
   day:
     fri: Thứ Sáu
     mon: Thứ Hai
@@ -892,65 +980,103 @@ common:
     thu: Thứ Năm
     tue: Thứ Ba
     wed: Thứ Tư
+  day_short:
+    fri: T6
+    mon: T2
+    sat: T7
+    sun: CN
+    thu: T5
+    tue: T3
+    wed: T4
+  meridiem:
+    am: SA
+    pm: CH
+  month:
+    apr: tháng 4
+    aug: tháng 8
+    dec: tháng 12
+    feb: tháng 2
+    jan: tháng 1
+    jul: tháng 7
+    jun: tháng 6
+    mar: tháng 3
+    may: tháng 5
+    nov: tháng 11
+    oct: tháng 10
+    sep: tháng 9
+  month_short:
+    apr: thg 4
+    aug: thg 8
+    dec: thg 12
+    feb: thg 2
+    jan: thg 1
+    jul: thg 7
+    jun: thg 6
+    mar: thg 3
+    may: thg 5
+    nov: thg 11
+    oct: thg 10
+    sep: thg 9
   states:
     connected: Đã kết nối
     connecting: Đang kết nối…
-    "off": Tắt
-    "on": Bật
+    'off': Tắt
+    'on': Bật
     unavailable: Không khả dụng
     unset: Chưa thiết lập
     waiting: Đang chờ
+  time:
+    am: '{{.Hour}} giờ SA'
+    am_minute: '{{.Hour}}:{{.Minute}} SA'
+    pm: '{{.Hour}} giờ CH'
+    pm_minute: '{{.Hour}}:{{.Minute}} CH'
 controls:
   dock:
     _: Vị trí dock
     hide: Ẩn dock sau
   volume: Vị trí bảng âm lượng
+customdashboards:
+  group:
+    dashboard: Bảng điều khiển {{.N}}
+  on_screen: '{{.Page}} ({{.Screen}})'
+  option:
+    dashboard:
+      none: Không có
+      tessera: Tessera
+    icon:
+      default: Mặc định
+    view:
+      first: Chế độ xem đầu tiên
+  page: Trang {{.N}}
+  screen:
+    dashboard: Bảng điều khiển
+    landscape: Ngang
+    portrait: Dọc
+  setting:
+    app:
+      _: ID ứng dụng
+      help: ID cho hành động mở ứng dụng, chữ thường, chữ số, - và _; để trống dùng {{.ID}}
+    dashboard:
+      _: Bảng điều khiển
+      help: Bảng điều khiển Home Assistant hoặc Tessera mà ứng dụng mở; Không có sẽ gỡ ứng dụng
+    icon:
+      _: Biểu tượng
+      help: Biểu tượng trong Ứng dụng và dock; Mặc định dùng {{.Icon}}
+    kept:
+      _: Giữ luôn được tải
+      help: Bảng điều khiển vẫn mở trong nền sau khi rời đi; mở nhanh hơn, dùng nhiều bộ nhớ hơn
+    name:
+      _: Tên
+      help: Tên ứng dụng trong Ứng dụng và dock
+    tessera:
+      _: Hỗ trợ trang Tessera khi chưa chọn bảng điều khiển Tessera
+    view:
+      _: Chế độ xem
+      help: Chế độ xem của bảng điều khiển hoặc trang Tessera để mở; để trống mở mục đầu tiên
+  tessera_page: Trang Tessera
+  title: Bảng điều khiển tùy chỉnh
 dashboard:
   title: Bảng điều khiển
-date:
-  layout: Monday, 2 January
-  month:
-    april: tháng 4
-    august: tháng 8
-    december: tháng 12
-    february: tháng 2
-    january: tháng 1
-    july: tháng 7
-    june: tháng 6
-    march: tháng 3
-    may: tháng 5
-    november: tháng 11
-    october: tháng 10
-    september: tháng 9
-  month_short:
-    april: thg 4
-    august: thg 8
-    december: thg 12
-    february: thg 2
-    january: thg 1
-    july: thg 7
-    june: thg 6
-    march: thg 3
-    may: thg 5
-    november: thg 11
-    october: thg 10
-    september: thg 9
-  weekday:
-    friday: Thứ sáu
-    monday: Thứ hai
-    saturday: Thứ bảy
-    sunday: Chủ nhật
-    thursday: Thứ năm
-    tuesday: Thứ ba
-    wednesday: Thứ tư
-  weekday_short:
-    friday: T6
-    monday: T2
-    saturday: T7
-    sunday: CN
-    thursday: T5
-    tuesday: T3
-    wednesday: T4
 datetime:
   title: Ngày & giờ
 debug:
@@ -970,18 +1096,18 @@ debug:
     gesture: 'Cử chỉ cuối: {{.Name}}'
   visuals: Hiệu ứng
 delay:
-  1m: 1 phút
-  2m: 2 phút
-  3m: 3 phút
-  5m: 5 phút
-  5s: 5 giây
   10m: 10 phút
   10s: 10 giây
   15m: 15 phút
   15s: 15 giây
+  1m: 1 phút
+  2m: 2 phút
   30m: 30 phút
   30s: 30 giây
+  3m: 3 phút
   45s: 45 giây
+  5m: 5 phút
+  5s: 5 giây
   never: Không bao giờ
 delivery:
   stream: Phát trực tiếp
@@ -1030,6 +1156,13 @@ display:
   theme: Giao diện
   timer: Kiểu hẹn giờ
   title: Màn hình
+dock:
+  group:
+    dock: Đế sạc
+  setting:
+    flash:
+      _: Nháy đèn ngủ khi báo thức
+      help: Đèn ngủ của đế sạc nhấp nháy khi báo thức hoặc hẹn giờ đổ chuông
 doorbell:
   add: Thêm chuông cửa
   added: Đã thêm
@@ -1053,6 +1186,7 @@ doorbell:
     chime: Âm thanh chuông cửa
     door:
       events: Nguồn sự kiện chuông cửa {{.N}}
+      full_duplex: Âm thanh song công chuông cửa {{.N}}
       name: Tên chuông cửa {{.N}}
       talk: Nguồn nói chuyện chuông cửa {{.N}}
       video: Nguồn video chuông cửa {{.N}}
@@ -1116,6 +1250,9 @@ doorbell:
       events:
         _: Sự kiện
         help: 'Nguồn sự kiện chuông cửa: Reolink, ONVIF, Home Assistant hoặc tự động'
+      full_duplex:
+        _: Âm thanh song công
+        help: Vẫn nghe được khách khi bạn nói. Có thể có tiếng vọng.
       name:
         _: Tên
         help: Tên cửa hiển thị làm tiêu đề cảnh báo và chế độ xem trực tiếp
@@ -1220,12 +1357,21 @@ features:
   dial:
     _: Truyền YouTube
     hint: YouTube, YouTube Music và YouTube TV không cần Google Cast
+  groups:
+    _: Nhóm loa
+    hint: Phát trong nhóm loa Google Home
+  iptv:
+    _: IPTV
+    hint: Máy chủ và tài khoản
   jellyfin:
     _: Jellyfin
     hint: Máy chủ và đăng nhập
   mealie:
     _: Mealie
     hint: Công thức và chế độ nấu ăn
+  output:
+    _: Tai nghe và loa Bluetooth
+    hint: Phát âm thanh của thiết bị này trên đó
   plex:
     _: Plex
     hint: Đăng nhập, hồ sơ và máy chủ
@@ -1238,16 +1384,19 @@ features:
   sendspin:
     _: Sendspin
     hint: Âm thanh toàn nhà
-  smb:
-    _: Video mạng SMB
-    hint: SMB 2/3
   speaker:
     _: Loa Bluetooth
     hint: Phát từ điện thoại qua Bluetooth
+  stremio:
+    _: Stremio
+    hint: Addon cho phim lẻ và phim bộ
   title: Dịch vụ kết nối
   twitch:
     _: Twitch
     hint: Đăng nhập, chat, quảng cáo và điểm
+  smb:
+    _: Video mạng SMB
+    hint: SMB 2/3
 feedback:
   group:
     feedback: Âm thanh phản hồi
@@ -1312,24 +1461,24 @@ home:
     home: Điều khiển nhà
     none: Mỗi thiết bị một thẻ riêng
   label:
-    count: '{{.N}} device{{if ne .N 1}}s{{end}}'
+    count: '{{.N}} thiết bị'
   loading: Đang tải…
   noarea: Không khu vực
   none: Không
-  "off":
+  'off':
     _: Home Assistant đang tắt
     hint: Bật điều khiển nhà trong Cài đặt → Điều khiển nhà
   picked:
-    areas: '{{.N}} area{{if ne .N 1}}s{{end}}'
-    entities: '{{.N}} device{{if ne .N 1}}s{{end}}'
-    labels: '{{.N}} label{{if ne .N 1}}s{{end}}'
+    areas: '{{.N}} khu vực'
+    entities: '{{.N}} thiết bị'
+    labels: '{{.N}} nhãn'
   reconnecting: Đang kết nối lại với Home Assistant…
   refused:
     _: Không được phép thực hiện hành động
     hint: Mở ESPHome, nhấn biểu tượng cài đặt trên {{.Name}} rồi bật “Cho phép thiết bị thực hiện hành động Home Assistant.”
   saver:
     _: Màn hình chờ
-    "off": Bật Tự động chờ trong cài đặt màn hình Tessera để dùng màn hình chờ của Tessera
+    'off': Bật Tự động chờ trong cài đặt màn hình Tessera để dùng màn hình chờ của Tessera
   search: Tìm kiếm
   selection:
     cameras: Camera
@@ -1397,12 +1546,6 @@ home:
       home_after_idle:
         _: 'Tessera: về trang chủ sau màn hình chờ'
         help: Tessera về trang chính khi trình bảo vệ màn hình kết thúc
-      landscape:
-        _: 'Tessera: màn hình ngang'
-        help: Cung cấp màn hình Tessera ngang cho Home Assistant trên các bo mạch xoay được
-      portrait:
-        _: 'Tessera: màn hình dọc'
-        help: Cung cấp màn hình Tessera dọc cho Home Assistant trên các bo mạch xoay được
       rows:
         _: Ô Tessera theo cạnh ngắn
         help: Số ô Tessera theo cạnh ngắn của màn hình, từ 1 đến 12
@@ -1412,6 +1555,12 @@ home:
       turn:
         _: 'Tessera: hiệu ứng chuyển trang'
         help: 'Hiệu ứng chuyển trang của Tessera: không, trượt, phủ, lộ, xếp bài, phóng to hoặc mờ dần'
+      landscape:
+        _: 'Tessera: màn hình ngang'
+        help: Cung cấp màn hình Tessera ngang cho Home Assistant trên các bo mạch xoay được
+      portrait:
+        _: 'Tessera: màn hình dọc'
+        help: Cung cấp màn hình Tessera dọc cho Home Assistant trên các bo mạch xoay được
   tab:
     labels: Nhãn
     manual: Thủ công
@@ -1420,16 +1569,16 @@ home:
     columns: Cạnh dài
     follow: Trang theo ngón tay
     grid: Lưới
-    landscape: Bật màn hình ngang
-    portrait: Bật màn hình dọc
     return: Về trang chủ sau màn hình chờ
     rows: Cạnh ngắn
     themed: Dùng giao diện của thiết bị này
     turn: Hiệu ứng chuyển trang
+    landscape: Bật màn hình ngang
+    portrait: Bật màn hình dọc
   tile:
     all:
-      "off": Tắt tất cả
-      "on": Bật tất cả
+      'off': Tắt tất cả
+      'on': Bật tất cả
     area: '{{.N}} / {{.Of}} đang bật'
     level: '{{.N}}%'
   title: Điều khiển nhà
@@ -1627,13 +1776,14 @@ homealarm:
     page: Khu vực {{.From}}–{{.To}} / {{.Of}}
     shown: '{{.N}} / {{.Of}}'
 hours:
-  "12": 12 giờ
-  "24": 24 giờ
+  '12': 12 giờ
+  '24': 24 giờ
 idle:
   after:
     _: Bắt đầu sau
     title: Bắt đầu sau
   entity:
+    photo_details: Chi tiết ảnh màn hình chờ
     photo_every: Màn hình chờ đổi ảnh mỗi
     photo_fit: Cách vừa ảnh màn hình chờ
     photo_transition: Hiệu ứng chuyển ảnh màn hình chờ
@@ -1653,7 +1803,7 @@ idle:
       value: '{{.N}} lx'
     mode: Chế độ
   none: Không
-  "off": Tắt màn hình
+  'off': Tắt màn hình
   setting:
     after:
       _: Màn hình chờ sau
@@ -1679,6 +1829,9 @@ idle:
       lux:
         _: Chế độ ban đêm dưới
         help: Mức ánh sáng môi trường, từ 0 đến 100 lux, dưới mức đó phòng được coi là tối
+    photo_details:
+      _: Chi tiết ảnh
+      help: Hiển thị mô tả, địa điểm, tháng và năm của mỗi ảnh trên màn hình chờ, nếu có
     photo_every:
       _: Ảnh tiếp theo mỗi
       help: 'Tần suất trình bảo vệ màn hình chuyển ảnh: từ 10 giây đến 5 phút'
@@ -1726,6 +1879,70 @@ ink:
   red: Đỏ
   theme: Giao diện
   violet: Tím
+iptv:
+  all: Tất cả kênh
+  app: IPTV
+  connecting: Đang kết nối máy chủ IPTV…
+  empty: Không có kênh
+  expires: Tài khoản hết hạn
+  find: Tìm kênh
+  group:
+    iptv: IPTV
+  allmovies: Tất cả phim
+  allshows: Tất cả phim bộ
+  cast: 'Diễn viên: {{.Names}}'
+  director: 'Đạo diễn: {{.Name}}'
+  episode: 'Tập {{.N}}'
+  findmovies: Tìm phim
+  findshows: Tìm phim bộ
+  hours: '{{.N}} giờ'
+  hours_minutes: '{{.H}} giờ {{.M}} phút'
+  kinds: '{{.N}} danh mục'
+  live: Truyền hình trực tiếp
+  minutes: '{{.N}} phút'
+  movies: Phim
+  none: Chưa có gì ở đây
+  play: Phát
+  season: 'Mùa {{.N}}'
+  series: Phim bộ
+  noaccount: Nhập địa chỉ danh sách kênh, hoặc máy chủ, tên người dùng và mật khẩu IPTV, trong Cài đặt
+  noguide: Không có lịch phát sóng
+  favorites: Yêu thích
+  more: 'Thêm {{.N}}'
+  picks:
+    live: Danh mục truyền hình trực tiếp
+    all: Tất cả danh mục
+    none: Không có
+    find: Tìm danh mục
+    count: '{{.N}} trên {{.Of}}'
+  nothing: Không tìm thấy kênh
+  refused: Máy chủ IPTV đã từ chối tài khoản này
+  setting:
+    password:
+      _: Mật khẩu
+      help: Mật khẩu tài khoản IPTV của bạn
+    playlist:
+      _: Danh sách kênh
+      help: Địa chỉ danh sách kênh M3U; khi có địa chỉ này, các kênh trong danh sách được dùng thay cho tài khoản bên dưới
+    server:
+      _: Máy chủ
+      help: Địa chỉ máy chủ Xtream Codes của nhà cung cấp IPTV, ví dụ tv.example.com:8080; không có giao thức thì dùng http
+    user_agent:
+      _: User agent
+      help: Tên trình phát gửi tới nhà cung cấp IPTV trong mỗi yêu cầu
+    username:
+      _: Tên người dùng
+      help: Tên người dùng tài khoản IPTV của bạn
+  starting: đang mở…
+  status:
+    _: Trạng thái
+    connecting: Đang kết nối…
+    noaccount: Chưa có tài khoản
+    ready: Đã kết nối
+    refused: Tài khoản bị từ chối
+    unreachable: Không kết nối được máy chủ
+  unreachable: Không kết nối được máy chủ IPTV
+  ungrouped: Kênh khác
 jellyfin:
   app: Jellyfin
   asking: Đang lấy mã đăng nhập…
@@ -1776,7 +1993,6 @@ jellyfin:
     signing: Đang đăng nhập…
     unreachable: Không kết nối được máy chủ
     noserver: Chưa đặt máy chủ
-  cantplay: Không thể phát nội dung này ở đây
   empty: Chưa có gì ở đây
   episode: S{{.S}} E{{.E}}
   episodes: '{{.N}} tập'
@@ -1806,6 +2022,7 @@ jellyfin:
     server:
       _: Máy chủ Jellyfin
       help: Địa chỉ máy chủ Jellyfin mà ứng dụng Jellyfin phát từ đó; nếu không có giao thức sẽ dùng http
+  cantplay: Không thể phát nội dung này ở đây
 keyboard:
   code_expired: Mã đã hết hạn
   compact: Gọn
@@ -1850,12 +2067,13 @@ lovelace:
   entity:
     dashboard: Bảng điều khiển
     saver_dashboard: Bảng điều khiển màn hình chờ
-    saver_scale: Tỷ lệ hiển thị màn hình chờ
+    saver_kept: Giữ màn hình chờ luôn được tải
     saver_view: Chế độ xem màn hình chờ
-    scale: Tỷ lệ hiển thị bảng điều khiển
     theme: Giao diện bảng điều khiển
     user: Người dùng bảng điều khiển
     view: Chế độ xem bảng điều khiển
+    saver_scale: Tỷ lệ hiển thị màn hình chờ
+    scale: Tỷ lệ hiển thị bảng điều khiển
   first: Chế độ xem đầu tiên
   group:
     lovelace: Bảng điều khiển Home Assistant
@@ -1864,24 +2082,25 @@ lovelace:
     integration: Cài tích hợp EchoLocal trong Home Assistant
     user: Chọn người dùng trong Cài đặt › Bảng điều khiển
   loading: Đang tải Home Assistant
-  scale:
-    value: '{{.N}}%'
   setting:
     dashboard:
       _: Bảng điều khiển
       help: Bảng điều khiển Home Assistant hiển thị ở chế độ bảng điều khiển; để trống thì dùng mặc định
+    header:
+      _: Thanh tiêu đề
+      help: Thanh tiêu đề của Home Assistant ở đầu bảng điều khiển, cùng các thẻ chế độ xem
     saver_dashboard:
       _: Bảng điều khiển màn hình chờ
       help: Bảng điều khiển Home Assistant dùng làm trình bảo vệ màn hình; để trống thì dùng mặc định
-    saver_scale:
-      _: Tỷ lệ hiển thị màn hình chờ
-      help: Mức thu phóng trang bảng điều khiển của trình bảo vệ màn hình, từ 50 đến 100 phần trăm
+    saver_kept:
+      _: Giữ màn hình chờ luôn được tải
+      help: Bảng điều khiển màn hình chờ vẫn mở trong nền giữa các lần màn hình chờ
     saver_view:
       _: Chế độ xem màn hình chờ
       help: Chế độ xem mở trên bảng điều khiển của trình bảo vệ màn hình; để trống thì mở chế độ xem đầu
-    scale:
-      _: Tỷ lệ hiển thị
-      help: Mức thu phóng trang bảng điều khiển Home Assistant, từ 50 đến 100 phần trăm
+    sidebar:
+      _: Thanh bên
+      help: Thanh bên của Home Assistant cạnh bảng điều khiển
     theme:
       _: Giao diện
       help: Giao diện Home Assistant áp dụng cho các trang bảng điều khiển; để trống thì giữ mặc định
@@ -1891,11 +2110,19 @@ lovelace:
     view:
       _: Chế độ xem
       help: Chế độ xem mở trên bảng điều khiển Home Assistant; để trống thì mở chế độ xem đầu
+    saver_scale:
+      _: Tỷ lệ hiển thị màn hình chờ
+      help: Mức thu phóng trang bảng điều khiển của trình bảo vệ màn hình, từ 50 đến 100 phần trăm
+    scale:
+      _: Tỷ lệ hiển thị
+      help: Mức thu phóng trang bảng điều khiển Home Assistant, từ 50 đến 100 phần trăm
   theme:
     default: Mặc định của Home Assistant
   unreachable:
     _: Không thể kết nối Home Assistant
     retry: Tự động thử lại · chạm để thử ngay
+  scale:
+    value: '{{.N}}%'
 mealie:
   group:
     mealie: Mealie
@@ -1940,12 +2167,18 @@ media:
     mini:
       _: Trình phát thu nhỏ
       help: Hiển thị thanh trình phát nhỏ khi đang phát và không có trang nào mở
+    picture_size:
+      _: Hình trong hình
+      help: Chiều rộng của video thu nhỏ, tính theo phần trăm cạnh dài của màn hình; 0 để tắt
     player:
       _: Trình phát khi khởi động
       help: Có mở thẻ trình phát đầy đủ khi bắt đầu phát hay không
     sendspin:
       _: Sendspin
       help: Chạy trình phát Sendspin
+    tv:
+      _: Dịch vụ TV mặc định
+      help: Dịch vụ phát kênh khi yêu cầu bằng giọng nói không nêu tên dịch vụ
 message:
   close: Đóng
 microphone:
@@ -2007,6 +2240,7 @@ music:
     radio: Đài phát thanh
     track: Bài hát
   library: Thư viện
+  mine: Ở đây
   next: Phát tiếp
   none: Không có loa Music Assistant
   nothing: Không có gì ở đây
@@ -2054,104 +2288,17 @@ night:
   clock: Mờ thành đồng hồ
   dim: Mờ
   none: Không gì
-  "off": Tắt màn hình
+  'off': Tắt màn hình
 onboard:
   add: Quét mã rồi thêm
   hint: Quét mã rồi nhập địa chỉ này.
   or: hoặc nhập địa chỉ này
   title: Thêm tôi vào Home Assistant
-openclaw:
-  action:
-    cancel: Hủy
-    connect: Kết nối / kiểm tra
-    delete: Xóa thông tin xác thực
-    disconnect: Ngắt kết nối
-    forget: Quên
-    pair_again: Ghép nối lại
-    save: Lưu
-  boot:
-    authentication: Thông tin xác thực bị từ chối
-    connected: Đã kết nối
-    connecting: Đang kết nối
-    disabled: Đã tắt
-    identity: Danh tính thiết bị không hợp lệ
-    not_configured: Chưa cấu hình
-    offline: Ngoại tuyến; đang kết nối lại ở chế độ nền
-    pairing: Phê duyệt thiết bị trên gateway
-    protocol: Giao thức không tương thích
-    settings: Kiểm tra cài đặt
-    storage: Không đọc được thông tin xác thực
-    tls: Xác minh TLS thất bại
-  connection: Kết nối
-  diagnostics:
-    clear: Xóa chẩn đoán
-    direction:
-      in: Nhận
-      local: Cục bộ
-      out: Gửi
-      unknown: Sự kiện
-    hint: Các sự kiện kỹ thuật có giới hạn, không chứa nội dung hay thông tin xác thực.
-    label: Chẩn đoán
-    received: Đã nhận sự kiện
-    title: Chẩn đoán OpenClaw
-    unknown: Kết quả không xác định
-  endpoint:
-    hint: Địa chỉ WSS đã lưu; có thể sửa tại đây.
-    label: Địa chỉ gateway
-  error:
-    approval_required: Phê duyệt thiết bị trên gateway, rồi kiểm tra lại tại đây.
-    authentication: Thông tin xác thực bị từ chối. Kiểm tra mã truy cập và phê duyệt thiết bị.
-    credentials_missing: Trước tiên hãy nhập và lưu mã truy cập gateway.
-    dns: Không thể phân giải tên gateway.
-    identity: Danh tính cục bộ của thiết bị không hợp lệ.
-    invalid_endpoint: Nhập địa chỉ wss:// hợp lệ, không chứa thông tin xác thực, phần truy vấn hay đoạn phân mảnh.
-    network: Mạng bị gián đoạn hoặc không thể truy cập gateway.
-    protocol: Giao thức gateway không tương thích.
-    settings: Kiểm tra cài đặt kết nối và thông tin xác thực.
-    storage: Không thể đọc hoặc lưu thông tin xác thực trên thiết bị.
-    timeout: Kết nối đã hết thời gian chờ.
-    tls: Không thể xác minh chứng chỉ TLS hoặc tên máy chủ.
-    unavailable: Gateway tạm thời không khả dụng.
-  event:
-    application_event: Sự kiện ứng dụng
-    backoff: Chờ trước khi kết nối lại
-    challenge: Thử thách kết nối
-    close: Socket đã đóng
-    connect: Kết nối
-    credentials: Lưu thông tin xác thực
-    disconnect: Ngắt kết nối
-    forget: Đã xóa thông tin xác thực trên thiết bị
-    hello: Bắt tay với gateway
-    pair_again: Ghép nối lại
-    settings_saved: Đã lưu cài đặt
-    shutdown: Gateway đang tắt
-    stop: Đã dừng kết nối
-    transport: Truyền tải
-    upgrade: Nâng cấp WebSocket
-  forget:
-    hint: Quyền truy cập trên gateway vẫn còn và phải được thu hồi riêng tại đó.
-    label: Chỉ xóa trên thiết bị
-    title: Quên OpenClaw trên thiết bị này?
-  notice:
-    saved: Đã lưu.
-  pairing:
-    hint: Lưu địa chỉ và mã truy cập, kết nối rồi phê duyệt thiết bị trên gateway. Sau đó kết nối lại.
-    title: Ghép nối thiết bị
-  state:
-    connected: Đã kết nối
-    connecting: Đang kết nối
-    disconnected: Đã ngắt kết nối
-    error: Kết nối thất bại
-    pairing: Cần phê duyệt trên gateway
-    reconnecting: Đang kết nối lại
-  title: OpenClaw
-  token:
-    hint: Mã truy cập hoặc mã thiết bị đã lưu; được che và có thể sửa.
-    label: Mã truy cập gateway
 peer:
   cap:
     audio: Cuộc gọi
     broadcast: Phát thông báo
+    live: Thông báo trực tiếp
     sync: Đồng bộ cài đặt
     video: Gọi video
   checking: Đang kiểm tra
@@ -2169,14 +2316,11 @@ photos:
   app: Ảnh
   entity:
     app:
+      details: Chi tiết ảnh ứng dụng Ảnh
       every: Ứng dụng Ảnh đổi ảnh mỗi
       fit: Cách vừa ảnh ứng dụng Ảnh
-      source: Photos app sources
       transition: Hiệu ứng chuyển ứng dụng Ảnh
-    feed:
-      enabled: JSON Feed enabled
-      refresh: JSON Feed refresh
-      url: JSON Feed URL
+      source: Photos app sources
     google:
       album1:
         _: Liên kết album 1 Google Photos
@@ -2200,24 +2344,23 @@ photos:
       people: Người trong Immich
       quality: Chất lượng Immich
       server: Máy chủ Immich
+      skip_albums: Album Immich bỏ qua
       tags: Thẻ Immich
+    status: Trạng thái ảnh {{.Source}}
+    feed:
+      enabled: JSON Feed enabled
+      refresh: JSON Feed refresh
+      url: JSON Feed URL
     saver:
       source: Screen saver sources
-    status: Trạng thái ảnh {{.Source}}
     wallpaper:
       source: Wallpaper sources
-  feed:
-    no_player: Video playback unavailable
-    play: Play video
   google: Google Photos
   group:
-    feed: JSON Feed
     google: Google Photos
     immich: Immich
     photos: Ảnh
-  help:
-    feed:
-      refresh: Changing either direction restarts the ranked list and renews media links. Automatically reloads after each complete traversal.
+    feed: JSON Feed
   immich: Immich
   page: Ảnh
   quality:
@@ -2225,49 +2368,48 @@ photos:
     preview: Xem trước
   setting:
     app:
+      details:
+        _: Chi tiết ảnh ứng dụng Ảnh
+        help: Hiển thị mô tả, địa điểm, tháng và năm của mỗi ảnh trong ứng dụng Ảnh, nếu có
       every:
         _: Ứng dụng Ảnh đổi ảnh mỗi
         help: Tần suất ứng dụng Ảnh chuyển sang ảnh tiếp theo; Không bao giờ thì giữ một ảnh
       fit:
         _: Cách vừa ảnh ứng dụng Ảnh
         help: Cách ứng dụng Ảnh khớp từng ảnh với màn hình
-      source: Photos app sources
       transition:
         _: Hiệu ứng chuyển ứng dụng Ảnh
         help: Hiệu ứng ứng dụng Ảnh dùng giữa các ảnh
-    feed:
-      enabled: Enable JSON Feed
-      refresh: Refresh feed (toggle)
-      url: Feed URL
+      source: Photos app sources
     google:
       album1:
         _: Liên kết album 1
-        example: https://photos.app.goo.gl/…
         help: Liên kết album chia sẻ của Google Photos dùng làm nguồn ảnh
         weight:
           _: Tỷ lệ album 1
           help: Tần suất chọn album này so với các album khác, từ 0 đến 10; 0 bỏ qua
+        example: https://photos.app.goo.gl/…
       album2:
         _: Liên kết album 2
-        example: https://photos.app.goo.gl/…
         help: Liên kết album chia sẻ của Google Photos dùng làm nguồn ảnh
         weight:
           _: Tỷ lệ album 2
           help: Tần suất chọn album này so với các album khác, từ 0 đến 10; 0 bỏ qua
+        example: https://photos.app.goo.gl/…
       album3:
         _: Liên kết album 3
-        example: https://photos.app.goo.gl/…
         help: Liên kết album chia sẻ của Google Photos dùng làm nguồn ảnh
         weight:
           _: Tỷ lệ album 3
           help: Tần suất chọn album này so với các album khác, từ 0 đến 10; 0 bỏ qua
+        example: https://photos.app.goo.gl/…
       album4:
         _: Liên kết album 4
-        example: https://photos.app.goo.gl/…
         help: Liên kết album chia sẻ của Google Photos dùng làm nguồn ảnh
         weight:
           _: Tỷ lệ album 4
           help: Tần suất chọn album này so với các album khác, từ 0 đến 10; 0 bỏ qua
+        example: https://photos.app.goo.gl/…
       enabled:
         _: Bật
         help: Dùng các album chia sẻ của Google Photos làm nguồn ảnh
@@ -2290,38 +2432,51 @@ photos:
         help: Hiển thị kỷ niệm "Ngày này năm xưa" của Immich trước ảnh ngẫu nhiên
       people:
         _: Người
-        example: Alex, Sam
         help: Tên người trong Immich để lấy ảnh, cách nhau bằng dấu phẩy; để trống là bất kỳ ai
+        example: Alex, Sam
       quality:
         _: Chất lượng
         help: Tải ảnh xem trước của Immich hoặc ảnh kích thước đầy đủ
       server:
         _: Máy chủ
-        example: https://photos.example.com
         help: Địa chỉ máy chủ Immich
+        example: https://photos.example.com
+      skip_albums:
+        _: Bỏ qua album
+        help: Tên album Immich cần bỏ qua, cách nhau bằng dấu phẩy, kể cả khi ảnh cũng có trong album khác
       tags:
         _: Thẻ
         example: nhà bếp, yêu thích
         help: Tên thẻ Immich để lấy ảnh, cách nhau bằng dấu phẩy; để trống là mọi thẻ
+    feed:
+      enabled: Enable JSON Feed
+      refresh: Refresh feed (toggle)
+      url: Feed URL
     saver:
       source: Screen saver sources
     wallpaper:
       source: Wallpaper sources
-  source:
-    existing: Immich / Google Photos
-    feed: JSON Feed
-    mixed: Existing + JSON Feed
   sources: Nguồn
   status:
     _: Trạng thái
     empty: Không có ảnh phù hợp
-    feed_invalid: Invalid JSON Feed 1.1. Check format and URL.
-    feed_partial: Some links were skipped or a limit reached. Check MIME types and refresh expired links.
     key: Sai khóa API
     old: 'Immich {{.Version}}: cần 3.2 trở lên'
     permission: Khóa API cần {{.Name}}
     unknown: Không có gì tên {{.Name}}
     unreachable: Không thể kết nối máy chủ
+    feed_invalid: Invalid JSON Feed 1.1. Check format and URL.
+    feed_partial: Some links were skipped or a limit reached. Check MIME types and refresh expired links.
+  feed:
+    no_player: Video playback unavailable
+    play: Play video
+  help:
+    feed:
+      refresh: Changing either direction restarts the ranked list and renews media links. Automatically reloads after each complete traversal.
+  source:
+    existing: Immich / Google Photos
+    feed: JSON Feed
+    mixed: Existing + JSON Feed
 phototransition:
   cut: Không
   dissolve: Tan
@@ -2336,6 +2491,11 @@ place:
 player:
   ad: Quảng cáo
   ad_clip: Quảng cáo {{.Clip}} / {{.Clips}}
+  cast_failed: Không bắt đầu được
+  cast_none: Không tìm thấy thiết bị
+  cast: Truyền
+  cast_idle: Không có gì đang phát
+  cast_to: Truyền tới
   full: Trình phát đầy đủ
   live: TRỰC TIẾP
   lyrics: Lời bài hát
@@ -2345,8 +2505,6 @@ player:
 plex:
   app: Plex
   asking: Đang lấy mã đăng nhập…
-  cantplay: Không thể phát nội dung này ở đây
-  categories: Thể loại
   connecting: Đang kết nối Plex…
   empty: Chưa có gì ở đây
   episode: S{{.S}} E{{.E}}
@@ -2355,37 +2513,41 @@ plex:
   home: Trang chủ
   hours: '{{.N}} giờ'
   hours_minutes: '{{.H}} giờ {{.M}} phút'
+  categories: Thể loại
   library: Thư viện
   mark_unwatched: Đánh dấu chưa xem
   mark_watched: Đánh dấu đã xem
   minutes: '{{.N}} phút'
   nothing: Không tìm thấy gì
+  recommended: Đề xuất
+  see_all: Xem tất cả
+  shuffle: Ngẫu nhiên
+  sort: 'Sắp xếp: {{.Name}}'
+  subtitles: 'Phụ đề: {{.Name}}'
+  titles: '{{.N}} tựa'
+  unwatched_only: Chưa xem
   pin:
     _: Nhập mã PIN của {{.Name}}
     wrong: Sai mã PIN, hãy thử lại
   play: Phát
   profile:
     switch: Đổi hồ sơ
-  recommended: Đề xuất
   refused: Plex đã đăng xuất thiết bị này
   resume: Tiếp tục từ {{.Time}}
   search:
     _: Tìm kiếm
     hint: Tìm phim, chương trình và nhạc
-  see_all: Xem tất cả
-  shuffle: Ngẫu nhiên
   signin:
     _: Đăng nhập
     again: Lấy mã mới
-    enter: và nhập
     expired: Mã đã hết hạn
     failed: Không kết nối được Plex để đăng nhập
+    enter: và nhập
     go: Trên điện thoại hoặc máy tính, truy cập
     hint: Đăng nhập tài khoản Plex để xem thư viện của bạn tại đây
     title: Đăng nhập Plex
     waiting: Đang chờ xác nhận…
   signout: Đăng xuất
-  sort: 'Sắp xếp: {{.Name}}'
   status:
     _: Trạng thái
     choosing: Đang chọn hồ sơ
@@ -2395,12 +2557,10 @@ plex:
     signedout: Chưa đăng nhập
     signing: Đang đăng nhập…
     unreachable: Không kết nối được máy chủ
-  subtitles: 'Phụ đề: {{.Name}}'
-  titles: '{{.N}} tựa'
   unreachable: Không kết nối được máy chủ Plex của bạn
   unwatched: '{{.N}} chưa xem'
-  unwatched_only: Chưa xem
   who: Ai đang xem?
+  cantplay: Không thể phát nội dung này ở đây
 position:
   bottom: Dưới
   center: Giữa
@@ -2411,7 +2571,7 @@ poster:
   entity:
     every: Hình nền thay đổi
     fit: Cách vừa hình nền
-    "on": Hình nền
+    'on': Hình nền
     transition: Hiệu ứng chuyển hình nền
   every: Thay đổi mỗi
   group:
@@ -2425,7 +2585,7 @@ poster:
     fit:
       _: Cách vừa
       help: Cách ảnh nền khớp với màn hình
-    "on":
+    'on':
       _: Hiện hình nền
       help: Hiển thị ảnh từ các nguồn ảnh phía sau màn hình chờ
     transition:
@@ -2448,6 +2608,9 @@ presence:
     range:
       _: Phạm vi phát hiện
       help: Khoảng cách cảm biến tiệm cận coi là có người, từ 1 gần đến 5 xa
+    dock:
+      _: Hiện thanh dock khi có người đến gần
+      help: Có người đến gần sẽ hiện thanh dock đang ẩn cho đến khi nó ẩn lại
     wake:
       _: Đánh thức khi có chuyển động
       help: Có người ở gần sẽ đánh thức màn hình khỏi chế độ chờ và giữ nó sáng
@@ -2575,7 +2738,7 @@ rings:
     _: Chi tiết
     left: Trái / trên
     right: Phải / dưới
-  summary: '{{.On}} on · {{.N}} device{{if ne .N 1}}s{{end}}'
+  summary: '{{.On}} bật · {{.N}} thiết bị'
 rtsp:
   entity:
     audio: Âm thanh RTSP
@@ -2595,8 +2758,8 @@ rtsp:
       help: Mật khẩu ứng dụng RTSP phải nhập; để trống thì ai cũng xem được
     username:
       _: Tên người dùng
-      example: viewer
       help: Tên người dùng ứng dụng RTSP phải nhập cùng mật khẩu
+      example: viewer
 screen:
   group:
     lock: Khóa
@@ -2605,18 +2768,11 @@ screen:
     alert:
       _: Kiểu cảnh báo
       help: 'Cách tin nhắn hiện trên màn hình: banner, thẻ, toàn màn hình hoặc toast'
-    video:
-      backlight:
-        _: Độ sáng video
-        help: Độ sáng video đã lưu, 0 đến 100%; điều chỉnh trong chế độ tự động
-      auto:
-        _: Độ sáng video tự động
-        help: Dùng cảm biến ánh sáng khi phát video
     auto:
-      _: Độ sáng tự động ngoài video
+      _: Tự động chỉnh độ sáng
       help: Đặt độ sáng màn hình theo cảm biến ánh sáng môi trường
     backlight:
-      _: Độ sáng ngoài video
+      _: Độ sáng
       help: Độ sáng màn hình, từ 0 đến 100%; khi bật tự động thì dịch mức tự động
     custom:
       accent:
@@ -2676,7 +2832,20 @@ screen:
     volume:
       _: Vị trí bảng âm lượng
       help: Cạnh màn hình nơi bảng âm lượng xuất hiện
+    video:
+      backlight:
+        _: Độ sáng video
+        help: Độ sáng video đã lưu, 0 đến 100%; điều chỉnh trong chế độ tự động
+      auto:
+        _: Độ sáng video tự động
+        help: Dùng cảm biến ánh sáng khi phát video
 settings:
+  connectivity: "Kết nối"
+  tier:
+    applications: "Ứng dụng"
+    general: "Cài đặt chung"
+    interface: "Giao diện"
+    voice: "Giọng nói"
   about: Giới thiệu
   assistants: Trợ lý giọng nói
   camera: Camera
@@ -2743,6 +2912,75 @@ stream:
   main: Chính
   media: Media
   voice: Giọng nói
+stremio:
+  genre:
+    all: 'Mọi thể loại'
+  remaining: 'Còn {{.Left}}'
+  short: 'S{{.S}} E{{.E}}'
+  watching: 'Xem tiếp'
+  account:
+    _: 'Tài khoản Stremio'
+    again: 'Lấy mã mới'
+    asking: 'Đang lấy mã đăng nhập…'
+    ended: 'Phiên đăng nhập đã hết, hãy đăng nhập lại'
+    enter: 'và nhập'
+    expired: 'Mã đã hết hạn'
+    failed: 'Không kết nối được Stremio để đăng nhập'
+    follows: 'Danh sách addon lấy theo tài khoản Stremio; thêm addon trong Stremio rồi bấm Đồng bộ addon'
+    go: 'Trên điện thoại hoặc máy tính, mở'
+    hint: 'Lấy danh sách addon từ tài khoản Stremio của bạn bằng một mã ngắn'
+    keep: 'Danh sách addon vẫn giữ nguyên'
+    signin: 'Đăng nhập Stremio'
+    signout: 'Đăng xuất Stremio'
+    sync: 'Đồng bộ addon'
+    synced: '{{.N}} addon, lúc {{.At}}'
+    syncfailed: 'Không đồng bộ được'
+    syncing: 'Đang đồng bộ…'
+    title: 'Đăng nhập Stremio'
+    waiting: 'Đang chờ xác nhận…'
+  addons: Addon
+  app: Stremio
+  broken: 'Không đọc được {{.N}} addon'
+  empty: Các addon chưa có gì để hiện ở đây
+  episode: 'Tập {{.N}}'
+  failed: '{{.N}} addon không trả lời'
+  finding: Đang hỏi các addon để tìm stream…
+  fromstart: 'Từ đầu'
+  group:
+    stremio: Stremio
+  kind:
+    channel: Kênh
+    movie: Phim lẻ
+    series: Phim bộ
+    tv: TV
+  loading: Đang đọc các addon…
+  noaddons: Hãy thêm addon Stremio trong Cài đặt
+  noepisodes: Chưa có danh sách tập
+  norows: Các addon không có catalog nào; hãy thêm Cinemeta để có phim lẻ và phim bộ
+  nostreamaddon: Chưa có addon nào cho stream của mục này; hãy thêm addon stream trong Cài đặt
+  nostreams: Không tìm thấy stream nào
+  nothing: Không tìm thấy gì
+  unplayable: Không có stream nào phát được
+  play: Phát
+  resume: 'Phát tiếp từ {{.At}}'
+  row: '{{.Name}} · {{.Kind}}'
+  search: Tìm phim lẻ và phim bộ
+  season: 'Mùa {{.N}}'
+  setting:
+    addons:
+      _: Addon
+      help: Địa chỉ manifest của các addon Stremio, mỗi dòng một địa chỉ, theo thứ tự muốn hỏi; Cinemeta cho catalog, addon stream cho nội dung để phát
+  specials: Tập đặc biệt
+  starting: đang mở…
+  status:
+    _: Trạng thái
+    loading: Đang đọc addon…
+    noaddons: Chưa có addon
+    ready: Sẵn sàng
+    unreachable: Không kết nối được addon
+  streams: Stream
+  unreachable: Không kết nối được các addon
+  watched: 'Đã xem đến {{.At}}'
 style:
   eink: E-ink
   glass: Kính
@@ -2754,6 +2992,12 @@ style:
   standard: Tiêu chuẩn
   terminal: Terminal
   title: Kiểu
+subtitles:
+  closed: Phụ đề (CC)
+  none: Không có phụ đề
+  off: Tắt
+  reading: Đang tải phụ đề…
+  title: Phụ đề
 sync:
   busy: '{{.Peer}} đang bận'
   cancelled: Đã hủy đồng bộ
@@ -2779,6 +3023,19 @@ system:
     hint: Xác thực chứng chỉ TLS
   title: Hệ thống
 tessera:
+  bottom:
+    dock: Bảng trang
+    home: Trang chủ
+    'off': Không gì
+  starting: Tessera đang khởi động
+  turn:
+    cover: Che
+    deck: Bộ bài
+    fade: Mờ dần
+    none: Không
+    reveal: Mở ra
+    slide: Trượt
+    zoom: Thu phóng
   again: Chạm lần nữa để mở khóa
   ago: '{{.T}} trước'
   alarm:
@@ -2879,10 +3136,6 @@ tessera:
     window:
       "off": Đóng
       "on": Mở
-  bottom:
-    dock: Bảng trang
-    home: Trang chủ
-    "off": Không gì
   card:
     empty: Không có lịch sử cho khoảng này
     high: Cao {{.V}} lúc {{.T}}
@@ -2946,14 +3199,6 @@ tessera:
     name: Mặt trời
     rise: Bình minh {{.T}}
     set: Hoàng hôn {{.T}}
-  turn:
-    cover: Che
-    deck: Bộ bài
-    fade: Mờ dần
-    none: Không
-    reveal: Mở ra
-    slide: Trượt
-    zoom: Thu phóng
   updating: Đang cập nhật…
   vacuum:
     battery: Pin {{.N}}%
@@ -3027,8 +3272,8 @@ thermostat:
     low: Thấp
     medium: Trung bình
     middle: Trung bình
-    "off": Tắt
-    "on": Bật
+    'off': Tắt
+    'on': Bật
   fanning: Quạt đang chạy
   full: Tối đa {{.N}}; hãy tắt một cái trước
   group:
@@ -3058,7 +3303,7 @@ thermostat:
     fan_only: Quạt
     heat: Sưởi
     heat_cool: Tự động
-    "off": Tắt
+    'off': Tắt
   no-preset: Không cài sẵn
   none: Chưa chọn bộ điều nhiệt
   out: Ngoài
@@ -3097,6 +3342,12 @@ timer:
   new: "Hẹn giờ mới"
   pause: "Tạm dừng"
   preset: "{{.Minutes}} phút"
+  custom: "Tùy chỉnh"
+  running: "Đang chạy"
+  hours: "Giờ"
+  minutes: "Phút"
+  seconds: "Giây"
+  in_minutes: "(phút)"
   resume: "Tiếp tục"
   start: "Bắt đầu"
   failed: "Chưa gửi được"
@@ -3128,8 +3379,8 @@ todo:
       help: Liệt kê mục đã đánh dấu bên dưới mục chưa xong, kèm nút xóa chúng
     entities:
       _: Danh sách việc cần làm
-      example: todo.shopping_list,todo.hardware
       help: Các thực thể danh sách việc cần làm Home Assistant được hiển thị, cách nhau bằng dấu phẩy
+      example: todo.shopping_list,todo.hardware
   title: Danh sách mua sắm
 tone:
   alert: Cảnh báo
@@ -3140,7 +3391,7 @@ tone:
 touches:
   details: Chi tiết
   dots: Chấm
-  "off": Tắt
+  'off': Tắt
 tv:
   app: TV
   empty: Không có gì đang chiếu
@@ -3154,8 +3405,8 @@ tv:
   setting:
     default:
       _: TV mặc định
-      example: media_player.yttv_living_room
       help: TV mà yêu cầu giọng nói YouTube TV phát lên khi không nêu tên TV
+      example: media_player.yttv_living_room
     favorites:
       _: Yêu thích
       help: Các kênh YouTube TV được gắn sao, xếp đầu trong lịch phát sóng
@@ -3222,7 +3473,6 @@ twitch:
     rating: Đánh giá
     played: Xem gần đây
     runtime: Thời lượng
-  cantplay: Không thể phát nội dung này ở đây
   empty: Chưa có gì ở đây
   episode: S{{.S}} E{{.E}}
   fromstart: Phát từ đầu
@@ -3243,6 +3493,7 @@ twitch:
   play: Phát
   resume: Tiếp tục từ {{.Time}}
   signout: Đăng xuất
+  cantplay: Không thể phát nội dung này ở đây
 uisize:
   compact: Gọn
   large: Lớn
@@ -3253,6 +3504,7 @@ update:
   available: Có {{.Version}}
   channel:
     _: Kênh cập nhật
+    custom: Tùy chỉnh
     dev: Phát triển
     stable: Ổn định
   check: Kiểm tra cập nhật
@@ -3267,6 +3519,9 @@ update:
     channel:
       _: Kênh cập nhật
       help: Kênh phát hành cung cấp bản cập nhật firmware; thay đổi sẽ kiểm tra cập nhật
+    source:
+      _: Nguồn cập nhật tùy chỉnh
+      help: Kho GitHub (chủ sở hữu/tên) để cài bản phát hành mới nhất, hoặc địa chỉ của một manifest.json
   title: Cập nhật phần mềm
   unreachable: Không thể kết nối máy chủ cập nhật
   versions:
@@ -3281,6 +3536,13 @@ upgrade:
   line: Đang cập nhật lên {{.Version}} · {{.Status}}
   percent: '{{.N}}%'
   preparing: Đang chuẩn bị {{.Name}} · {{.Status}}
+usb:
+  group:
+    usb: USB
+  setting:
+    power:
+      _: Nguồn USB
+      help: Sạc thiết bị từ cổng USB. Tắt khi đang kết nối với máy tính
 visual:
   aurora: Cực quang
   classic-vu: VU cổ điển
@@ -3364,6 +3626,12 @@ voice:
       call_hangup:
         _: Gác máy
         help: Cho phép câu lệnh Home Assistant Assist như "hang up" kết thúc hoặc từ chối cuộc gọi
+      iptv:
+        _: Xem IPTV
+        help: Cho phép câu lệnh Home Assistant Assist mở một kênh IPTV
+      stremio:
+        _: 'Mở phim Stremio'
+        help: 'Cho phép câu lệnh Home Assistant Assist như "mở phim Dune" mở một phim lẻ hay phim bộ trong app Stremio'
       personal:
         _: Yêu cầu cá nhân
         help: Cho phép câu lệnh Home Assistant Assist như "lịch của tôi có gì" hoặc "thêm sữa vào danh sách của tôi" thực hiện cho người được nhận diện giọng nói
@@ -3437,6 +3705,7 @@ weather:
   alerts:
     hint: Cảnh báo thời tiết nguy hiểm tại Mỹ cho nhà bạn, từ National Weather Service
   animate: Hoạt ảnh
+  backing: Nền
   cond:
     clear-night: Quang
     cloudy: Nhiều mây
@@ -3466,6 +3735,9 @@ weather:
     weather: Thời tiết
   humidity: Độ ẩm {{.N}}%
   idle: Hiện trên màn hình chờ
+  level:
+    _: Căn ngang với đồng hồ
+    hint: Nằm ngang hàng với đồng hồ thay vì sát mép màn hình
   look:
     _: Kiểu hiển thị
     card: Thẻ
@@ -3485,20 +3757,26 @@ weather:
     animate:
       _: Hoạt ảnh thời tiết trên bảng điều khiển
       help: Tạo chuyển động cho biểu tượng thời tiết trên bảng điều khiển
+    backing:
+      _: Nền thời tiết trên bảng điều khiển
+      help: 'Phía sau thời tiết trên bảng điều khiển: không có gì, bóng mờ hoặc thẻ'
     dashboard:
       _: Thời tiết trên bảng điều khiển
       help: Hiển thị thời tiết hiện tại trên bảng điều khiển
     entity:
       _: Thực thể thời tiết
-      example: weather.home
       help: Thực thể thời tiết Home Assistant cho điều kiện hiện tại; để trống thì chọn cái đầu tiên tìm thấy
+      example: weather.home
     forecast:
       _: Thực thể dự báo
-      example: weather.home
       help: Thực thể thời tiết cung cấp dự báo hằng ngày; để trống thì dùng thực thể thời tiết
+      example: weather.home
     idle:
       _: Thời tiết trên màn hình chờ
       help: Hiển thị thời tiết hiện tại trên trình bảo vệ màn hình
+    level:
+      _: Căn thời tiết bảng điều khiển với đồng hồ
+      help: Đặt thời tiết trên bảng điều khiển ngang với đồng hồ, bỏ qua vị trí dọc
     look:
       _: Kiểu thời tiết trên bảng điều khiển
       help: 'Bố cục thời tiết trên bảng điều khiển: gọn, chồng, biểu tượng, chữ, thẻ hoặc chi tiết'
@@ -3518,6 +3796,12 @@ weather:
       animate:
         _: Hoạt ảnh thời tiết trên màn hình chờ
         help: Tạo chuyển động cho biểu tượng thời tiết trên trình bảo vệ màn hình
+      backing:
+        _: Nền thời tiết trên màn hình chờ
+        help: 'Phía sau thời tiết trên màn hình chờ: không có gì, bóng mờ hoặc thẻ'
+      level:
+        _: Căn thời tiết màn hình chờ với đồng hồ
+        help: Đặt thời tiết trên màn hình chờ ngang với đồng hồ, bỏ qua vị trí dọc
       look:
         _: Kiểu thời tiết trên màn hình chờ
         help: 'Bố cục thời tiết trên trình bảo vệ màn hình: gọn, chồng, biểu tượng, chữ, thẻ hoặc chi tiết'
@@ -3618,3 +3902,183 @@ youtube:
   waiting: Đang chờ xác nhận…
 zone:
   title: Múi giờ
+clawtalk:
+  agent: Trợ lý
+  agent_number: Trợ lý {{.N}}
+  caption_assistant: Trợ lý
+  caption_empty: Chưa nhận dạng được lời nói
+  caption_hint: Mới nhất trước · văn bản nhận dạng, không ghi âm
+  caption_user: Bạn
+  configure_target: Chọn OpenClaw làm đích giọng nói trong cài đặt của trợ lý này.
+  context: Ngữ cảnh hội thoại
+  context_number: Hội thoại {{.N}}
+  default_tone: Mặc định
+  delete_all: Xóa tất cả lịch sử
+  delete_hint: Chỉ xóa văn bản trên Echo này. Hội thoại trên Gateway vẫn được giữ lại. Lịch sử đang hoạt động đã xóa sẽ ẩn cho đến lần kích hoạt tiếp theo.
+  delete_one: Xóa lịch sử này
+  device_context: Hội thoại trên Echo này
+  end: Kết thúc hội thoại
+  end_hint: Nói “kết thúc cuộc trò chuyện” hoặc dùng nút bên dưới.
+  end_tone: Âm báo kết thúc
+  gateway_default: Mặc định Gateway
+  history: Lịch sử hội thoại
+  history_local: Lịch sử hiển thị cục bộ
+  loading: Đang tải…
+  mic_live: 'Micrô: đang thu âm thanh'
+  mic_off: 'Micrô: không thu âm thanh'
+  mic_wait: 'Micrô: đang chờ âm thanh'
+  model: Mô hình giọng nói
+  model_hint: Dùng mặc định của Gateway hoặc chọn mô hình Live gốc từ danh mục hiện tại.
+  new_context: Hội thoại mới ở lần kích hoạt tiếp theo
+  new_each: Một ngữ cảnh mới được tạo mỗi lần kích hoạt.
+  resume: Tiếp tục hội thoại
+  resume_hint: Dùng lại ngữ cảnh đã chọn khi kích hoạt lần sau. Tắt để bắt đầu hội thoại mới mỗi lần.
+  seconds: '{{.N}} giây'
+  select_agent: Chọn trợ lý
+  start_tone: Âm báo bắt đầu
+  state:
+    connecting: Đang kết nối…
+    ended: Đã kết thúc hội thoại
+    error: Hội thoại OpenClaw thất bại. Không chuyển sang Home Assistant.
+    listening: Đang lắng nghe
+    muted: Micrô đã tắt — đã kết thúc hội thoại
+    speaking: Đang nói
+    thinking: Đang suy nghĩ…
+  target: Đích hội thoại
+  timeout: Thời gian chờ khi không hoạt động
+  tone_preview: Nghe thử
+  tone_preview_hint: Nghe thử không lưu và không bắt đầu hội thoại. Chỉ dùng khi không có hội thoại đang hoạt động; Không có sẽ im lặng.
+  tone_use: Dùng âm này
+  unavailable: OpenClaw không khả dụng. Hãy kiểm tra kết nối và quyền Talk.
+date:
+  layout: Monday, 2 January
+  month:
+    april: tháng 4
+    august: tháng 8
+    december: tháng 12
+    february: tháng 2
+    january: tháng 1
+    july: tháng 7
+    june: tháng 6
+    march: tháng 3
+    may: tháng 5
+    november: tháng 11
+    october: tháng 10
+    september: tháng 9
+  month_short:
+    april: thg 4
+    august: thg 8
+    december: thg 12
+    february: thg 2
+    january: thg 1
+    july: thg 7
+    june: thg 6
+    march: thg 3
+    may: thg 5
+    november: thg 11
+    october: thg 10
+    september: thg 9
+  weekday:
+    friday: Thứ sáu
+    monday: Thứ hai
+    saturday: Thứ bảy
+    sunday: Chủ nhật
+    thursday: Thứ năm
+    tuesday: Thứ ba
+    wednesday: Thứ tư
+  weekday_short:
+    friday: T6
+    monday: T2
+    saturday: T7
+    sunday: CN
+    thursday: T5
+    tuesday: T3
+    wednesday: T4
+openclaw:
+  action:
+    cancel: Hủy
+    connect: Kết nối / kiểm tra
+    delete: Xóa thông tin xác thực
+    disconnect: Ngắt kết nối
+    forget: Quên
+    pair_again: Ghép nối lại
+    save: Lưu
+  boot:
+    authentication: Thông tin xác thực bị từ chối
+    connected: Đã kết nối
+    connecting: Đang kết nối
+    disabled: Đã tắt
+    identity: Danh tính thiết bị không hợp lệ
+    not_configured: Chưa cấu hình
+    offline: Ngoại tuyến; đang kết nối lại ở chế độ nền
+    pairing: Phê duyệt thiết bị trên gateway
+    protocol: Giao thức không tương thích
+    settings: Kiểm tra cài đặt
+    storage: Không đọc được thông tin xác thực
+    tls: Xác minh TLS thất bại
+  connection: Kết nối
+  diagnostics:
+    clear: Xóa chẩn đoán
+    direction:
+      in: Nhận
+      local: Cục bộ
+      out: Gửi
+      unknown: Sự kiện
+    hint: Các sự kiện kỹ thuật có giới hạn, không chứa nội dung hay thông tin xác thực.
+    label: Chẩn đoán
+    received: Đã nhận sự kiện
+    title: Chẩn đoán OpenClaw
+    unknown: Kết quả không xác định
+  endpoint:
+    hint: Địa chỉ WSS đã lưu; có thể sửa tại đây.
+    label: Địa chỉ gateway
+  error:
+    approval_required: Phê duyệt thiết bị trên gateway, rồi kiểm tra lại tại đây.
+    authentication: Thông tin xác thực bị từ chối. Kiểm tra mã truy cập và phê duyệt thiết bị.
+    credentials_missing: Trước tiên hãy nhập và lưu mã truy cập gateway.
+    dns: Không thể phân giải tên gateway.
+    identity: Danh tính cục bộ của thiết bị không hợp lệ.
+    invalid_endpoint: Nhập địa chỉ wss:// hợp lệ, không chứa thông tin xác thực, phần truy vấn hay đoạn phân mảnh.
+    network: Mạng bị gián đoạn hoặc không thể truy cập gateway.
+    protocol: Giao thức gateway không tương thích.
+    settings: Kiểm tra cài đặt kết nối và thông tin xác thực.
+    storage: Không thể đọc hoặc lưu thông tin xác thực trên thiết bị.
+    timeout: Kết nối đã hết thời gian chờ.
+    tls: Không thể xác minh chứng chỉ TLS hoặc tên máy chủ.
+    unavailable: Gateway tạm thời không khả dụng.
+  event:
+    application_event: Sự kiện ứng dụng
+    backoff: Chờ trước khi kết nối lại
+    challenge: Thử thách kết nối
+    close: Socket đã đóng
+    connect: Kết nối
+    credentials: Lưu thông tin xác thực
+    disconnect: Ngắt kết nối
+    forget: Đã xóa thông tin xác thực trên thiết bị
+    hello: Bắt tay với gateway
+    pair_again: Ghép nối lại
+    settings_saved: Đã lưu cài đặt
+    shutdown: Gateway đang tắt
+    stop: Đã dừng kết nối
+    transport: Truyền tải
+    upgrade: Nâng cấp WebSocket
+  forget:
+    hint: Quyền truy cập trên gateway vẫn còn và phải được thu hồi riêng tại đó.
+    label: Chỉ xóa trên thiết bị
+    title: Quên OpenClaw trên thiết bị này?
+  notice:
+    saved: Đã lưu.
+  pairing:
+    hint: Lưu địa chỉ và mã truy cập, kết nối rồi phê duyệt thiết bị trên gateway. Sau đó kết nối lại.
+    title: Ghép nối thiết bị
+  state:
+    connected: Đã kết nối
+    connecting: Đang kết nối
+    disconnected: Đã ngắt kết nối
+    error: Kết nối thất bại
+    pairing: Cần phê duyệt trên gateway
+    reconnecting: Đang kết nối lại
+  title: OpenClaw
+  token:
+    hint: Mã truy cập hoặc mã thiết bị đã lưu; được che và có thể sửa.
+    label: Mã truy cập gateway

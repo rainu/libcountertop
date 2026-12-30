@@ -105,6 +105,10 @@ func (r *Radio) Refresh(id string) {
 }
 
 func (r *Radio) Play(s schema.Station) error {
+	if err := r.writer.Last(s); err != nil {
+		slog.Warn("saving the last station", "err", err)
+	}
+	r.redraw()
 	ctx, cancel := context.WithTimeout(context.Background(), fetchWait)
 	defer cancel()
 	err := r.opts.Controller.Perform(ctx, playAction, map[string]string{
@@ -113,9 +117,6 @@ func (r *Radio) Play(s schema.Station) error {
 	}, map[string]string{"entity_id": r.self()})
 	if err != nil {
 		return fmt.Errorf("radio: playing %s: %w", s.Title, err)
-	}
-	if err := r.writer.Last(s); err != nil {
-		slog.Warn("saving the last station", "err", err)
 	}
 	return nil
 }

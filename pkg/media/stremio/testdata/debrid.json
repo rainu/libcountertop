@@ -1,0 +1,5 @@
+{"id":"org.example.debrid","version":"1.0.0","name":"Debrid streams","description":"test",
+ "resources":[{"name":"stream","types":["movie","series"],"idPrefixes":["tt"]},
+  {"name":"meta","types":["other"],"idPrefixes":["cloud:"]}],
+ "types":["movie","series","other"],
+ "catalogs":[{"type":"other","id":"cloud","name":"Cloud files"}]}

@@ -25,7 +25,10 @@ const (
 	tick       = 5 * time.Second
 	retryAfter = time.Minute
 	index      = "index.json"
+	history    = "shown.json"
 	bytesMost  = 48 << 20
+	remember   = 2000
+	saveShown  = 60
 )
 
 type Status int
@@ -52,16 +55,17 @@ type State struct {
 }
 
 type Picture struct {
-	URL    string
-	MIME   string
-	ID     string
-	Source string
-	Data   []byte
-	Taken  time.Time
-	Place  string
-	People []string
-	Year   int
-	Faces  []Box
+	URL     string
+	MIME    string
+	ID      string
+	Source  string
+	Data    []byte
+	Taken   time.Time
+	Place   string
+	Caption string
+	People  []string
+	Year    int
+	Faces   []Box
 }
 
 type Options struct {
@@ -78,16 +82,17 @@ type Options struct {
 }
 
 type entry struct {
-	URL    string   `json:"url,omitempty"`
-	MIME   string   `json:"mime,omitempty"`
-	Source string   `json:"source"`
-	ID     string   `json:"id"`
-	Taken  string   `json:"taken,omitempty"`
-	Place  string   `json:"place,omitempty"`
-	People []string `json:"people,omitempty"`
-	Year   int      `json:"year,omitempty"`
-	Faces  []Box    `json:"faces,omitempty"`
-	Size   int64    `json:"size,omitempty"`
+	URL     string   `json:"url,omitempty"`
+	MIME    string   `json:"mime,omitempty"`
+	Source  string   `json:"source"`
+	ID      string   `json:"id"`
+	Taken   string   `json:"taken,omitempty"`
+	Place   string   `json:"place,omitempty"`
+	Caption string   `json:"caption,omitempty"`
+	People  []string `json:"people,omitempty"`
+	Year    int      `json:"year,omitempty"`
+	Faces   []Box    `json:"faces,omitempty"`
+	Size    int64    `json:"size,omitempty"`
 }
 
 type feed struct {
@@ -114,6 +119,15 @@ type Library struct {
 	mu    sync.Mutex
 	ready []entry
 	next  int
+	saved int
+	shown []string
+	known map[string]bool
+	fresh int
+}
+
+type indexFile struct {
+	Next  int     `json:"next"`
+	Ready []entry `json:"ready"`
 }
 
 func New(o Options) *Library {
@@ -228,6 +242,12 @@ func (l *Library) State(key string) State {
 	return State{}
 }
 
+func (l *Library) Empty() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.ready) == 0
+}
+
 func (l *Library) Next() (Picture, bool) {
 	l.mu.Lock()
 	if len(l.ready) == 0 || (l.o.Ordered && l.next >= len(l.ready)) {
@@ -236,6 +256,7 @@ func (l *Library) Next() (Picture, bool) {
 	}
 	e := l.ready[l.next%len(l.ready)]
 	l.next++
+	l.remember(e)
 	l.mu.Unlock()
 
 	var data []byte
@@ -251,14 +272,15 @@ func (l *Library) Next() (Picture, bool) {
 	taken, _ := time.Parse(time.RFC3339, e.Taken)
 	return Picture{
 		URL: e.URL, MIME: e.MIME,
-		ID:     e.ID,
-		Source: e.Source,
-		Data:   data,
-		Taken:  taken,
-		Place:  e.Place,
-		People: e.People,
-		Year:   e.Year,
-		Faces:  e.Faces,
+		ID:      e.ID,
+		Source:  e.Source,
+		Data:    data,
+		Taken:   taken,
+		Place:   e.Place,
+		Caption: e.Caption,
+		People:  e.People,
+		Year:    e.Year,
+		Faces:   e.Faces,
 	}, true
 }
 
@@ -293,6 +315,33 @@ func (l *Library) step(ctx context.Context) {
 	for _, f := range l.feeds {
 		l.settle(f)
 	}
+	l.mu.Lock()
+	moved, flush := l.next != l.saved, l.fresh >= saveShown
+	l.mu.Unlock()
+	if moved {
+		l.save()
+	}
+	if flush {
+		l.saveShown()
+	}
+}
+
+// remember is called with mu held.
+func (l *Library) remember(e entry) {
+	key := e.Source + "/" + e.ID
+	if l.known[key] {
+		return
+	}
+	if l.known == nil {
+		l.known = map[string]bool{}
+	}
+	l.shown = append(l.shown, key)
+	l.known[key] = true
+	if len(l.shown) > remember {
+		delete(l.known, l.shown[0])
+		l.shown = l.shown[1:]
+	}
+	l.fresh++
 }
 
 func (l *Library) draw(ctx context.Context, f *feed, cfg schema.Photos) {
@@ -347,26 +396,38 @@ func (l *Library) draw(ctx context.Context, f *feed, cfg schema.Photos) {
 	for _, e := range f.deck {
 		seen[e.Source+"/"+e.ID] = true
 	}
+	var again []entry
 	keep := func(in []Found) []entry {
 		var out []entry
 		for _, x := range in {
 			e := entry{
 				Source: f.p.Key(),
 				URL:    x.URL, MIME: x.MIME,
-				ID:     x.ID,
-				Taken:  x.Taken,
-				Place:  x.Place,
-				People: x.People,
-				Year:   x.Year,
+				ID:      x.ID,
+				Taken:   x.Taken,
+				Place:   x.Place,
+				Caption: x.Caption,
+				People:  x.People,
+				Year:    x.Year,
 			}
-			if !seen[e.Source+"/"+e.ID] {
-				seen[e.Source+"/"+e.ID] = true
-				out = append(out, e)
+			key := e.Source + "/" + e.ID
+			if seen[key] {
+				continue
 			}
+			seen[key] = true
+			if l.known[key] {
+				again = append(again, e)
+				continue
+			}
+			out = append(out, e)
 		}
 		return out
 	}
-	f.deck = append(append(keep(front), f.deck...), keep(back)...)
+	newFront, newBack := keep(front), keep(back)
+	if len(newFront)+len(newBack)+len(f.deck) < l.o.Keep {
+		newBack = append(newBack, again...)
+	}
+	f.deck = append(append(newFront, f.deck...), newBack...)
 }
 
 func (l *Library) prefetch(ctx context.Context) {
@@ -613,12 +674,15 @@ func (l *Library) load() {
 	if l.o.Ordered {
 		return
 	}
-	var saved []entry
+	var was indexFile
 	if data, err := os.ReadFile(filepath.Join(l.o.Dir, index)); err == nil {
-		_ = json.Unmarshal(data, &saved)
+		if json.Unmarshal(data, &was) != nil {
+			was = indexFile{}
+			_ = json.Unmarshal(data, &was.Ready)
+		}
 	}
-	kept := map[string]bool{index: true}
-	for _, e := range saved {
+	kept := map[string]bool{index: true, history: true}
+	for i, e := range was.Ready {
 		if e.Source == "" {
 			continue
 		}
@@ -626,6 +690,21 @@ func (l *Library) load() {
 			e.Size = st.Size()
 			l.ready = append(l.ready, e)
 			kept[filepath.Base(l.file(e))] = true
+			if i < was.Next {
+				l.next++
+			}
+		}
+	}
+	l.saved = l.next
+	var shown []string
+	if data, err := os.ReadFile(filepath.Join(l.o.Dir, history)); err == nil {
+		_ = json.Unmarshal(data, &shown)
+	}
+	l.known = map[string]bool{}
+	for _, key := range shown[max(len(shown)-remember, 0):] {
+		if !l.known[key] {
+			l.known[key] = true
+			l.shown = append(l.shown, key)
 		}
 	}
 	files, _ := os.ReadDir(l.o.Dir)
@@ -638,21 +717,39 @@ func (l *Library) load() {
 
 func (l *Library) save() {
 	l.mu.Lock()
-	saved := l.ready
+	ready := l.ready
 	if l.o.Ordered {
-		saved = nil
+		ready = nil
 	}
-	data, err := json.Marshal(saved)
+	data, err := json.Marshal(indexFile{Next: l.next, Ready: ready})
+	if err == nil {
+		l.saved = l.next
+	}
 	l.mu.Unlock()
-	if err != nil {
-		return
+	if err == nil {
+		l.write(index, data)
 	}
+}
+
+func (l *Library) saveShown() {
+	l.mu.Lock()
+	data, err := json.Marshal(l.shown)
+	if err == nil {
+		l.fresh = 0
+	}
+	l.mu.Unlock()
+	if err == nil {
+		l.write(history, data)
+	}
+}
+
+func (l *Library) write(name string, data []byte) {
 	if err := os.MkdirAll(l.o.Dir, 0o755); err != nil {
 		return
 	}
-	tmp := filepath.Join(l.o.Dir, index+".tmp")
+	tmp := filepath.Join(l.o.Dir, name+".tmp")
 	if err := os.WriteFile(tmp, data, 0o644); err != nil {
 		return
 	}
-	_ = os.Rename(tmp, filepath.Join(l.o.Dir, index))
+	_ = os.Rename(tmp, filepath.Join(l.o.Dir, name))
 }

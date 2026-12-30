@@ -12,9 +12,10 @@ type Idle struct {
 	Second  IdleVisual `json:"second"`
 	Saver   SaverMode  `json:"saver"`
 
-	PhotoEvery  Delay           `json:"photo_every"`
-	PhotoFit    PhotoFit        `json:"photo_fit"`
-	PhotoChange PhotoTransition `json:"photo_transition"`
+	PhotoEvery   Delay           `json:"photo_every"`
+	PhotoFit     PhotoFit        `json:"photo_fit"`
+	PhotoChange  PhotoTransition `json:"photo_transition"`
+	PhotoDetails bool            `json:"photo_details"`
 
 	Night      Night `json:"night"`
 	NightLux   int   `json:"night_lux"`

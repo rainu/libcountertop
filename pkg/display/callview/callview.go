@@ -12,6 +12,7 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/display/style"
 	"github.com/ygelfand/libcountertop/pkg/display/ui"
 	"github.com/ygelfand/libcountertop/pkg/display/widgets"
+	"github.com/ygelfand/libcountertop/pkg/media/broadcast"
 	"github.com/ygelfand/libcountertop/pkg/media/call"
 	"github.com/ygelfand/libcountertop/pkg/network/peer"
 	"github.com/ygelfand/libcountertop/pkg/say"
@@ -63,6 +64,9 @@ type Options struct {
 	Peers Peers
 	Voice volume.Channel
 	Video bool
+	Muted func() bool
+
+	Broadcast *broadcast.Broadcaster
 }
 
 type View struct{ o Options }
@@ -77,6 +81,8 @@ func (cv *View) Screen(v shell.View) *navigation.Screen {
 		return cv.profileScreen(t)
 	case *Directory:
 		return cv.directoryScreen(t)
+	case *Announcing:
+		return cv.announceScreen(t)
 	}
 	return nil
 }
@@ -101,7 +107,16 @@ func (cv *View) directoryScreen(d *Directory) *navigation.Screen {
 		Build: func(w *gogui.Window) gogui.View {
 			_, vh := w.WindowSize()
 			at := ui.Rect{W: int(widgets.PageWidth(w)), H: vh}
-			return cv.callsBoard(at, cv.o.UI.Palette())
+			board := cv.callsBoard(at, cv.o.UI.Palette())
+			if !cv.o.Broadcast.CanLive() {
+				return board
+			}
+			return gogui.Column(gogui.ContainerCfg{
+				Sizing:  gogui.FillFit,
+				Padding: gogui.NoPadding,
+				Spacing: gogui.SpacingMedium,
+				Content: []gogui.View{cv.announceKey(), board},
+			})
 		},
 	}
 }

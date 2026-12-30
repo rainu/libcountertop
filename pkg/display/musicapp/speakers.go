@@ -74,6 +74,13 @@ func matches(name, filter string) bool {
 	return strings.Contains(strings.ToLower(name), strings.ToLower(strings.TrimSpace(filter)))
 }
 
+func label(s *musicassistant.Speaker) string {
+	if s.Mine {
+		return say.T("music.mine")
+	}
+	return s.Name
+}
+
 func (a *App) speakerRow(
 	w *gogui.Window,
 	s, current *musicassistant.Speaker,
@@ -82,7 +89,12 @@ func (a *App) speakerRow(
 ) gogui.View {
 	now := s.Now()
 	body := gogui.CurrentTheme().Cfg.TextStyleDef
+	_, vh := w.WindowSize()
+	tall := float32(vh) > vw
 	room := vw * 0.25
+	if tall {
+		room = vw * 0.4
+	}
 	line := say.T("music.quiet")
 	if now.Active() && now.Title != "" {
 		line = now.Title
@@ -102,7 +114,7 @@ func (a *App) speakerRow(
 			gogui.Column(gogui.ContainerCfg{
 				Sizing: gogui.FillFit, Padding: gogui.NoPadding, Clip: true,
 				Content: []gogui.View{
-					gogui.Label(widgets.Ellipsize(w, s.Name, body, room), body),
+					gogui.Label(widgets.Ellipsize(w, label(s), body, room), body),
 					gogui.Label(
 						widgets.Ellipsize(w, line, widgets.Secondary(), room),
 						widgets.Secondary(),
@@ -114,10 +126,9 @@ func (a *App) speakerRow(
 		a.choose(entity, playingTab)
 		e.Consume()
 	})
-	content := []gogui.View{name, a.slider("music-volume-"+entity, s, vw*0.22)}
+	var buttons []gogui.View
 	if s.Entity != current.Entity {
-		content = append(
-			content,
+		buttons = []gogui.View{
 			a.toggle("music-group-"+entity, "mdi:link-variant", say.T("music.group"), grouped,
 				func() { a.group(current, s, grouped) }),
 			a.toggle(
@@ -127,18 +138,35 @@ func (a *App) speakerRow(
 				false,
 				func() { a.move(current, s) },
 			),
-		)
+		}
 	}
+	volume := "music-volume-" + entity
 	cfg := gogui.ContainerCfg{
 		Sizing:  gogui.FillFit,
 		Padding: gogui.PaddingSmall,
 		Spacing: gogui.SpacingMedium,
 		Radius:  gogui.RadiusMedium,
 		VAlign:  gogui.VAlignMiddle,
-		Content: content,
 	}
 	a.o.UI.Toolkit.ListRow(&cfg, widgets.Chosen(s.Entity == current.Entity))
-	return gogui.Row(cfg)
+	if !tall {
+		cfg.Content = append(
+			[]gogui.View{name, a.slider(volume, s, gogui.FixedFit, vw*0.22)},
+			buttons...)
+		return gogui.Row(cfg)
+	}
+	cfg.Spacing = gogui.SpacingSmall
+	cfg.Content = []gogui.View{
+		gogui.Row(gogui.ContainerCfg{
+			Sizing:  gogui.FillFit,
+			Padding: gogui.NoPadding,
+			Spacing: gogui.SpacingMedium,
+			VAlign:  gogui.VAlignMiddle,
+			Content: append([]gogui.View{name}, buttons...),
+		}),
+		a.slider(volume, s, gogui.FillFit, 0),
+	}
+	return gogui.Column(cfg)
 }
 
 func (a *App) toggle(id, icon, label string, on bool, do func()) gogui.View {

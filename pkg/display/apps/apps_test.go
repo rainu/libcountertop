@@ -22,12 +22,24 @@ func rig(t *testing.T) (*Apps, *storage.Store[schema.Apps], *shell.Shell) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	screen, err := storage.Load(
+		filepath.Join(t.TempDir(), "screen.json"),
+		schema.DefaultScreen(),
+		nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
 	s := shell.New()
 	t.Cleanup(s.Close)
 	a := New(Options{
 		Settings: storage.Bind(
 			func() *storage.Store[schema.Apps] { return st },
 			func(c *schema.Apps) *schema.Apps { return c },
+		),
+		Screen: storage.Bind(
+			func() *storage.Store[schema.Screen] { return screen },
+			func(c *schema.Screen) *schema.Screen { return c },
 		),
 		Shell: s,
 	})
@@ -51,6 +63,15 @@ func labels(entries []drawer.Entry) []string {
 		out[n] = e.Label()
 	}
 	return out
+}
+
+func TestARemovedAppLeavesTheList(t *testing.T) {
+	a, _, _ := rig(t)
+	a.Remove(schema.AppCalls)
+	a.Remove("never-added")
+	if got := appIDs(a.List()); !slices.Equal(got, []string{schema.AppPlayer, "notes"}) {
+		t.Errorf("apps %v, want the player and notes", got)
+	}
 }
 
 func TestTheSavedOrderComesFirstAndUnknownAppsAreSkipped(t *testing.T) {
@@ -115,7 +136,7 @@ func TestTheAppsEntryOpensTheTiles(t *testing.T) {
 }
 
 func TestADropLandsOnTheCellUnderTheFinger(t *testing.T) {
-	g := grid{cols: 3, side: 100, gap: 10}
+	g := grid{cols: 3, side: 100, tall: 100, gap: 10}
 	for _, c := range []struct {
 		from   int
 		dx, dy float32
@@ -180,5 +201,104 @@ func TestOpenNamedListsTheAppsWhenNothingMatches(t *testing.T) {
 	}
 	if woke {
 		t.Error("the screen woke for an app that does not exist")
+	}
+}
+
+func TestAHiddenAppStillOpensByName(t *testing.T) {
+	a, st, _ := rig(t)
+	opened := false
+	a.Add(App{ID: "extra", Open: func() { opened = true }})
+	if err := st.Update(func(c *schema.Apps) { c.Hidden = []string{"extra"} }); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.OpenNamed("extra"); err != nil {
+		t.Fatal(err)
+	}
+	if !opened {
+		t.Error("the hidden app did not open")
+	}
+}
+
+func TestHiddenAppsAreLeftOutOfTheList(t *testing.T) {
+	a, st, _ := rig(t)
+	if err := st.Update(func(c *schema.Apps) { c.Hidden = []string{"notes"} }); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, want := appIDs(a.List()), []string{"player", "calls"}; !slices.Equal(got, want) {
+		t.Errorf("list %v, want %v", got, want)
+	}
+}
+
+func TestHiddenAppsAreLeftOutOfTheDockEvenWhenStarred(t *testing.T) {
+	a, st, _ := rig(t)
+	a.SetDocked("notes", true)
+	if err := st.Update(func(c *schema.Apps) { c.Hidden = []string{"notes"} }); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, want := labels(a.Dock()), []string{"player", "calls"}; !slices.Equal(got, want) {
+		t.Errorf("dock %v, want %v", got, want)
+	}
+}
+
+func TestTheListAndDockFollowEveryChange(t *testing.T) {
+	a, _, _ := rig(t)
+	check := func(after string, list, dock []string) {
+		t.Helper()
+		if got := appIDs(a.List()); !slices.Equal(got, list) {
+			t.Errorf("after %s: list %v, want %v", after, got, list)
+		}
+		if got := labels(a.Dock()); !slices.Equal(got, dock) {
+			t.Errorf("after %s: dock %v, want %v", after, got, dock)
+		}
+	}
+	change := func(name, value string) {
+		t.Helper()
+		if err := a.Settings().Change(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	check("start", []string{"player", "calls", "notes"}, []string{"player", "calls"})
+	a.Move(2, 0)
+	check("a move", []string{"notes", "player", "calls"}, []string{"player", "calls"})
+	change("hidden", "player")
+	check("hiding", []string{"notes", "calls"}, []string{"calls"})
+	change("hidden", "")
+	check("unhiding", []string{"notes", "player", "calls"}, []string{"player", "calls"})
+	a.SetDocked("notes", true)
+	check("starring", []string{"notes", "player", "calls"}, []string{"player", "calls", "notes"})
+	a.Add(named("extra"))
+	check("adding", []string{"notes", "player", "calls", "extra"},
+		[]string{"player", "calls", "notes"})
+	a.Remove("calls")
+	check("removing", []string{"notes", "player", "extra"}, []string{"player", "notes"})
+
+	a.List()[0] = named("scribble")
+	a.Dock()[0] = drawer.Entry{}
+	check("a caller's edit", []string{"notes", "player", "extra"}, []string{"player", "notes"})
+}
+
+func TestTheHiddenRowReadsAndWritesIDs(t *testing.T) {
+	tb := NewTable()
+	var c schema.Apps
+	if err := tb.MustRow("hidden").Write(&c, " youtube, ,twitch "); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"youtube", "twitch"}; !slices.Equal(c.Hidden, want) {
+		t.Errorf("hidden %v, want %v", c.Hidden, want)
+	}
+	if got := tb.MustRow("hidden").Read(&c); got != "youtube,twitch" {
+		t.Errorf("read %q", got)
+	}
+}
+
+func TestCloneCopiesTheHiddenList(t *testing.T) {
+	a := schema.Apps{Hidden: []string{"youtube"}}
+	b := a.Clone()
+	b.Hidden[0] = "twitch"
+	if a.Hidden[0] != "youtube" {
+		t.Error("Clone shares the hidden list")
 	}
 }

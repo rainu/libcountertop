@@ -2,17 +2,26 @@ package call
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
+	"slices"
+	"strings"
+	"time"
 
 	esphome "github.com/ygelfand/go-esphome-device"
 
 	discovery "github.com/ygelfand/libcountertop/pkg/network/peer"
 )
 
-const homeCaller = "homeassistant"
+const (
+	homeCaller  = "homeassistant"
+	stunAsk     = 2 * time.Second
+	allowedWait = 6 * time.Second
+)
 
 type line interface {
 	send(ctx context.Context, what string, m envelope) (int, error)
+	stun(ctx context.Context) []string
 }
 
 type peerLine struct {
@@ -23,6 +32,8 @@ type peerLine struct {
 func (l peerLine) send(ctx context.Context, what string, m envelope) (int, error) {
 	return l.c.post(ctx, l.base, what, m)
 }
+
+func (peerLine) stun(context.Context) []string { return nil }
 
 type homeLine struct {
 	home    Home
@@ -45,6 +56,17 @@ func (l homeLine) send(ctx context.Context, what string, m envelope) (int, error
 	return http.StatusOK, nil
 }
 
+func (l homeLine) stun(ctx context.Context) []string {
+	ctx, cancel := context.WithTimeout(ctx, stunAsk)
+	defer cancel()
+	urls, err := l.home.StunServers(ctx)
+	if err != nil {
+		slog.Info("no STUN servers from Home Assistant", "err", err)
+		return nil
+	}
+	return slices.DeleteFunc(urls, func(u string) bool { return !strings.HasPrefix(u, "stun:") })
+}
+
 func (c *Calls) Actions() []*esphome.Action {
 	if c.options.Home == nil {
 		return nil
@@ -52,7 +74,7 @@ func (c *Calls) Actions() []*esphome.Action {
 	return []*esphome.Action{
 		{
 			Name:        "call_offer",
-			Description: "Ring the device with a WebRTC call from Home Assistant; answers ringing, busy or refused.",
+			Description: "Ring the device with a WebRTC call from Home Assistant; answers ringing, busy, refused or no_actions.",
 			Args: []esphome.Arg{
 				{
 					Name:        "session",
@@ -90,6 +112,12 @@ func (c *Calls) homeOffer(call esphome.Call) (any, error) {
 	session, sdp := call.String("session"), call.String("sdp")
 	if session == "" || sdp == "" {
 		return map[string]any{"status": "refused"}, nil
+	}
+	ctx, cancel := context.WithTimeout(c.ctx, allowedWait)
+	defer cancel()
+	if !c.options.Home.Allowed(ctx) {
+		slog.Warn("call not taken: Home Assistant does not allow this device's actions")
+		return map[string]any{"status": "no_actions"}, nil
 	}
 	name := call.String("from")
 	if name == "" {

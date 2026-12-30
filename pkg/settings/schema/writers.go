@@ -104,16 +104,25 @@ type LoungeWriter struct{ s storage.Section[Lounge] }
 
 func NewLoungeWriter(s storage.Section[Lounge]) LoungeWriter { return LoungeWriter{s: s} }
 
-func (w LoungeWriter) Screens(device, music, video string) error {
-	return w.s.Update(func(l *Lounge) { l.Device, l.Music, l.Video = device, music, video })
+func (w LoungeWriter) Screens(device string, music, video LoungeScreen) error {
+	return w.s.Update(func(l *Lounge) {
+		l.Device = device
+		l.Music, l.MusicSecret = music.ID, music.Secret
+		l.Video, l.VideoSecret = video.ID, video.Secret
+	})
 }
 
 type DialWriter struct{ s storage.Section[Dial] }
 
 func NewDialWriter(s storage.Section[Dial]) DialWriter { return DialWriter{s: s} }
 
-func (w DialWriter) Screens(device, music, video, tv string) error {
-	return w.s.Update(func(d *Dial) { d.Device, d.Music, d.Video, d.TV = device, music, video, tv })
+func (w DialWriter) Screens(device string, music, video, tv LoungeScreen) error {
+	return w.s.Update(func(d *Dial) {
+		d.Device = device
+		d.Music, d.MusicSecret = music.ID, music.Secret
+		d.Video, d.VideoSecret = video.ID, video.Secret
+		d.TV, d.TVSecret = tv.ID, tv.Secret
+	})
 }
 
 type ClockWriter struct{ s storage.Section[Clock] }
@@ -260,6 +269,10 @@ func (w MediaWriter) DuckDB(db float64) error {
 	return w.s.Update(func(c *Media) { c.DuckDB = db })
 }
 
+func (w MediaWriter) PicturePlace(p PicturePlace) error {
+	return w.s.Update(func(c *Media) { c.PicturePlace = &p })
+}
+
 type NetworkWriter struct{ s storage.Section[Network] }
 
 func NewNetworkWriter(s storage.Section[Network]) NetworkWriter { return NetworkWriter{s: s} }
@@ -398,6 +411,10 @@ func (w UpdateWriter) LastVersion(v string) error {
 	return w.s.Update(func(c *Update) { c.LastVersion = v })
 }
 
+func (w UpdateWriter) Source(v string) error {
+	return w.s.Update(func(c *Update) { c.Source = v })
+}
+
 type VisualWriter struct{ s storage.Section[Visual] }
 
 func NewVisualWriter(s storage.Section[Visual]) VisualWriter { return VisualWriter{s: s} }
@@ -506,6 +523,10 @@ func (w WakeWriter) WakeScreen(on bool) error {
 	return w.word(func(word *WakeWord) { word.WakeScreen = on })
 }
 
+func (w WakeWriter) FollowUpChime(on bool) error {
+	return w.word(func(word *WakeWord) { word.QuietFollowUp = !on })
+}
+
 func (w WakeWriter) KnownVoices(on bool) error {
 	return w.word(func(word *WakeWord) { word.KnownVoices = on })
 }
@@ -585,6 +606,14 @@ func (w WeatherWriter) Animate(v bool) error {
 
 func (w WeatherWriter) Themed(v bool) error {
 	return w.s.Update(func(c *Weather) { c.Themed = v })
+}
+
+func (w WeatherWriter) Backing(v Backing) error {
+	return w.s.Update(func(c *Weather) { c.Backing = v })
+}
+
+func (w WeatherWriter) Level(v bool) error {
+	return w.s.Update(func(c *Weather) { c.Level = v })
 }
 
 func (w WeatherWriter) Position(v Position) error {

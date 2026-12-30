@@ -98,7 +98,7 @@ export function Wifi({ name }: { name: string }) {
   const left = moving ? Math.max(0, Math.ceil((phase.deadline - now) / 1000)) : 0;
 
   return (
-    <Paper withBorder p="md">
+    <Paper withBorder p="md" id="b-wifi">
       <Stack gap="sm">
         <Group justify="space-between">
           <Group gap="xs">

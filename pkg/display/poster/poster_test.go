@@ -30,6 +30,8 @@ type fakePhotos struct {
 	data  []byte
 }
 
+func (f *fakePhotos) Empty() bool { return f.empty }
+
 func (f *fakePhotos) Next() (photos.Picture, bool) {
 	f.calls++
 	if f.empty {
@@ -75,9 +77,12 @@ func TestTheScheduleTakesTheNextPictureWhenDue(t *testing.T) {
 		t.Fatalf("hourly did not take another after 61 minutes")
 	}
 	src.empty = true
-	p.step(t0.Add(3*time.Hour), true, false)
-	if _, ok := p.Frame().Current(); !ok {
-		t.Error("an empty source dropped the picture already shown")
+	p.step(t0.Add(62*time.Minute), false, false)
+	if _, ok := p.Frame().Current(); ok {
+		t.Error("the last picture stayed up with none left")
+	}
+	if p.Frame().Previous(t0.Add(62 * time.Minute)) {
+		t.Error("paging back brought up a picture from before")
 	}
 
 	src.empty = false

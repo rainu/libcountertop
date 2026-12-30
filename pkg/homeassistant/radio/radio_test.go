@@ -3,7 +3,43 @@ package radio
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/ygelfand/libcountertop/pkg/homeassistant"
+	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 )
+
+type section struct{ saved schema.Radio }
+
+func (s *section) Read() schema.Radio { return s.saved }
+
+func (s *section) Update(change func(*schema.Radio)) error {
+	change(&s.saved)
+	return nil
+}
+
+func TestAStationThatWillNotPlayCanBeUnstarred(t *testing.T) {
+	dead := schema.Station{ID: "media-source://radio_browser/dead", Title: "FIP"}
+	live := schema.Station{ID: "media-source://radio_browser/live", Title: "France Info"}
+	s := &section{schema.Radio{
+		Favorites: []schema.Station{dead, live}, Last: live.ID, LastTitle: live.Title,
+	}}
+	ha := homeassistant.New(homeassistant.Settings{})
+	defer ha.Close()
+	r := New(Options{Controller: ha, MAC: func() string { return "" }, Settings: s})
+
+	if err := r.Play(dead); err == nil {
+		t.Fatal("playing with no Home Assistant gave no error")
+	}
+	if got := r.Settings(); got.Last != dead.ID || got.LastTitle != dead.Title {
+		t.Fatalf("selected %q %q, want the station that was tapped", got.Last, got.LastTitle)
+	}
+	if err := r.Favorite(dead); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Settings(); got.Favorite(dead.ID) || !got.Favorite(live.ID) {
+		t.Errorf("favorites %+v, want only %s", got.Favorites, live.Title)
+	}
+}
 
 func TestParse(t *testing.T) {
 	raw := json.RawMessage(`{"t": "Popular", "n": 3, "i": [

@@ -2,11 +2,13 @@ package urlplayer
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"mime"
 	"slices"
 	"strings"
@@ -51,7 +53,7 @@ type Keys interface {
 	Sound(t cenc.Track, s cenc.Sample) error
 	Begin(at time.Duration)
 	Read(pcm []int16) (int, error)
-	Video(width, height int) playback.Picture
+	Video(codec uint32, width, height int) playback.Picture
 	Origin() (time.Duration, bool)
 	Fail(err error)
 	Close()
@@ -70,6 +72,7 @@ type lane struct {
 	sealed  bool
 	fresh   [][]byte
 	mp4     *fmp4.InitTrack
+	length  time.Duration
 	webm    *webm.Reader
 	inited  bool
 	video   bool
@@ -78,6 +81,33 @@ type lane struct {
 	sound   sound
 	config  *nalConfig
 	samples []fed
+
+	lastDTS, lastDuration time.Duration
+}
+
+type Timing struct {
+	Offset   time.Duration
+	Sequence bool
+	Start    *time.Duration
+	End      time.Duration
+}
+
+func (t *Timing) place(l *lane, pts, dts, duration time.Duration) (time.Duration, time.Duration) {
+	if t.Sequence && t.Start == nil && l.lastDuration > 0 {
+		if at := dts + t.Offset; at < l.lastDTS || at-l.lastDTS > 2*l.lastDuration {
+			start := t.End
+			t.Start = &start
+		}
+	}
+	if t.Sequence && t.Start != nil {
+		t.Offset = *t.Start - pts
+		t.End = *t.Start
+		t.Start = nil
+	}
+	pts, dts = pts+t.Offset, dts+t.Offset
+	l.lastDTS, l.lastDuration = dts, duration
+	t.End = max(t.End, pts+duration)
+	return pts, dts
 }
 
 type fed struct {
@@ -115,6 +145,7 @@ func (f *Feed) Abort(id int) {
 	defer f.mu.Unlock()
 	if l := f.lanes[id]; l != nil {
 		l.held = nil
+		l.lastDTS, l.lastDuration = 0, 0
 	}
 }
 
@@ -128,6 +159,16 @@ func (f *Feed) Duration() time.Duration {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.duration
+}
+
+func (f *Feed) Length() time.Duration {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var most time.Duration
+	for _, l := range f.lanes {
+		most = max(most, l.length)
+	}
+	return most
 }
 
 func (f *Feed) Protect(open func(ctx context.Context) (Keys, error)) {
@@ -156,18 +197,18 @@ func (f *Feed) End() {
 	f.changed.Broadcast()
 }
 
-func (f *Feed) Append(id int, data []byte, offset time.Duration) ([]Range, error) {
+func (f *Feed) Append(id int, data []byte, t Timing) ([]Range, Timing, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	l := f.lanes[id]
 	if l == nil {
-		return nil, errNoLane
+		return nil, t, errNoLane
 	}
 	f.ended = false
 	l.held = append(l.held, data...)
-	err := l.parse(offset)
+	err := l.parse(&t)
 	f.changed.Broadcast()
-	return l.buffered(), err
+	return l.buffered(), t, err
 }
 
 func (f *Feed) Remove(id int, from, until time.Duration) ([]Range, error) {
@@ -425,9 +466,9 @@ func (l *lane) insert(added []fed) {
 	l.samples = slices.Insert(l.samples, i, added...)
 }
 
-func (l *lane) parse(offset time.Duration) error {
+func (l *lane) parse(t *Timing) error {
 	if l.webm != nil {
-		return l.parseWebM(offset)
+		return l.parseWebM(t)
 	}
 	for {
 		n, kind, ok := box(l.held)
@@ -451,7 +492,7 @@ func (l *lane) parse(offset time.Duration) error {
 				l.held = l.held[n:]
 				return fmt.Errorf("urlplayer: media source: a moof followed by %q", next)
 			}
-			if err := l.part(l.held[:n+m], offset); err != nil {
+			if err := l.part(l.held[:n+m], t); err != nil {
 				l.held = l.held[n+m:]
 				return err
 			}
@@ -459,6 +500,68 @@ func (l *lane) parse(offset time.Duration) error {
 		}
 		l.held = l.held[n:]
 	}
+}
+
+func movieLength(moov []byte) time.Duration {
+	var scale uint32
+	var movie, fragments uint64
+	for b := boxBody(moov); ; {
+		n, kind, ok := box(b)
+		if !ok {
+			break
+		}
+		switch body := boxBody(b[:n]); kind {
+		case "mvhd":
+			scale, movie = mvhd(body)
+		case "mvex":
+			for inner := body; ; {
+				m, k, ok := box(inner)
+				if !ok {
+					break
+				}
+				if k == "mehd" {
+					fragments = fullBoxNumber(boxBody(inner[:m]))
+				}
+				inner = inner[m:]
+			}
+		}
+		b = b[n:]
+	}
+	d := cmp.Or(fragments, movie)
+	if scale == 0 || d == 0 || d == math.MaxUint32 || d == math.MaxUint64 {
+		return 0
+	}
+	return time.Duration(float64(d) / float64(scale) * float64(time.Second))
+}
+
+func mvhd(b []byte) (uint32, uint64) {
+	switch {
+	case len(b) >= 32 && b[0] == 1:
+		return binary.BigEndian.Uint32(b[20:]), binary.BigEndian.Uint64(b[24:])
+	case len(b) >= 20 && b[0] == 0:
+		return binary.BigEndian.Uint32(b[12:]), uint64(binary.BigEndian.Uint32(b[16:]))
+	}
+	return 0, 0
+}
+
+func fullBoxNumber(b []byte) uint64 {
+	switch {
+	case len(b) >= 12 && b[0] == 1:
+		return binary.BigEndian.Uint64(b[4:])
+	case len(b) >= 8 && b[0] == 0:
+		return uint64(binary.BigEndian.Uint32(b[4:]))
+	}
+	return 0
+}
+
+func boxBody(b []byte) []byte {
+	if len(b) >= 16 && binary.BigEndian.Uint32(b) == 1 {
+		return b[16:]
+	}
+	if len(b) < 8 {
+		return nil
+	}
+	return b[8:]
 }
 
 func box(b []byte) (int, string, bool) {
@@ -479,6 +582,7 @@ func box(b []byte) (int, string, bool) {
 }
 
 func (l *lane) init(moov []byte) error {
+	l.length = movieLength(moov)
 	whole := append(slices.Clone(l.ftyp), moov...)
 	if t, err := cenc.ParseInit(whole); err == nil {
 		l.cenc = &t
@@ -530,6 +634,15 @@ func (l *lane) sealedInit(t cenc.Track) error {
 		l.video, l.width, l.height = true, t.Width, t.Height
 		config := avcConfig(t.LengthSize, t.SPS, t.PPS)
 		l.config = &config
+	case "hvc1", "hev1":
+		if len(t.VPS) == 0 || len(t.SPS) == 0 || len(t.PPS) == 0 {
+			return fmt.Errorf("%w: protected HEVC without VPS, SPS and PPS", errUnplayable)
+		}
+		config, w, h, err := hevcConfig(t.VPS[0], t.SPS[0], t.PPS[0])
+		if err != nil {
+			return err
+		}
+		l.video, l.width, l.height, l.config = true, w, h, &config
 	case "mp4a":
 		l.sound = sound{name: codecAACName, private: t.Config, rate: t.Rate}
 	default:
@@ -539,19 +652,20 @@ func (l *lane) sealedInit(t cenc.Track) error {
 	return nil
 }
 
-func (l *lane) sealedPart(data []byte, offset time.Duration) error {
+func (l *lane) sealedPart(data []byte, t *Timing) error {
 	samples, pssh, err := cenc.ParseFragment(*l.cenc, data)
 	if err != nil {
 		return fmt.Errorf("urlplayer: media source: %w", err)
 	}
 	l.fresh = append(l.fresh, pssh...)
 	added := make([]fed, 0, len(samples))
-	var dts time.Duration
+	var decode time.Duration
 	for i, s := range samples {
-		s.At += offset
 		if i == 0 {
-			dts = s.At
+			decode = s.At
 		}
+		at, dts := t.place(l, s.At, decode, s.Duration)
+		s.At = at
 		cs := s
 		added = append(added, fed{
 			sample: sample{
@@ -561,15 +675,15 @@ func (l *lane) sealedPart(data []byte, offset time.Duration) error {
 			dts: dts,
 			end: s.At + s.Duration,
 		})
-		dts += max(s.Duration, 1)
+		decode += max(s.Duration, 1)
 	}
 	l.insert(added)
 	return nil
 }
 
-func (l *lane) part(data []byte, offset time.Duration) error {
+func (l *lane) part(data []byte, t *Timing) error {
 	if l.sealed {
-		return l.sealedPart(data, offset)
+		return l.sealedPart(data, t)
 	}
 	if l.mp4 == nil {
 		return errors.New("urlplayer: media source: a media segment before its init segment")
@@ -583,7 +697,7 @@ func (l *lane) part(data []byte, offset time.Duration) error {
 		return errors.New("urlplayer: media source: a track without a time scale")
 	}
 	at := func(ticks int64) time.Duration {
-		return time.Duration(ticks*int64(time.Second)/scale) + offset
+		return time.Duration(ticks * int64(time.Second) / scale)
 	}
 	var added []fed
 	for _, p := range parts {
@@ -598,12 +712,14 @@ func (l *lane) part(data []byte, offset time.Duration) error {
 				if l.config != nil {
 					key = l.config.key(s.Payload)
 				}
+				duration := at(int64(s.Duration))
+				shown, decoded := t.place(l, at(pts), at(dts), duration)
 				added = append(added, fed{
 					sample: sample{
-						video: l.video, data: s.Payload, at: at(pts), key: key, config: l.config,
+						video: l.video, data: s.Payload, at: shown, key: key, config: l.config,
 					},
-					dts: at(dts),
-					end: at(pts + int64(s.Duration)),
+					dts: decoded,
+					end: shown + duration,
 				})
 				dts += int64(s.Duration)
 			}
@@ -613,7 +729,7 @@ func (l *lane) part(data []byte, offset time.Duration) error {
 	return nil
 }
 
-func (l *lane) parseWebM(offset time.Duration) error {
+func (l *lane) parseWebM(t *Timing) error {
 	used, frames, err := l.webm.Feed(l.held)
 	l.held = l.held[used:]
 	if err != nil {
@@ -631,7 +747,7 @@ func (l *lane) parseWebM(offset time.Duration) error {
 	}
 	added := make([]fed, 0, len(frames))
 	for _, fr := range frames {
-		at := time.Duration(fr.Time) + offset
+		at := time.Duration(fr.Time)
 		dts := at
 		if n := len(added); n > 0 && dts <= added[n-1].dts {
 			dts = added[n-1].dts + 1
@@ -653,6 +769,12 @@ func (l *lane) parseWebM(offset time.Duration) error {
 	}
 	if n := len(added); n > 1 {
 		added[n-1].end = added[n-1].at + (added[n-2].end - added[n-2].at)
+	}
+	for i := range added {
+		a := &added[i]
+		duration := a.end - a.at
+		a.at, a.dts = t.place(l, a.at, a.dts, duration)
+		a.end = a.at + duration
 	}
 	l.insert(added)
 	return nil
@@ -717,14 +839,5 @@ func (p *Player) Feeds(mimeType string, width, height, rate int) bool {
 }
 
 func (p *Player) Seals(mimeType string, width, height, rate int) bool {
-	if !p.Feeds(mimeType, width, height, rate) {
-		return false
-	}
-	_, params, _ := mime.ParseMediaType(mimeType)
-	for name := range strings.SplitSeq(params["codecs"], ",") {
-		if c, _ := parseCodec(strings.TrimSpace(name)); c == codecHEVC {
-			return false
-		}
-	}
-	return true
+	return p.Feeds(mimeType, width, height, rate)
 }

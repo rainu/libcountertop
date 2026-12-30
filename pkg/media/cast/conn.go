@@ -7,6 +7,7 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"time"
 )
 
 const readChunk = 4096
@@ -21,9 +22,11 @@ type Conn struct {
 	held []byte
 	buf  []byte
 
-	out    chan Message
-	closed chan struct{}
-	once   sync.Once
+	out      chan Message
+	closed   chan struct{}
+	once     sync.Once
+	sent     chan struct{}
+	sentOnce sync.Once
 
 	Trace func(in bool, m Message)
 }
@@ -35,6 +38,7 @@ func NewConn(c net.Conn) *Conn {
 		conn:   c,
 		out:    make(chan Message, outbound),
 		closed: make(chan struct{}),
+		sent:   make(chan struct{}),
 	}
 
 	go k.writing()
@@ -49,10 +53,32 @@ func (c *Conn) writing() {
 				_ = c.Close()
 				return
 			}
+		case <-c.sent:
+			c.drain()
+			return
 		case <-c.closed:
 			return
 		}
 	}
+}
+
+func (c *Conn) drain() {
+	defer c.Close()
+	for {
+		select {
+		case m := <-c.out:
+			if _, err := c.conn.Write(Frame(m)); err != nil {
+				return
+			}
+		default:
+			return
+		}
+	}
+}
+
+func (c *Conn) CloseWhenSent(within time.Duration) {
+	_ = c.conn.SetWriteDeadline(time.Now().Add(within))
+	c.sentOnce.Do(func() { close(c.sent) })
 }
 
 func (c *Conn) Read() (Message, error) {

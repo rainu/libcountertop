@@ -19,6 +19,8 @@ import (
 const (
 	seekSettle = 250 * time.Millisecond
 	seekLand   = 3 * time.Second
+
+	waveAhead = 0.5
 )
 
 type scrub struct {
@@ -59,9 +61,20 @@ func (s *scrub) shown(elapsed time.Duration) time.Duration {
 	return elapsed
 }
 
+const (
+	stillKind    = "art"
+	squaredKind  = "cover"
+	backdropKind = "backdrop"
+)
+
+func imageKey(kind string, img *ui.Image) string {
+	w, h := img.Size()
+	return fmt.Sprintf("%s/%p/%dx%d", kind, img, w, h)
+}
+
 func Still(img *ui.Image) string {
 	w, h := img.Size()
-	key := fmt.Sprintf("art/%p/%dx%d", img, w, h)
+	key := imageKey(stillKind, img)
 	if gogui.HasImage(key) {
 		return "mem:" + key
 	}
@@ -72,7 +85,7 @@ func Squared(img *ui.Image) string {
 	w, h := img.Size()
 	side := min(w, h)
 	x0, y0 := (w-side)/2, (h-side)/2
-	key := fmt.Sprintf("cover/%p/%dx%d", img, w, h)
+	key := imageKey(squaredKind, img)
 	if gogui.HasImage(key) {
 		return "mem:" + key
 	}
@@ -158,7 +171,11 @@ func (p *Renderer) progress(
 			e.Window.InvalidateLayout()
 		},
 	}
-	bar := p.options.UI.Grip(p.kit.SeekBar(cfg, painted))
+	seek := p.kit.SeekBar(cfg, painted)
+	if len(now.Waveform) > 0 && len(painted) == 0 {
+		seek = p.kit.WaveformBar(cfg, now.Waveform, st.Color.WithOpacity(waveAhead))
+	}
+	bar := p.options.UI.Grip(seek)
 	content := []gogui.View{bar}
 	if now.LiveWithin == 0 || now.Edge > 0 {
 		wide := clockWidth(w, now.Length, st)
@@ -193,31 +210,52 @@ func (p *Renderer) transport(now nowplaying.Now, l look) gogui.View {
 			primary: true,
 		}
 	}
-	var shown []gogui.View
-	for i, b := range []control{
-		{glyph: gogui.IconFastBackward, do: nowplaying.Controller.Previous, need: nowplaying.CanPrevious},
+	buttons := []control{
+		{
+			glyph: gogui.IconFastBackward,
+			do:    nowplaying.Controller.Previous,
+			need:  nowplaying.CanPrevious,
+		},
 		middle,
 		{glyph: gogui.IconFastForward, do: nowplaying.Controller.Next, need: nowplaying.CanNext},
-	} {
+	}
+	if p.remote() {
+		buttons = []control{
+			middle,
+			{glyph: gogui.IconStop, do: nowplaying.Controller.Stop, need: nowplaying.CanStop},
+		}
+	}
+	small := l.unit < smallUnit
+	key := buttonSize{side: l.unit * (keyUnits + keyRoom), icon: l.unit * keyUnits}
+	extra := buttonSize{side: l.unit * (extraUnits + keyRoom), icon: l.unit * extraUnits}
+	if small {
+		key.side, key.sizing = l.unit*playUnits, gogui.FillFixed
+		extra = key
+	}
+	var shown []gogui.View
+	for i, b := range buttons {
 		if b.need != 0 && !now.Can.Has(b.need) {
 			continue
 		}
 		do := b.do
 		st := iconStyle(l.body.Color)
-		st.Size = l.unit * keyUnits
-		side, fill := l.unit*(keyUnits+keyRoom), gogui.ColorTransparent
+		size, fill := key, gogui.ColorTransparent
 		if b.primary {
 			st.Color = gogui.CurrentTheme().Cfg.ColorBackground
 			if l.dark {
 				st.Color = gogui.RGB(0x10, 0x10, 0x12)
 			}
-			st.Size = l.unit * playIcon
-			side, fill = l.unit*playUnits, l.body.Color
+			size, fill = buttonSize{side: l.unit * playUnits, icon: l.unit * playIcon}, l.body.Color
 		}
-		shown = append(shown, p.round(fmt.Sprintf("transport-%d", i), b.glyph, st, side, fill,
+		shown = append(shown, p.round(fmt.Sprintf("transport-%d", i), b.glyph, st, size, fill,
 			func() { do(p.options.Player.Transport()) }))
 	}
-	left, right := p.extras(now, l)
+	e := p.extras(now, l, extra)
+	if small {
+		return p.smallTransport(shown, e, l, extra)
+	}
+	left := group(e.volume.or(extra), e.lyrics.or(extra), e.shuffle.or(extra))
+	right := group(e.repeat.or(extra), e.like.or(extra), e.stop.or(extra))
 	center := gogui.Row(gogui.ContainerCfg{
 		Sizing:  gogui.FitFit,
 		Padding: gogui.NoPadding,
@@ -228,24 +266,74 @@ func (p *Renderer) transport(now nowplaying.Now, l look) gogui.View {
 	return gogui.Row(gogui.ContainerCfg{
 		Sizing:  gogui.FillFit,
 		Padding: gogui.NoPadding,
+		Spacing: gogui.NoSpacing,
 		VAlign:  gogui.VAlignMiddle,
 		Content: []gogui.View{left, stretch(), center, stretch(), right},
 	})
 }
 
-func (p *Renderer) extras(now nowplaying.Now, l look) (gogui.View, gogui.View) {
+func (p *Renderer) smallTransport(
+	keys []gogui.View,
+	e extras,
+	l look,
+	size buttonSize,
+) gogui.View {
+	all := present(e.volume, e.lyrics, e.shuffle)
+	all = append(all, keys...)
+	all = append(all, present(e.repeat, e.like, e.stop)...)
+	if len(all) > smallRow {
+		name := "mdi:dots-horizontal"
+		all = append(present(e.like), keys...)
+		if p.more {
+			name = "mdi:arrow-left"
+			all = present(e.volume, e.shuffle, e.repeat, e.lyrics, e.stop)
+		}
+		st := iconStyle(l.body.Color)
+		st.Family = icons.Family
+		all = append(all, p.round("player-more", icons.Glyph(icons.Named(name)), st, size,
+			gogui.ColorTransparent, func() { p.more = !p.more }))
+	}
+	return gogui.Row(gogui.ContainerCfg{
+		Sizing:  gogui.FillFit,
+		Padding: gogui.NoPadding,
+		Spacing: gogui.NoSpacing,
+		VAlign:  gogui.VAlignMiddle,
+		Content: all,
+	})
+}
+
+type extraButton struct{ gogui.View }
+
+func (b extraButton) or(size buttonSize) gogui.View {
+	if b.View == nil {
+		return slot(size.side)
+	}
+	return b.View
+}
+
+func present(buttons ...extraButton) []gogui.View {
+	var out []gogui.View
+	for _, b := range buttons {
+		if b.View != nil {
+			out = append(out, b.View)
+		}
+	}
+	return out
+}
+
+type extras struct{ volume, lyrics, shuffle, repeat, like, stop extraButton }
+
+func (p *Renderer) extras(now nowplaying.Now, l look, size buttonSize) extras {
 	st := iconStyle(l.dim.Color)
-	st.Size = l.unit * extraUnits
-	side := l.unit * (extraUnits + keyRoom)
 	mdi := st
 	mdi.Family = icons.Family
-	vol, words, stop := slot(side), slot(side), slot(side)
+	var e extras
 	if loud := p.options.Loud; loud != nil {
 		glyph := "mdi:volume-high"
 		if muted := p.options.Muted; muted != nil && muted() {
 			glyph = "mdi:volume-off"
 		}
-		vol = p.round("player-volume", icons.Glyph(icons.Named(glyph)), mdi, side,
+		e.volume.View = p.round("player-volume", icons.Glyph(icons.Named(glyph)), mdi, size,
 			gogui.ColorTransparent, loud)
 	}
 	if !p.sheet(now).Empty() {
@@ -253,11 +341,12 @@ func (p *Renderer) extras(now nowplaying.Now, l look) (gogui.View, gogui.View) {
 		if p.pane == lyricsPane {
 			lit.Color = l.body.Color
 		}
-		words = p.round("player-lyrics", icons.Glyph(icons.Named("mdi:microphone-variant")), lit,
-			side, gogui.ColorTransparent, p.flip)
+		e.lyrics.View = p.round("player-lyrics",
+			icons.Glyph(icons.Named("mdi:microphone-variant")), lit,
+			size, gogui.ColorTransparent, p.flip)
 	}
-	if now.Can.Has(nowplaying.CanStop) {
-		stop = p.round("player-stop", gogui.IconStop, st, side, gogui.ColorTransparent,
+	if now.Can.Has(nowplaying.CanStop) && !p.remote() {
+		e.stop.View = p.round("player-stop", gogui.IconStop, st, size, gogui.ColorTransparent,
 			func() { p.options.Player.Transport().Stop() })
 	}
 	toggle := func(id, name string, on bool, do func()) gogui.View {
@@ -265,16 +354,15 @@ func (p *Renderer) extras(now nowplaying.Now, l look) (gogui.View, gogui.View) {
 		if on {
 			lit.Color = l.body.Color
 		}
-		return p.round(id, icons.Glyph(icons.Named(name)), lit, side, gogui.ColorTransparent, do)
+		return p.round(id, icons.Glyph(icons.Named(name)), lit, size, gogui.ColorTransparent, do)
 	}
-	shuffle, repeat, like := slot(side), slot(side), slot(side)
 	t := p.options.Player.Transport()
 	if s, ok := t.(nowplaying.Shuffler); ok && now.Can.Has(nowplaying.CanShuffle) {
 		name := "mdi:shuffle-disabled"
 		if now.Shuffle {
 			name = "mdi:shuffle-variant"
 		}
-		shuffle = toggle("player-shuffle", name, now.Shuffle,
+		e.shuffle.View = toggle("player-shuffle", name, now.Shuffle,
 			func() { s.SetShuffle(!now.Shuffle) })
 	}
 	if r, ok := t.(nowplaying.Repeater); ok && now.Can.Has(nowplaying.CanRepeat) {
@@ -285,7 +373,7 @@ func (p *Renderer) extras(now nowplaying.Now, l look) (gogui.View, gogui.View) {
 		if name == "" {
 			name = "mdi:repeat-off"
 		}
-		repeat = toggle("player-repeat", name, now.Repeat == nowplaying.RepeatAll ||
+		e.repeat.View = toggle("player-repeat", name, now.Repeat == nowplaying.RepeatAll ||
 			now.Repeat == nowplaying.RepeatOne, func() { r.SetRepeat(now.Repeat.Next()) })
 	}
 	if k, ok := t.(nowplaying.Liker); ok && now.Can.Has(nowplaying.CanLike) {
@@ -293,9 +381,9 @@ func (p *Renderer) extras(now nowplaying.Now, l look) (gogui.View, gogui.View) {
 		if now.Liked {
 			name = "mdi:heart"
 		}
-		like = toggle("player-like", name, now.Liked, func() { k.SetLiked(!now.Liked) })
+		e.like.View = toggle("player-like", name, now.Liked, func() { k.SetLiked(!now.Liked) })
 	}
-	return group(vol, words, shuffle), group(repeat, like, stop)
+	return e
 }
 
 func group(views ...gogui.View) gogui.View {
@@ -317,26 +405,36 @@ func stretch() gogui.View {
 	return gogui.Column(gogui.ContainerCfg{Sizing: gogui.FillFit, Padding: gogui.NoPadding})
 }
 
+type buttonSize struct {
+	side, icon float32
+	sizing     gogui.Sizing
+}
+
 func (p *Renderer) round(
 	id, glyph string,
 	st gogui.TextStyle,
-	side float32,
+	size buttonSize,
 	fill gogui.Color,
 	do func(),
 ) gogui.View {
+	st.Size = size.icon
+	sizing := size.sizing
+	if sizing == (gogui.Sizing{}) {
+		sizing = gogui.FixedFixed
+	}
 	ink := st.Color
 	if fill.A > 0 {
 		ink = interaction.Contrast(fill)
 	}
 	return p.options.UI.Presses.Inked(gogui.Column, gogui.ContainerCfg{
 		ID:      id,
-		Width:   side,
-		Height:  side,
-		Sizing:  gogui.FixedFixed,
+		Width:   size.side,
+		Height:  size.side,
+		Sizing:  sizing,
 		Padding: gogui.NoPadding,
 		HAlign:  gogui.HAlignCenter,
 		VAlign:  gogui.VAlignMiddle,
-		Radius:  gogui.RadiusPx(side / 2),
+		Radius:  gogui.RadiusPx(size.side / 2),
 		Color:   fill,
 		Content: []gogui.View{gogui.Label(glyph, st)},
 	}, ink, func(gogui.EventCtx) { do() })

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	esphome "github.com/ygelfand/go-esphome-device"
 )
@@ -106,15 +107,55 @@ func TestAdvertiseIsStableAcrossCalls(t *testing.T) {
 type provided struct {
 	models  []Model
 	ensured []string
+	hold    chan struct{}
 }
 
 func (p *provided) Models() []Model { return p.models }
 
 func (p *provided) Ensure(_ context.Context, id string, progress func(float32)) error {
+	if p.hold != nil {
+		<-p.hold
+	}
 	p.ensured = append(p.ensured, id)
 	progress(0.501)
 	progress(0.505)
 	return nil
+}
+
+func TestEnsureReturnsWhileAWordDownloads(t *testing.T) {
+	p := &provided{
+		models: []Model{{ID: "pryon_alexa", Phrase: "Pryon: Alexa", Kind: KindPryon}},
+		hold:   make(chan struct{}),
+	}
+	l := NewLibrary(t.TempDir(), p)
+	fetched := make(chan struct{}, 1)
+	stop := l.Fetched.Listen(func(struct{}) { fetched <- struct{}{} })
+	defer stop()
+
+	returned := make(chan struct{})
+	go func() {
+		l.Ensure([]string{"pryon_alexa"})
+		close(returned)
+	}()
+	select {
+	case <-returned:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Ensure waited for the download")
+	}
+	if !l.Pending("pryon_alexa") {
+		t.Error("the word is not pending while it downloads")
+	}
+	l.Ensure([]string{"pryon_alexa"})
+
+	close(p.hold)
+	select {
+	case <-fetched:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the download never finished")
+	}
+	if len(p.ensured) != 1 {
+		t.Errorf("downloaded %d times, want once", len(p.ensured))
+	}
 }
 
 func TestProvidersAddWordsAndPrepareThemWhenChosen(t *testing.T) {
@@ -131,7 +172,18 @@ func TestProvidersAddWordsAndPrepareThemWhenChosen(t *testing.T) {
 	var seen []Preparation
 	stop := l.Preparing.Listen(func(p Preparation) { seen = append(seen, p) })
 	defer stop()
+	fetched := make(chan struct{}, 1)
+	stopFetched := l.Fetched.Listen(func(struct{}) { fetched <- struct{}{} })
+	defer stopFetched()
 	l.Ensure([]string{"pryon_alexa", "", "nobody"})
+	select {
+	case <-fetched:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the download never finished")
+	}
+	if l.Pending("pryon_alexa") {
+		t.Error("still pending after the download finished")
+	}
 	if len(p.ensured) != 1 || p.ensured[0] != "pryon_alexa" {
 		t.Errorf("ensured %v, want only the provided word", p.ensured)
 	}

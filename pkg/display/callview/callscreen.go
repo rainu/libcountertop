@@ -1,6 +1,7 @@
 package callview
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/display/ui"
 	"github.com/ygelfand/libcountertop/pkg/display/widgets"
 	"github.com/ygelfand/libcountertop/pkg/media/call"
+	"github.com/ygelfand/libcountertop/pkg/media/call/ksintercom"
 	"github.com/ygelfand/libcountertop/pkg/network/peer/pictures"
 	"github.com/ygelfand/libcountertop/pkg/say"
 )
@@ -389,13 +391,18 @@ func (cv *View) profileBody(w *gogui.Window, prof *Profile) gogui.View {
 	if len(can) > 0 {
 		capable = strings.Join(can, ", ")
 	}
+	standing := menu.Row{
+		Label: say.T("call.standing"),
+		Kind:  menu.Plain,
+		Value: say.T("peer." + p.Standing.String()),
+	}
+	if p.Project == ksintercom.Project {
+		standing.Label = say.T("call.kiosk")
+		standing.Value = say.T(cmp.Or(p.Blocked, ksintercom.Ready.Key()))
+	}
 	details := []menu.Row{
 		{Label: say.T("call.model"), Kind: menu.Plain, Value: p.Model},
-		{
-			Label: say.T("call.standing"),
-			Kind:  menu.Plain,
-			Value: say.T("peer." + p.Standing.String()),
-		},
+		standing,
 		{Label: say.T("call.address"), Kind: menu.Plain, Value: strings.Join(addrs, ", ")},
 		{Label: say.T("call.version"), Kind: menu.Plain, Value: p.Version},
 		{Label: say.T("call.caps"), Kind: menu.Plain, Value: capable},
@@ -431,7 +438,7 @@ func (cv *View) profileBody(w *gogui.Window, prof *Profile) gogui.View {
 		)
 	}
 
-	if !p.Standing.Trusted() {
+	if !p.Callable() {
 		return homeview.Column(rows)
 	}
 	glyph := iconStyle(t.TextStyleDef.Color)

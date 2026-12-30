@@ -28,17 +28,14 @@ static int64_t mono_us(void) {
 }
 
 static const char *mime_of(uint32_t codec) {
-    switch (codec) {
-    case CODEC_VP9:
-	return "video/x-vnd.on2.vp9";
-    case CODEC_AVC:
-	return "video/avc";
-    case CODEC_HEVC:
-	return "video/hevc";
-    case CODEC_VP8:
-	return "video/x-vnd.on2.vp8";
-    }
-    return NULL;
+	switch (codec) {
+	case CODEC_VP9: return "video/x-vnd.on2.vp9";
+	case CODEC_AVC: return "video/avc";
+	case CODEC_HEVC: return "video/hevc";
+	case CODEC_VP8: return "video/x-vnd.on2.vp8";
+	case CODEC_MPEG4: return "video/mp4v-es";
+	}
+	return NULL;
 }
 
 static int64_t media_now(video *v, int *running) {
@@ -239,6 +236,7 @@ int video_sample(video *v, int64_t pts, uint32_t flags, const drm_sample *crypt,
 	    pthread_mutex_unlock(&v->mu);
 	}
 	uint32_t cf = flags & SAMPLE_END ? AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM : 0;
+	if (flags & SAMPLE_CONFIG) cf |= AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG;
 	if (crypt && crypt->mode != CRYPT_CLEAR) {
 	    AMediaCodecCryptoInfo *info = v->crypto ? drm_info(crypt, len) : NULL;
 	    if (!info) {

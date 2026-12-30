@@ -22,6 +22,7 @@ const (
 	musicPlayAction            = "echolocal.music_play"
 	musicRecentAction          = "echolocal.music_recent"
 	musicRecommendationsAction = "echolocal.music_recommendations"
+	musicWaveformAction        = "echolocal.music_waveform"
 )
 
 var ErrNoMusic = errors.New(
@@ -144,6 +145,17 @@ func (h *Controller) SetMusicFavorite(
 	var out Favorite
 	err := h.musicAt(ctx, FavoriteProtocol, musicFavoriteAction,
 		map[string]string{"player": player, "favorite": strconv.FormatBool(on)}, &out)
+	return out, err
+}
+
+type Waveform struct {
+	Item string    `json:"queue_item_id"`
+	Bins []float32 `json:"bins"`
+}
+
+func (h *Controller) MusicWaveform(ctx context.Context, player string) (Waveform, error) {
+	var out Waveform
+	err := h.music(ctx, musicWaveformAction, map[string]string{"player": player}, &out)
 	return out, err
 }
 

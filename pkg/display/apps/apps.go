@@ -25,6 +25,8 @@ type App struct {
 	Icon string
 	SVG  string
 	Open func()
+	// Section sorts the app on the Apps screen; empty takes the section its ID belongs to.
+	Section Section
 }
 
 func (a App) Label() string {
@@ -36,6 +38,7 @@ func (a App) Label() string {
 
 type Options struct {
 	Settings storage.Section[schema.Apps]
+	Screen   storage.Section[schema.Screen]
 	DeviceID uint32
 	Shell    *shell.Shell
 	Wake     func()
@@ -52,13 +55,22 @@ type Apps struct {
 	knobs   *setting.Controls[schema.Apps]
 	view    *View
 
-	mu   sync.Mutex
+	mu    sync.Mutex
+	list  []App
+	shown *shown
+	drag  drag
+	held  widgets.Drag
+}
+
+// shown is the visible apps and the dock, as the saved settings arrange them.
+type shown struct {
 	list []App
-	drag drag
-	held widgets.Drag
+	dock []drawer.Entry
 }
 
 type drag struct {
+	// section is where the held app sits; from is its place within it.
+	section Section
 	from    int
 	dx, dy  float32
 	dropped time.Time
@@ -93,7 +105,7 @@ func (a *Apps) Actions() []*esphome.Action {
 }
 
 func (a *Apps) OpenNamed(name string) error {
-	list := a.List()
+	list := a.all()
 	at := slices.IndexFunc(list, func(app App) bool {
 		return strings.EqualFold(app.ID, name) || strings.EqualFold(app.Label(), name)
 	})
@@ -115,9 +127,39 @@ func (a *Apps) Add(app App) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.list = append(a.list, app)
+	a.shown = nil
 }
 
-func (a *Apps) List() []App {
+func (a *Apps) Remove(id string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.list = slices.DeleteFunc(a.list, func(app App) bool { return app.ID == id })
+	a.shown = nil
+}
+
+func (a *Apps) List() []App { return slices.Clone(a.arranged().list) }
+
+func (a *Apps) arranged() *shown {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.shown == nil {
+		c := a.options.Settings.Read()
+		list := slices.DeleteFunc(
+			ordered(slices.Clone(a.list), c.Order),
+			func(app App) bool { return slices.Contains(c.Hidden, app.ID) },
+		)
+		a.shown = &shown{list: list, dock: docked(list, c.Dock)}
+	}
+	return a.shown
+}
+
+func (a *Apps) rearrange() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.shown = nil
+}
+
+func (a *Apps) all() []App {
 	a.mu.Lock()
 	list := slices.Clone(a.list)
 	a.mu.Unlock()
@@ -136,6 +178,10 @@ func ordered(list []App, order []string) []App {
 	return append(out, list...)
 }
 
+func (a *Apps) Hidden(id string) bool {
+	return slices.Contains(a.options.Settings.Read().Hidden, id)
+}
+
 func (a *Apps) Docked(id string) bool {
 	return slices.Contains(a.options.Settings.Read().Dock, id)
 }
@@ -151,6 +197,13 @@ func (a *Apps) SetDocked(id string, on bool) {
 		}
 		c.Dock = dock
 	})
+}
+
+// MoveIn moves an app within its section on the Apps screen.
+func (a *Apps) MoveIn(group []App, from, to int) {
+	if order := moveWithin(a.List(), group, from, to, a.sectionOf); order != nil {
+		a.set("order", func(c *schema.Apps) { c.Order = order })
+	}
 }
 
 func (a *Apps) Move(from, to int) {
@@ -183,13 +236,17 @@ func (a *Apps) open() {
 	a.options.Shell.Push(a.view)
 }
 
-func (a *Apps) Dock() []drawer.Entry {
-	dock := a.options.Settings.Read().Dock
+// Dock is the starred apps, in the order the dock list gives them.
+func (a *Apps) Dock() []drawer.Entry { return slices.Clone(a.arranged().dock) }
+
+func docked(list []App, dock []string) []drawer.Entry {
 	var out []drawer.Entry
-	for _, app := range a.List() {
-		if !slices.Contains(dock, app.ID) {
+	for _, id := range dock {
+		at := slices.IndexFunc(list, func(app App) bool { return app.ID == id })
+		if at < 0 {
 			continue
 		}
+		app := list[at]
 		out = append(out, drawer.Entry{
 			Name:  app.Label,
 			Order: drawer.OrderFavorites + len(out),
@@ -208,7 +265,9 @@ func (a *Apps) Settings() *setting.Controls[schema.Apps] { return a.knobs }
 func (a *Apps) Restore(c schema.Apps) { a.knobs.PublishFrom(c) }
 
 func (a *Apps) save(s Setting, v string) error {
-	if err := setting.Store(a.options.Settings, s, v); err != nil {
+	err := setting.Store(a.options.Settings, s, v)
+	a.rearrange()
+	if err != nil {
 		return err
 	}
 	a.options.Shell.Redraw()
@@ -219,6 +278,7 @@ func (a *Apps) set(what string, change func(*schema.Apps)) {
 	if err := a.options.Settings.Update(change); err != nil {
 		slog.Error("saving a setting failed", "setting", what, "err", err)
 	}
+	a.rearrange()
 	a.knobs.Publish()
 	a.options.Shell.Redraw()
 }

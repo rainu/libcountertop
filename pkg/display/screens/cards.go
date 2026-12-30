@@ -230,6 +230,18 @@ const priorityMarks = 100
 
 func markSize(vw, vh int) float32 { return float32(min(vw, vh)) / 11 }
 
+func markAreas(m Marks, vw, vh int) []ui.Rect {
+	side := int(markSize(vw, vh) * 1.3)
+	var out []ui.Rect
+	if m.Mic {
+		out = append(out, ui.Rect{W: side, H: side})
+	}
+	if m.Camera {
+		out = append(out, ui.Rect{X: vw - side, W: side, H: side})
+	}
+	return out
+}
+
 var markRed = theme.Color{R: 0xe0, G: 0x3b, B: 0x2f}
 
 func (a *App) privacyMarks(w *gogui.Window) gogui.View {

@@ -1,6 +1,7 @@
 package startup
 
 import (
+	"context"
 	"testing"
 	"time"
 )
@@ -69,5 +70,31 @@ func TestDisplayUnifiesBoardNamesWithoutChangingReadiness(t *testing.T) {
 	}
 	if p[1].Name != "capture" || !rows[1].Failed || rows[2].Doing != "joining" {
 		t.Fatal("Display changed source or status")
+	}
+}
+
+func TestALateFramePausesTheAnimationInsteadOfSkippingIt(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var seen []time.Duration
+	Run(ctx, Hooks{
+		Progress: func() []Progress { return nil },
+		Ready:    func() bool { return false }, Skipped: func() bool { return false },
+		OfferSkip: func(bool) {}, Draw: func([]Progress) {},
+		Animate: func(m Moment) bool {
+			seen = append(seen, m.At)
+			if len(seen) == 1 {
+				time.Sleep(400 * time.Millisecond)
+			}
+			if len(seen) == 4 {
+				cancel()
+			}
+			return true
+		},
+	})
+	for i := 1; i < len(seen); i++ {
+		if step := seen[i] - seen[i-1]; step > longStep {
+			t.Errorf("frame %d moved the animation on by %v, want at most %v", i, step, longStep)
+		}
 	}
 }

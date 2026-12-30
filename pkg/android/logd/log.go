@@ -1,8 +1,10 @@
 package logd
 
 import (
+	"context"
 	"io"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/ygelfand/libcountertop/pkg/system/metrics"
@@ -33,3 +35,15 @@ func (l *Log) Open(fallback io.Writer) *Handler {
 }
 
 func (l *Log) uptime() float64 { return l.bootedAt + time.Since(l.readAt).Seconds() }
+
+func (l *Log) LevelName() string { return strings.ToLower(l.Level.Level().String()) }
+
+func (l *Log) SetLevelName(name string) error {
+	var level slog.Level
+	if err := level.UnmarshalText([]byte(name)); err != nil {
+		return err
+	}
+	l.Level.Set(level)
+	slog.Log(context.Background(), max(level, slog.LevelInfo), "log level", "level", level)
+	return nil
+}

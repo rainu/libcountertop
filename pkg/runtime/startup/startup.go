@@ -9,7 +9,10 @@ import (
 	"time"
 )
 
-const Frame = time.Second / 60
+const (
+	Frame    = time.Second / 60
+	longStep = 100 * time.Millisecond
+)
 
 type Progress struct {
 	Name, Doing  string
@@ -121,7 +124,8 @@ type Hooks struct {
 }
 
 func Run(ctx context.Context, h Hooks) bool {
-	began := time.Now()
+	last := time.Now()
+	var at time.Duration
 	ticker := time.NewTicker(Frame)
 	defer ticker.Stop()
 	var c Controller
@@ -132,7 +136,9 @@ func Run(ctx context.Context, h Hooks) bool {
 			return false
 		case now := <-ticker.C:
 			p := h.Progress()
-			c.Tick(now.Sub(began), p, h.Ready(), h.Skipped())
+			at += min(now.Sub(last), longStep)
+			last = now
+			c.Tick(at, p, h.Ready(), h.Skipped())
 			if c.Header >= 1 {
 				h.OfferSkip(true)
 				if s := Summary(p); s != said {

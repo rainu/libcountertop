@@ -452,13 +452,13 @@ func (c *Cameras) collage(w *gogui.Window, at ui.Rect, full bool) gogui.View {
 	views := []gogui.View{
 		widgets.Placed(
 			ui.Rect{X: int(s.Offset), W: vw, H: vh},
-			c.pageView(onPage(cams, layout, page)),
+			c.pageView(w, cams, layout, page),
 		),
 	}
 	if s.Moving() && s.Other < pages {
 		views = append(views, widgets.Placed(
 			ui.Rect{X: int(s.OtherShift(float32(vw))), W: vw, H: vh},
-			c.pageView(onPage(cams, layout, s.Other)),
+			c.pageView(w, cams, layout, s.Other),
 		))
 	}
 	if pages > 1 {
@@ -500,7 +500,13 @@ func onPage(
 	return cams[from : from+len(layout[page])], layout[page]
 }
 
-func (c *Cameras) pageView(shown []homeassistant.Camera, rects []ui.Rect) gogui.View {
+func (c *Cameras) pageView(
+	w *gogui.Window,
+	cams []homeassistant.Camera,
+	layout [][]ui.Rect,
+	page int,
+) gogui.View {
+	shown, rects := onPage(cams, layout, page)
 	c.mu.Lock()
 	frames := make([]frame, len(shown))
 	for i, cam := range shown {
@@ -511,7 +517,7 @@ func (c *Cameras) pageView(shown []homeassistant.Camera, rects []ui.Rect) gogui.
 	tiles := make([]gogui.View, len(shown))
 	for i, cam := range shown {
 		r := rects[i]
-		tiles[i] = widgets.Placed(r, c.tileView(cam, frames[i], float32(r.W), float32(r.H)))
+		tiles[i] = widgets.Placed(r, c.tileView(w, cam, frames[i], float32(r.W), float32(r.H)))
 	}
 	return gogui.Column(gogui.ContainerCfg{
 		Sizing:  gogui.FillFill,
@@ -544,7 +550,12 @@ func (c *Cameras) swipe(e gogui.EventCtx) {
 	e.Window.InvalidateLayout()
 }
 
-func (c *Cameras) tileView(cam homeassistant.Camera, f frame, tw, th float32) gogui.View {
+func (c *Cameras) tileView(
+	w *gogui.Window,
+	cam homeassistant.Camera,
+	f frame,
+	tw, th float32,
+) gogui.View {
 	var content []gogui.View
 	if f.src != "" {
 		content = append(content, gogui.Image(gogui.ImageCfg{
@@ -553,7 +564,9 @@ func (c *Cameras) tileView(cam homeassistant.Camera, f frame, tw, th float32) go
 			Height: th,
 		}))
 	} else {
-		content = append(content, gogui.Label(cam.Name, widgets.Secondary()))
+		st := widgets.Secondary()
+		name := widgets.Ellipsize(w, cam.Name, st, tw-2*gogui.PadSmall)
+		content = append(content, gogui.Label(name, st))
 	}
 	return c.presses.Pressable(gogui.Column, gogui.ContainerCfg{
 		ID:      "camera-" + cam.ID,

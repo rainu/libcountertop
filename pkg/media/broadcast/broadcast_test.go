@@ -71,6 +71,79 @@ func (t *turns) Listen() func() { return func() {} }
 type messages struct{ titles []string }
 
 func (m *messages) Info(title, _ string, _ time.Duration) { m.titles = append(m.titles, title) }
+func (m *messages) Quiet(string, string, time.Duration)   {}
+
+type kiosks struct {
+	audience Audience
+	ready    []peer.Peer
+	got      []int16
+}
+
+func (k *kiosks) Hear(a Audience)        { k.audience = a }
+func (k *kiosks) Listeners() []peer.Peer { return k.ready }
+func (k *kiosks) Announce(samples []int16) int {
+	k.got = samples
+	return len(k.ready)
+}
+func (k *kiosks) Open(string, peer.Peer) (Listener, error) { return nil, ErrOff }
+
+func TestABroadcastAlsoGoesToKiosks(t *testing.T) {
+	_, snd, _, kitchen := receiver(t, true, false)
+	k := &kiosks{ready: []peer.Peer{{ID: "tablet"}}}
+	b := sender(kitchen)
+	b.o.Kiosks = k
+	if sent, err := b.send([]int16{1, 2}); err != nil || sent != 2 {
+		t.Errorf("sent to %d, %v; want the kitchen and the tablet", sent, err)
+	}
+	if len(k.got) != 2 || len(snd.played) != 2 {
+		t.Errorf("the tablet got %d samples and the kitchen %d", len(k.got), len(snd.played))
+	}
+	alone := sender()
+	alone.o.Kiosks = k
+	if sent, err := alone.send([]int16{1}); err != nil || sent != 1 {
+		t.Errorf("with only a kiosk it was sent to %d, %v", sent, err)
+	}
+}
+
+func TestAKiosksAnnouncementPlaysUnlessTurnedOffOrBusy(t *testing.T) {
+	voice := func(_ context.Context, play func([]int16)) { play([]int16{5, 6}) }
+	for _, c := range []struct {
+		on, busy bool
+		want     error
+		played   int
+	}{
+		{on: true, played: 2},
+		{on: false, want: ErrOff},
+		{on: true, busy: true, want: ErrBusy},
+	} {
+		b, snd, msgs, _ := receiver(t, c.on, c.busy)
+		if err := b.Announced("Tablet", voice); !errors.Is(err, c.want) {
+			t.Errorf("on %v, busy %v: %v, want %v", c.on, c.busy, err, c.want)
+		}
+		if len(snd.played) != c.played || (len(msgs.titles) == 1) != (c.want == nil) {
+			t.Errorf(
+				"on %v, busy %v: played %d and showed %d",
+				c.on, c.busy, len(snd.played), len(msgs.titles),
+			)
+		}
+	}
+}
+
+func TestOneAnnouncementAtATime(t *testing.T) {
+	b, _, _, _ := receiver(t, true, false)
+	var second error
+	if err := b.Announced("Tablet", func(context.Context, func([]int16)) {
+		second = b.Announced("Hall", func(context.Context, func([]int16)) {})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !errors.Is(second, ErrBusy) {
+		t.Errorf("a second one got %v, want ErrBusy", second)
+	}
+	if err := b.Announced("Hall", func(context.Context, func([]int16)) {}); err != nil {
+		t.Errorf("after the first was over: %v", err)
+	}
+}
 
 func client() *http.Client {
 	return &http.Client{Transport: &http.Transport{
@@ -104,7 +177,7 @@ func receiver(t *testing.T, on bool, busy bool) (*Broadcaster, *sound, *messages
 		Name:     "Kitchen",
 		Addrs:    []net.IP{net.ParseIP(host)},
 		Secure:   n,
-		Caps:     []string{Cap},
+		Caps:     []string{Cap, LiveCap},
 		Standing: peer.Home,
 	}
 	return b, snd, msgs, p

@@ -12,6 +12,7 @@ const (
 
 	webrtcOpen  = "echolocal.camera_webrtc"
 	webrtcClose = "echolocal.camera_webrtc_close"
+	webrtcStun  = "echolocal.stun_servers"
 )
 
 var ErrNoWebRTC = errors.New("homeassistant: no connected Home Assistant relays camera WebRTC")
@@ -53,6 +54,20 @@ func (h *Controller) OpenWebRTC(ctx context.Context, entity, offer string) (WebR
 		return WebRTC{}, errors.New("homeassistant: the webrtc answer is empty")
 	}
 	return WebRTC{Entity: entity, Session: answer.Session, Answer: answer.Answer, via: conn}, nil
+}
+
+func (h *Controller) StunServers(ctx context.Context) ([]string, error) {
+	raw, err := h.Ask(ctx, webrtcStun, nil, nil, pingReply)
+	if err != nil {
+		return nil, err
+	}
+	var answer struct {
+		URLs []string `json:"urls"`
+	}
+	if err := json.Unmarshal(raw, &answer); err != nil {
+		return nil, fmt.Errorf("homeassistant: the %s answer: %w", webrtcStun, err)
+	}
+	return answer.URLs, nil
 }
 
 func (h *Controller) CloseWebRTC(ctx context.Context, w WebRTC) error {

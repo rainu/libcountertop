@@ -20,6 +20,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/ygelfand/libcountertop/pkg/display/compositor"
+	"github.com/ygelfand/libcountertop/pkg/display/gogui"
 	"github.com/ygelfand/libcountertop/pkg/display/surface"
 	"github.com/ygelfand/libcountertop/pkg/media/cast"
 	"github.com/ygelfand/libcountertop/pkg/media/cast/engine"
@@ -33,7 +34,6 @@ const (
 	Name     = "webreceiver"
 	systemNS = "urn:x-cast:com.google.cast.system"
 	injected = "__inject__"
-	idle     = "about:blank"
 
 	DefaultBusPort = 8012
 )
@@ -53,7 +53,8 @@ func EngineArgs() []string {
 		"--vmodule=*/media/*=1,*/cdm/*=2,*/eme/*=1",
 		"--autoplay-policy=no-user-gesture-required",
 		"--allow-running-insecure-content",
-		"--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessSendPreflights",
+		"--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests," +
+			"PrivateNetworkAccessSendPreflights,SpareRendererForSitePerProcess",
 		"--user-agent=Mozilla/5.0 (X11; Linux armv7l) AppleWebKit/537.36 (KHTML, like Gecko) " +
 			"Chrome/150.0.0.0 Safari/537.36 CrKey/1.56.500000",
 	}
@@ -91,6 +92,7 @@ type Receiver struct {
 	tracing      atomic.Bool
 	window       *compositor.Window
 	unframe      func()
+	backdrop     *gogui.Live
 	ads          adBreaks
 	media        *bridge
 	keys         *keyring
@@ -105,7 +107,7 @@ func New(env cast.Env, o Options) *Receiver {
 	if o.BusPort == 0 {
 		o.BusPort = DefaultBusPort
 	}
-	r := &Receiver{env: env, o: o}
+	r := &Receiver{env: env, o: o, backdrop: gogui.NewLive(Name)}
 	r.media = &bridge{r: r}
 	r.keys = &keyring{r: r}
 	r.sponsor = &sponsor{r: r}
@@ -118,6 +120,7 @@ func New(env cast.Env, o Options) *Receiver {
 			Target:   env.Video,
 			Remote:   remote{r},
 			Ready:    r.media.started,
+			Finished: r.media.drained,
 		})
 	}
 	r.hooks = hooks(env, o.BusPort)
@@ -142,50 +145,78 @@ func (r *Receiver) run(ctx context.Context) error {
 		return err
 	}
 	defer srv.Close()
+	defer r.close()
 
-	page, err := r.o.Engine.Open(ctx, "receiver")
-	if err != nil {
-		return err
+	if r.env.VolumeChanged != nil {
+		defer r.env.VolumeChanged(r.volumeMoved)()
 	}
-	defer func() { _ = page.Close() }()
+	slog.Info("the cast web receiver is ready")
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func (r *Receiver) open(a cast.App) (*engine.Page, error) {
+	r.close()
+	page, err := r.o.Engine.Open(context.Background(), "receiver")
+	if err != nil {
+		return nil, err
+	}
+	r.mu.Lock()
+	current := r.asked.ID == a.ID
+	r.mu.Unlock()
+	if !current {
+		_ = page.Close()
+		return nil, errors.New("webreceiver: the app ended while its page opened")
+	}
+	page.Events.Listen(logged)
+	if err := r.prepare(page); err != nil {
+		_ = page.Close()
+		return nil, err
+	}
 	r.opened(page.Window)
-	defer page.Events.Listen(logged)()
+	r.mu.Lock()
+	r.tools = page
+	r.mu.Unlock()
+	safe.Go("cast web receiver page", func() {
+		<-page.Done()
+		r.mu.Lock()
+		lost := r.tools == page
+		if lost {
+			r.tools = nil
+		}
+		r.mu.Unlock()
+		if lost && r.env.End != nil {
+			r.env.End()
+		}
+	})
+	return page, nil
+}
+
+func (r *Receiver) close() {
+	r.mu.Lock()
+	page := r.tools
+	r.tools = nil
+	r.mu.Unlock()
+	if page != nil {
+		_ = page.Close()
+	}
+}
+
+func (r *Receiver) prepare(page *engine.Page) error {
 	for _, call := range []struct {
 		method string
 		params any
 	}{
-		{"Runtime.enable", nil}, {"Page.enable", nil},
+		{"Runtime.enable", nil},
+		{"Network.enable", nil},
+		{"Page.enable", nil},
 		{"Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": r.hooks}},
 	} {
 		if err := page.Call(call.method, call.params); err != nil {
 			return err
 		}
 	}
-
-	if r.env.VolumeChanged != nil {
-		defer r.env.VolumeChanged(r.volumeMoved)()
-	}
-
-	r.mu.Lock()
-	r.tools = page
-	asked := r.asked
-	r.mu.Unlock()
-	slog.Info("the cast web receiver is ready")
-	if asked.ID != "" {
-		safe.Go("cast web receiver launch", func() { r.launch(asked) })
-	}
-	defer func() {
-		r.mu.Lock()
-		r.tools = nil
-		r.mu.Unlock()
-	}()
-
-	select {
-	case <-page.Done():
-		return errors.New("webreceiver: the cast page closed")
-	case <-ctx.Done():
-		return ctx.Err()
-	}
+	return nil
 }
 
 func (r *Receiver) serve() (*http.Server, error) {
@@ -261,14 +292,11 @@ func (r *Receiver) Started(a cast.App) {
 
 func (r *Receiver) Ended(cast.App) {
 	r.mu.Lock()
-	tools, page := r.tools, r.page
+	page := r.page
 	r.asked, r.app, r.pending = cast.App{}, cast.Application{}, nil
 	r.mediaSession, r.page, r.lastStatus = 0, nil, nil
 	r.shown, r.ads = urlplayer.Status{}, adBreaks{}
 	r.unframeLocked()
-	if r.window != nil {
-		r.window.Resume()
-	}
 	r.title, r.state, r.url, r.began = "", "", "", time.Time{}
 	r.mu.Unlock()
 	if page != nil {
@@ -285,26 +313,20 @@ func (r *Receiver) Ended(cast.App) {
 	if r.env.Output != nil {
 		r.env.Output.Attend(nil)
 	}
-	if tools != nil {
-		_ = tools.Navigate(idle)
-	}
+	r.close()
 }
 
 func (r *Receiver) launch(a cast.App) {
 	r.mu.Lock()
 	r.asked = a
-	tools := r.tools
 	r.mu.Unlock()
-	if tools == nil {
-		slog.Info("a cast app waits for the web receiver", "app", a.ID)
-		return
-	}
 	page, err := cast.Describe(context.Background(), r.env.HTTP, a.ID)
 	if err == nil && page.URL == "" {
 		err = errors.New("no receiver page")
 	}
 	if err != nil {
 		slog.Warn("a cast app has no page to run", "app", a.ID, "err", err)
+		r.unopened(a)
 		return
 	}
 	title, logo := firstOf(page.Name, a.Name), firstOf(page.Icon, a.Icon)
@@ -319,14 +341,30 @@ func (r *Receiver) launch(a cast.App) {
 	}
 	target := page.Page(r.env.Name, "")
 	slog.Info("a cast app runs in the web receiver", "app", title, "url", target)
+	tools, err := r.open(a)
+	if err != nil {
+		slog.Warn("the cast web receiver could not open a page", "app", title, "err", err)
+		r.unopened(a)
+		return
+	}
 	if r.env.Video != nil {
 		if t := r.env.Video(); t.Width > 0 && t.Height > 0 {
 			_ = tools.Emulate(t.Width, t.Height)
 		}
 	}
-	_ = tools.Navigate(idle)
 	if err := tools.Navigate(target); err != nil {
 		slog.Warn("the cast web receiver could not open a page", "err", err)
+		r.unopened(a)
+	}
+}
+
+// unopened ends an app whose page could not be opened, unless another has taken its place.
+func (r *Receiver) unopened(a cast.App) {
+	r.mu.Lock()
+	current := r.asked.ID == a.ID
+	r.mu.Unlock()
+	if current {
+		r.end()
 	}
 }
 
@@ -358,7 +396,6 @@ func (r *Receiver) pictured() {
 	if r.window == nil {
 		return
 	}
-	r.window.Resume()
 	if r.unframe == nil {
 		r.unframe = r.window.Frames.Listen(func(f compositor.Frame) { r.framed(back, f) })
 	}
@@ -367,9 +404,6 @@ func (r *Receiver) pictured() {
 func (r *Receiver) unpictured() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.window != nil && r.unframe != nil {
-		r.window.Suspend()
-	}
 	r.unframeLocked()
 }
 
@@ -384,23 +418,16 @@ func (r *Receiver) framed(back playback.Backdrop, f compositor.Frame) {
 	r.mu.Lock()
 	casting := r.app.SessionID != ""
 	r.mu.Unlock()
-	if casting {
-		back.Backdrop(rgba(f))
+	if !casting {
+		return
 	}
-}
-
-func rgba(f compositor.Frame) *image.RGBA {
-	out := image.NewRGBA(image.Rect(0, 0, f.Width, f.Height))
-	for y := range f.Height {
-		src := f.Pixels[y*f.Stride:]
-		dst := out.Pix[y*out.Stride:]
-		for x := range f.Width {
-			p := src[4*x:]
-			d := dst[4*x:]
-			d[0], d[1], d[2], d[3] = p[2], p[1], p[0], 0xff
-		}
+	if f.Graphic != nil {
+		r.backdrop.Show(f.Graphic)
+	} else {
+		whole := image.Rect(0, 0, f.Width, f.Height)
+		r.backdrop.WriteBGRA(f.Width, f.Height, whole, f.Pixels, f.Stride)
 	}
-	return out
+	back.Backdrop(r.backdrop.Src(), f.Width, f.Height)
 }
 
 func firstOf(values ...string) string {
@@ -655,6 +682,7 @@ func (r *Receiver) watch(data string) {
 	var sessions []struct {
 		MediaSessionID int          `json:"mediaSessionId"`
 		PlayerState    string       `json:"playerState"`
+		Commands       int          `json:"supportedMediaCommands"`
 		IdleReason     string       `json:"idleReason"`
 		CurrentTime    float64      `json:"currentTime"`
 		BreakStatus    *breakStatus `json:"breakStatus"`
@@ -692,6 +720,8 @@ func (r *Receiver) watch(data string) {
 		}
 		r.shown.At, r.shown.Playing = seconds(s.CurrentTime), s.PlayerState == cast.StatePlaying
 		r.shown.Break, r.shown.Breaks = r.ads.now(s.BreakStatus), r.ads.at
+		r.shown.HasNext = s.Commands&cast.CommandQueueNext != 0
+		r.shown.HasPrevious = s.Commands&cast.CommandQueuePrev != 0
 		st = r.shown
 	}
 	r.mu.Unlock()
@@ -772,11 +802,15 @@ func (m remote) Stop() error {
 
 func (m remote) Failed(err error) { m.r.media.failed(err) }
 
+func (m remote) Next() error     { return m.r.inject(cast.TypeQueueNext, nil) }
+func (m remote) Previous() error { return m.r.inject(cast.TypeQueuePrev, nil) }
+
 func (m remote) Seek(to time.Duration) error {
 	return m.r.inject(cast.TypeSeek, map[string]any{"currentTime": to.Seconds()})
 }
 
 var (
-	_ cast.Owner   = (*Receiver)(nil)
-	_ cast.Starter = (*Receiver)(nil)
+	_ cast.Owner      = (*Receiver)(nil)
+	_ cast.Starter    = (*Receiver)(nil)
+	_ urlplayer.Queue = remote{}
 )

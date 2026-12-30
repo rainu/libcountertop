@@ -8,10 +8,6 @@ import (
 
 type Producer interface {
 	Stand(down bool)
-
-	Duck(on bool)
-
-	Requeue()
 }
 
 type AnnouncementMixer interface {
@@ -27,37 +23,70 @@ const (
 )
 
 type Arbiter struct {
-	mu    sync.Mutex
-	stack []Producer
-	hold  Hold
-	ducks int
+	mu       sync.Mutex
+	playing  Producer
+	paused   map[Producer]bool
+	hold     Hold
+	ducks    int
+	sounding bool
+
+	Ducked   func(on bool)
+	Sounding func(on bool)
+}
+
+func (a *Arbiter) Paused(p Producer, on bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if a.paused == nil {
+		a.paused = map[Producer]bool{}
+	}
+	if on {
+		a.paused[p] = true
+	} else {
+		delete(a.paused, p)
+	}
+	a.resound()
+}
+
+func (a *Arbiter) busy() bool {
+	return a.hold != Free || a.playing != nil && !a.paused[a.playing]
+}
+
+func (a *Arbiter) resound() {
+	on := a.busy()
+	if on == a.sounding {
+		return
+	}
+	a.sounding = on
+	if a.Sounding != nil {
+		a.Sounding(on)
+	}
 }
 
 func (a *Arbiter) Took(p Producer) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	a.drop(p)
-	if stood := a.top(); stood != nil && stood != p {
+	if stood := a.playing; stood != nil && stood != p {
 		slog.Debug("background handover", "from", kind(stood), "to", kind(p))
+		stood.Stand(true)
 	}
-	a.stack = append(a.stack, p)
-
-	p.Duck(a.ducked())
+	a.playing = p
 	a.tell()
+	a.resound()
 }
 
 func (a *Arbiter) Gave(p Producer) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	a.drop(p)
-	if now := a.top(); now != nil && a.hold == Free {
-		slog.Debug("background resumed", "who", kind(now), "after", kind(p))
+	if a.playing == p {
+		a.playing = nil
 	}
-
-	p.Stand(false)
+	delete(a.paused, p)
 	a.tell()
+	a.resound()
 }
 
 func (a *Arbiter) Hold(h Hold) {
@@ -66,6 +95,7 @@ func (a *Arbiter) Hold(h Hold) {
 
 	was := a.ducked()
 	a.hold = h
+	defer a.resound()
 	if a.ducked() {
 		a.reduck(was)
 		a.tell()
@@ -82,8 +112,7 @@ func (a *Arbiter) Owns(p Producer) bool {
 	if a.hold == Exclusive || a.hold == Shared && !mixes(p) {
 		return false
 	}
-	top := a.top()
-	return top == nil || top == p
+	return a.playing == nil || a.playing == p
 }
 
 func (a *Arbiter) Duck() (release func()) {
@@ -111,50 +140,28 @@ func (a *Arbiter) ducked() bool { return a.ducks > 0 || a.hold == Shared }
 
 func (a *Arbiter) reduck(was bool) {
 	on := a.ducked()
-	if on == was {
+	if on == was || a.Ducked == nil {
 		return
 	}
-	for _, p := range a.stack {
-		p.Duck(on)
-	}
-	if heard := a.top(); on && heard != nil {
-		heard.Requeue()
-	}
+	a.Ducked(on)
 }
 
 func (a *Arbiter) Playing() Producer {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	return a.top()
+	return a.playing
 }
 
 func (a *Arbiter) tell() {
-	top := a.top()
-	for _, p := range a.stack {
-		p.Stand(a.hold == Exclusive || p != top || a.hold == Shared && !mixes(p))
+	if p := a.playing; p != nil {
+		p.Stand(a.hold == Exclusive || a.hold == Shared && !mixes(p))
 	}
 }
 
 func mixes(p Producer) bool {
 	m, ok := p.(AnnouncementMixer)
 	return ok && m.MixAnnouncements()
-}
-
-func (a *Arbiter) top() Producer {
-	if len(a.stack) == 0 {
-		return nil
-	}
-	return a.stack[len(a.stack)-1]
-}
-
-func (a *Arbiter) drop(p Producer) {
-	for i, have := range a.stack {
-		if have == p {
-			a.stack = append(a.stack[:i], a.stack[i+1:]...)
-			return
-		}
-	}
 }
 
 func kind(p Producer) string {

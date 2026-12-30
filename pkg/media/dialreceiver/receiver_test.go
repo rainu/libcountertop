@@ -62,11 +62,19 @@ func TestTheLoungeKeepsItsScreensInTheDialSection(t *testing.T) {
 	if got.Device != "d0" || got.OnDemand || len(got.Skip) != 1 || got.Skip[0] != "intro" {
 		t.Errorf("settings %+v", got)
 	}
-	if err := p.SaveScreens("d1", "m1", "v1", "t1"); err != nil {
+	err := p.SaveScreens("d1",
+		schema.LoungeScreen{ID: "m1", Secret: "ms"},
+		schema.LoungeScreen{ID: "v1", Secret: "vs"},
+		schema.LoungeScreen{ID: "t1", Secret: "ts"})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if dial.v.Device != "d1" || dial.v.Music != "m1" || dial.v.Video != "v1" || dial.v.TV != "t1" {
+	if dial.v.Device != "d1" || dial.v.Music != "m1" || dial.v.Video != "v1" || dial.v.TV != "t1" ||
+		dial.v.MusicSecret != "ms" || dial.v.VideoSecret != "vs" || dial.v.TVSecret != "ts" {
 		t.Errorf("saved %+v", dial.v)
+	}
+	if got := p.Settings().YouTube.TV; got.ID != "t1" || got.Secret != "ts" {
+		t.Errorf("read back %+v", got)
 	}
 	if cast.v.Receiver {
 		t.Error("touched the cast section")

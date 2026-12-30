@@ -52,3 +52,26 @@ func PresencePage[K any](
 		}
 	}}
 }
+
+func PresenceDockPage[K any](
+	table func() *setting.Table[K],
+	read func() K,
+	save func(string, string) error,
+) *shell.Page {
+	return &shell.Page{Title: say.T("display.presence"), Build: func() ([]menu.Row, []func(int)) {
+		c := read()
+		dock := table().MustRow("dock")
+		return []menu.Row{{Label: dock.Title(), Kind: menu.Toggle, On: dock.On(&c)}},
+			[]func(int){func(int) {
+				if err := save("dock", setting.OnOff(!dock.On(&c))); err != nil {
+					slog.Error(
+						"the presence setting could not be saved",
+						"setting",
+						"dock",
+						"err",
+						err,
+					)
+				}
+			}}
+	}}
+}

@@ -24,6 +24,7 @@ import (
 
 	"github.com/ygelfand/libcountertop/pkg/assistant/timer"
 	"github.com/ygelfand/libcountertop/pkg/display/appearance"
+	"github.com/ygelfand/libcountertop/pkg/display/apps"
 	"github.com/ygelfand/libcountertop/pkg/display/assistant"
 	"github.com/ygelfand/libcountertop/pkg/display/dashboard"
 	"github.com/ygelfand/libcountertop/pkg/display/drawer"
@@ -55,7 +56,6 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 	"github.com/ygelfand/libcountertop/pkg/settings/storage"
 	"github.com/ygelfand/libcountertop/pkg/tessera/firmwareview"
-	tesseraview "github.com/ygelfand/libcountertop/pkg/tessera/widgets"
 )
 
 //go:embed esphome.svg
@@ -157,6 +157,7 @@ type Options struct {
 	Settings   func() Settings
 	UI         *widgets.UI
 	Weather    storage.Section[schema.Weather]
+	Media      storage.Section[schema.Media]
 
 	Brand        func() theme.Theme
 	Logo         func() image.Image
@@ -184,7 +185,6 @@ type Options struct {
 	Adopted   func() bool
 	Saver     homeview.SaverMode
 	Visuals   homeview.Visuals
-	Tessera   *tesseraview.View
 	Firmware  *firmwareview.View
 	Lovelace  *lovelaceview.Feature
 	Forecast  Weather
@@ -202,7 +202,10 @@ type Options struct {
 	YouTubeTVPage    func() shell.View
 	Player           playerview.Player
 	PlayerPage       func() shell.View
+	Music            func()
 	BluetoothSources func() shell.View
+	Caster           playerview.Caster
+	Channels         playerview.Channels
 	Lyrics           playerview.Lyrics
 	Volume           Volume
 	Streams          []schema.Stream
@@ -295,8 +298,18 @@ func New(o Options) *App {
 		Loud:             func() { o.Volume.Show(schema.StreamMedia) },
 		Muted:            func() bool { return o.Volume.Muted(schema.StreamMedia) },
 		BluetoothSources: o.BluetoothSources,
+		Caster:           o.Caster,
+		Channels:         o.Channels,
 		Mini:             func() bool { return o.Settings().Media.Mini },
-		VideoLayers:      o.VideoLayers,
+		PictureSize:      func() int { return o.Settings().Media.PictureSize },
+		PicturePlace:     func() *schema.PicturePlace { return o.Settings().Media.PicturePlace },
+		PicturePlaced: func(p schema.PicturePlace) {
+			if err := schema.NewMediaWriter(o.Media).PicturePlace(p); err != nil {
+				slog.Warn("screens: saving where the small video window is", "error", err)
+			}
+		},
+		Music:       o.Music,
+		VideoLayers: o.VideoLayers,
 	})
 	a.home = homeview.New(homeview.Dependencies{
 		Engine:          o.Home,
@@ -314,7 +327,7 @@ func New(o Options) *App {
 		YouTubeTV:       o.YouTubeTVPage,
 		Shell:           o.Shell,
 		Logo:            esphomeLogo,
-		Marks:           settings.ModeMarks{Tessera: tesseraview.Mark, Native: a.logo},
+		Marks:           settings.ModeMarks{Tessera: firmwareview.Mark, Native: a.logo},
 		Saver:           o.Saver,
 		Standby:         standby(o.Firmware),
 		Visuals:         o.Visuals,
@@ -322,13 +335,12 @@ func New(o Options) *App {
 		Reload:          lovelaceReload(o.Lovelace),
 		UI:              o.UI,
 	})
-	if o.Tessera != nil {
-		a.home.Listen(o.Tessera)
-	}
 	return a
 }
 
 func (a *App) Name() string { return "gui" }
+
+func (a *App) CastApp() apps.App { return a.player.CastApp() }
 
 func (a *App) Gate(w *gogui.Window) gogui.View { return a.home.Gate(w) }
 
@@ -570,6 +582,7 @@ func (a *App) Run(ctx context.Context) error {
 		{Priority: priorityNotice, Build: a.timer, Covers: a.timerCovers},
 		{Priority: priorityNotice + 1, Build: a.assistantPanel, Covered: a.o.Stage.Unstage},
 		{Priority: playerview.PriorityMini, Build: a.player.Mini},
+		{Priority: playerview.PrioritySmall, Build: a.player.Small},
 		{Priority: priorityMarks, Build: a.privacyMarks},
 		{Priority: priorityTouches, Build: a.touchMarks},
 		{Priority: widgets.UpgradePriority, Build: a.upgradeCard, Covers: a.upgradeCovers},

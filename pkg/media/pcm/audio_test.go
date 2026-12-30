@@ -312,3 +312,5 @@ func TestNativeAudioStallFailsWithoutRetry(t *testing.T) {
 		t.Fatalf("unexpected retries: %d", requests.Load())
 	}
 }
+
+func (testArb) Paused(Producer, bool) {}

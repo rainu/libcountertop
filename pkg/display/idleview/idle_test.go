@@ -283,8 +283,12 @@ func TestRestorePutsEveryEntityBack(t *testing.T) {
 			if e.OnPress == nil {
 				t.Errorf("%v does nothing when pressed", e)
 			}
+		case *esphome.Switch:
+			if e.OnCommand == nil {
+				t.Errorf("%v takes no command", e)
+			}
 		default:
-			t.Errorf("%v is neither a select, a number nor a button", e)
+			t.Errorf("%v is not a select, a number, a button or a switch", e)
 		}
 	}
 }

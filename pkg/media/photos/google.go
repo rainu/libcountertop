@@ -377,7 +377,7 @@ func parseGoogleData(data []json.RawMessage) ([]googlePhoto, string, string) {
 		}
 		p := googlePhoto{ID: pid, URL: url}
 		if json.Unmarshal(e[2], &stamp) == nil && stamp > 0 {
-			p.Taken = time.UnixMilli(int64(stamp)).UTC().Format(time.RFC3339)
+			p.Taken = time.UnixMilli(int64(stamp)).Format(time.RFC3339)
 		}
 		out = append(out, p)
 	}

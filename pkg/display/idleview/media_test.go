@@ -14,12 +14,16 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 )
 
-type saverSource struct{ items []photos.Picture }
+type saverSource struct {
+	items     []photos.Picture
+	available bool
+}
 
 func (s *saverSource) Next() (photos.Picture, bool) {
 	if len(s.items) == 0 {
 		return photos.Picture{}, false
 	}
+	s.available = true
 	p := s.items[0]
 	s.items = s.items[1:]
 	return p, true
@@ -184,3 +188,5 @@ func TestSaverPausedVideoDoesNotAdvanceAndCloseStopsIt(t *testing.T) {
 		t.Fatal("Close left decoder running")
 	}
 }
+
+func (s *saverSource) Empty() bool { return len(s.items) == 0 && !s.available }

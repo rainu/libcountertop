@@ -121,6 +121,14 @@ func Status(request int, s ReceiverStatus) string {
 	})
 }
 
+func ParseStatus(p string) (ReceiverStatus, error) {
+	var e statusEnvelope
+	if err := json.Unmarshal([]byte(p), &e); err != nil {
+		return ReceiverStatus{}, fmt.Errorf("cast: reading a receiver status: %w", err)
+	}
+	return e.Status, nil
+}
+
 func Pong() string { return payload(Header{Type: TypePong}) }
 
 func Ping() string { return payload(Header{Type: TypePing}) }

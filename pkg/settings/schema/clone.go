@@ -20,6 +20,24 @@ func (c Camera) Clone() Camera {
 	return c
 }
 
+func (t TV) Clone() TV {
+	t.Favorites = slices.Clone(t.Favorites)
+	return t
+}
+
+func (c Calendar) Clone() Calendar {
+	c.Colors = maps.Clone(c.Colors)
+	return c
+}
+
+func (m Media) Clone() Media {
+	if m.PicturePlace != nil {
+		place := *m.PicturePlace
+		m.PicturePlace = &place
+	}
+	return m
+}
+
 func (h Home) Clone() Home {
 	h.Control = maps.Clone(h.Control)
 	h.Group = maps.Clone(h.Group)

@@ -30,6 +30,7 @@ const (
 	disconnectedAfter = 3 * time.Second
 	failedAfter       = 5 * time.Second
 	keepalive         = time.Second
+	stunWait          = 2 * time.Second
 	opusType          = 111
 	h264Type          = 102
 	videoClock        = 90000
@@ -181,19 +182,26 @@ func settings(control ...bool) webrtc.SettingEngine {
 	se.SetICEMulticastDNSMode(ice.MulticastDNSModeDisabled)
 	se.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4})
 	se.SetICETimeouts(disconnectedAfter, failedAfter, keepalive)
+	se.SetSTUNGatherTimeout(stunWait)
 	return se
 }
 
-func New(m Media, report func(webrtc.PeerConnectionState)) (*Link, error) {
-	return NewWithStreamID(m, report, "countertop")
+// New makes a link that also offers the public address the stun servers see, when any are given.
+func New(
+	m Media,
+	report func(webrtc.PeerConnectionState),
+	stun ...string,
+) (*Link, error) {
+	return NewWithStreamID(m, report, "countertop", stun...)
 }
 
 func NewWithStreamID(
 	m Media,
 	report func(webrtc.PeerConnectionState),
 	streamID string,
+	stun ...string,
 ) (*Link, error) {
-	return newLink(m, report, streamID, true)
+	return newLink(m, report, streamID, true, stun...)
 }
 
 // NewAudioOnly negotiates a thin audio peer without a data channel. Control is
@@ -207,12 +215,17 @@ func newLink(
 	report func(webrtc.PeerConnectionState),
 	streamID string,
 	data bool,
+	stun ...string,
 ) (*Link, error) {
 	built, err := api(m.Control != nil)
 	if err != nil {
 		return nil, err
 	}
-	pc, err := built.NewPeerConnection(webrtc.Configuration{})
+	var cfg webrtc.Configuration
+	if len(stun) > 0 {
+		cfg.ICEServers = []webrtc.ICEServer{{URLs: stun}}
+	}
+	pc, err := built.NewPeerConnection(cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -505,6 +518,14 @@ func hear(t *webrtc.TrackRemote, count *counters, play func([]int16)) {
 		hearG711(t, count, play, alaw)
 	default:
 		hearOpus(t, count, play)
+	}
+}
+
+func drain(t *webrtc.TrackRemote) {
+	for {
+		if _, _, err := t.ReadRTP(); err != nil {
+			return
+		}
 	}
 }
 

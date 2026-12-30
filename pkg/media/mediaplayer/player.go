@@ -33,7 +33,6 @@ type Options[P Speaker] struct {
 	Media          pcm.Sink
 	Sound          *sound.Driver[P]
 	Rate, Channels int
-	DuckDB         func() float64
 	Volume         Volume
 	Changed        func()
 	Device         uint32
@@ -41,6 +40,7 @@ type Options[P Speaker] struct {
 
 type Player[P Speaker] struct {
 	Begun hook.Hook[nowplaying.Source]
+	Shown hook.Hook[nowplaying.Now]
 
 	mp     *esphome.MediaPlayer
 	title  *esphome.TextSensor
@@ -50,7 +50,8 @@ type Player[P Speaker] struct {
 	volume Volume
 	notify func()
 
-	speaking atomic.Bool
+	speaking  atomic.Bool
+	announced atomic.Pointer[sound.Claim]
 
 	owner *ownership.Owner[nowplaying.Source]
 	queue *queue[P]
@@ -112,12 +113,7 @@ func New[P Speaker](o Options[P]) *Player[P] {
 		sound:  o.Sound,
 		volume: o.Volume,
 		notify: o.Changed,
-		owner: ownership.New(func(s nowplaying.Source) uint8 {
-			if s == nil {
-				return uint8(nowplaying.FromQueue)
-			}
-			return uint8(s.Kind())
-		}),
+		owner:  ownership.New(playbackOf),
 	}
 	p.queue = &queue[P]{p: p}
 	p.mp.OnCommand = func(c esphome.MediaCommand) { p.Command(c) }
@@ -127,7 +123,7 @@ func New[P Speaker](o Options[P]) *Player[P] {
 		Rate:        o.Rate,
 		Channels:    o.Channels,
 		Changed:     p.Changed,
-		DuckDB:      o.DuckDB,
+		Began:       func() { p.Began(p.queue) },
 		Arbitration: o.Sound.Backgrounds(),
 	})
 	p.mp.SetState(esphome.MediaPlayerIdle)
@@ -192,7 +188,6 @@ func (p *Player[P]) play(url string, announcement bool) string {
 		p.announce(url)
 		return ""
 	}
-	p.Began(p.queue)
 	return p.stream.PlayRequest(url)
 }
 
@@ -207,12 +202,14 @@ func (p *Player[P]) announce(url string) {
 		spk.PlayVoice(make([]int16, upsample.VoiceRate*pcm.Tail/1000))
 		return nil
 	})
+	p.announced.Store(claim)
 
 	safe.Go("announce", func() {
 		<-claim.Done()
+		p.announced.CompareAndSwap(claim, nil)
 		p.Sounding(false)
 
-		if err := claim.Err(); err != nil {
+		if err := claim.Err(); err != nil && !claim.Stopped() {
 			slog.Error("playing the announcement failed")
 		}
 	})
@@ -240,6 +237,7 @@ func (p *Player[P]) Changed() {
 	if p.notify != nil {
 		p.notify()
 	}
+	p.Shown.Emit(now)
 }
 
 func (p *Player[P]) state() esphome.MediaPlayerState {
@@ -256,14 +254,18 @@ func (p *Player[P]) state() esphome.MediaPlayerState {
 }
 
 func (p *Player[P]) Began(s nowplaying.Source) {
-	replaced, fresh, displaced := p.owner.Begin(s)
+	displaced, fresh := p.owner.Begin(s)
+	for _, d := range displaced {
+		d.Stop()
+	}
 	p.Changed()
-	if fresh {
+	if fresh && p.presents(s) {
 		p.Begun.Emit(s)
 	}
-	if displaced {
-		replaced.Stop()
-	}
+}
+
+func (p *Player[P]) presents(s nowplaying.Source) bool {
+	return s != nowplaying.Source(p.queue) || len(p.stream.Noise()) == 0
 }
 
 func (p *Player[P]) Present(s nowplaying.Source) { p.Begun.Emit(s) }
@@ -362,6 +364,7 @@ func (p *Player[P]) Unpause() {
 }
 
 func (p *Player[P]) Stop() {
+	p.sound.Cancel(p.announced.Swap(nil))
 	p.stream.Stop()
 	if s := p.external(); s != nil {
 		s.Stop()
@@ -370,6 +373,15 @@ func (p *Player[P]) Stop() {
 }
 
 func (p *Player[P]) source() nowplaying.Source { s, _ := p.owner.Get(); return s }
+
+type partOfPlayback interface{ Playback() any }
+
+func playbackOf(s nowplaying.Source) any {
+	if p, ok := s.(partOfPlayback); ok {
+		return p.Playback()
+	}
+	return s
+}
 
 func show(t *esphome.TextSensor, v string) {
 	if t.Get() != v {

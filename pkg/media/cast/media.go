@@ -165,6 +165,14 @@ func MediaStatusPayload(request int, s ...MediaStatus) string {
 	})
 }
 
+func ParseMediaStatus(p string) ([]MediaStatus, error) {
+	var e mediaStatusEnvelope
+	if err := json.Unmarshal([]byte(p), &e); err != nil {
+		return nil, fmt.Errorf("cast: reading a media status: %w", err)
+	}
+	return e.Status, nil
+}
+
 type LoadRequest struct {
 	Header
 

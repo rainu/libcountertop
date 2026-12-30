@@ -109,6 +109,33 @@ func (a *API) press(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (a *API) logLevel(w http.ResponseWriter, r *http.Request) {
+	if a.o.Logging == nil {
+		http.NotFound(w, r)
+		return
+	}
+	reply(w, map[string]string{"level": a.o.Logging.LevelName()})
+}
+
+func (a *API) setLogLevel(w http.ResponseWriter, r *http.Request) {
+	if a.o.Logging == nil {
+		http.NotFound(w, r)
+		return
+	}
+	var body struct {
+		Level string `json:"level"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, bodyMost)).Decode(&body); err != nil {
+		http.Error(w, "send level", http.StatusBadRequest)
+		return
+	}
+	if err := a.o.Logging.SetLevelName(body.Level); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	reply(w, map[string]string{"level": a.o.Logging.LevelName()})
+}
+
 func (a *API) logs(w http.ResponseWriter, r *http.Request) {
 	if a.o.LogTag == "" {
 		http.NotFound(w, r)

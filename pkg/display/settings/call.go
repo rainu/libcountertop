@@ -10,6 +10,7 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/display/menu"
 	"github.com/ygelfand/libcountertop/pkg/display/shell"
 	ha "github.com/ygelfand/libcountertop/pkg/homeassistant"
+	"github.com/ygelfand/libcountertop/pkg/media/call/ksintercom"
 	"github.com/ygelfand/libcountertop/pkg/network/peer"
 	"github.com/ygelfand/libcountertop/pkg/runtime/safe"
 	"github.com/ygelfand/libcountertop/pkg/say"
@@ -28,6 +29,8 @@ type CallController interface {
 	ToggleAnswerPeer(string)
 	ToggleAnswerUser(string)
 	SetAnswerAPI(bool)
+	SetKiosks(bool)
+	SetKioskKey(string)
 	SetRing(config.Chime)
 	SetVideoRing(config.Chime)
 	SetRingback(config.Chime)
@@ -49,6 +52,7 @@ type CallDependencies struct {
 	Shell      *shell.Shell
 	Controller CallController
 	Peers      func() []peer.Peer
+	Kiosks     func() []ksintercom.Kiosk
 	Home       Directory
 }
 
@@ -166,6 +170,43 @@ func (p *CallPages) Calls() *shell.Page {
 				},
 			)
 			acts = append(acts, p.open(func() shell.View { return p.CallStream() }))
+			rows = append(rows, menu.Row{
+				Label: say.T("call.kiosk"),
+				Hint:  say.T("call.kiosk.hint"),
+				Kind:  menu.Chevron,
+			})
+			acts = append(acts, p.open(func() shell.View { return p.CallKiosks() }))
+			return rows, acts
+		},
+	}
+}
+
+func (p *CallPages) CallKiosks() *shell.Page {
+	return &shell.Page{
+		Title: say.T("call.kiosk"),
+		Build: func() ([]menu.Row, []func(int)) {
+			c := p.options.Settings.Read()
+			rows := []menu.Row{
+				{Label: say.T("call.setting.kiosks"), Kind: menu.Toggle, On: c.Kiosks},
+				{
+					Label: say.T("call.setting.kiosk_key"),
+					Kind:  menu.Password,
+					Value: c.KioskKey,
+					Save:  p.options.Controller.SetKioskKey,
+				},
+			}
+			acts := []func(int){func(int) { p.options.Controller.SetKiosks(!c.Kiosks) }, nil}
+			if !c.Kiosks {
+				return rows, acts
+			}
+			kiosks := p.options.Kiosks()
+			if len(kiosks) == 0 {
+				return append(rows, menu.Row{Label: say.T("call.kiosk.empty")}), append(acts, nil)
+			}
+			for _, k := range kiosks {
+				rows = append(rows, menu.Row{Label: k.Name, Hint: k.Addr, Value: k.Status.Label()})
+				acts = append(acts, nil)
+			}
 			return rows, acts
 		},
 	}

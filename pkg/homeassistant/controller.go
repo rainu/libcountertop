@@ -28,6 +28,15 @@ const (
 	syncWait  = 30 * time.Second
 )
 
+// Home Assistant logs an error for each action it does not allow.
+var recheckAfter = [...]time.Duration{
+	10 * time.Second,
+	30 * time.Second,
+	time.Minute,
+	2 * time.Minute,
+	5 * time.Minute,
+}
+
 type sender interface {
 	Send(proto.Message) error
 }
@@ -228,13 +237,13 @@ func (h *Controller) reprobe(conn sender) {
 	if l.stop != nil {
 		l.stop()
 	}
-	ctx, stop := context.WithTimeout(h.ctx, probeWait)
+	ctx, stop := context.WithCancel(h.ctx)
 	l.stop = stop
 	h.workers.Go(func() {
 		defer stop()
 		select {
 		case <-ready:
-			h.probe(ctx, conn)
+			h.check(ctx, conn)
 		case <-ctx.Done():
 		}
 	})
@@ -246,9 +255,49 @@ func (h *Controller) reprobe(conn sender) {
 	close(ready)
 }
 
-func (h *Controller) probe(ctx context.Context, conn sender) {
+func (h *Controller) check(ctx context.Context, conn sender) {
+	for _, wait := range recheckAfter {
+		if h.probe(ctx, conn) {
+			return
+		}
+		select {
+		case <-time.After(wait):
+		case <-ctx.Done():
+			return
+		}
+	}
+	h.probe(ctx, conn)
+}
+
+// Allowed is whether Home Assistant takes this device's actions, asking again after a refusal.
+func (h *Controller) Allowed(ctx context.Context) bool {
+	if h.Access() != Refused {
+		return true
+	}
+	settled := make(chan struct{}, 1)
+	defer h.Linked.Listen(func(struct{}) {
+		select {
+		case settled <- struct{}{}:
+		default:
+		}
+	})()
+	h.Probe()
+	for h.Access() == Unknown {
+		select {
+		case <-settled:
+		case <-ctx.Done():
+			return false
+		}
+	}
+	return h.Access() == Allowed
+}
+
+// probe asks once and reports whether that settled it.
+func (h *Controller) probe(ctx context.Context, conn sender) bool {
+	asking, cancel := context.WithTimeout(ctx, probeWait)
+	defer cancel()
 	raw, err := h.send(
-		ctx,
+		asking,
 		[]sender{conn},
 		request(Ping, pingData(), nil, pingReply),
 	)
@@ -264,7 +313,9 @@ func (h *Controller) probe(ctx context.Context, conn sender) {
 			"Home Assistant does not answer actions from this device; enable them in the ESPHome integration's options",
 		)
 		h.settle(conn, Refused, IntegrationUnknown, 0)
+		return false
 	}
+	return true
 }
 
 func (h *Controller) Integration() Integration {

@@ -1,10 +1,12 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image/color"
 	"log/slog"
 	"net/url"
 	"path/filepath"
@@ -17,6 +19,7 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/hook"
 	"github.com/ygelfand/libcountertop/pkg/runtime/safe"
 	"github.com/ygelfand/libcountertop/pkg/runtime/service"
+	tz "github.com/ygelfand/libcountertop/pkg/timezone"
 )
 
 const (
@@ -35,7 +38,9 @@ type HostOptions struct {
 	Nameservers func() []string
 	Network     func(context.Context) bool
 	Screen      func() (width, height int)
+	WatchZone   func(changed func()) func()
 	Tuning      *Tuning
+	Driver      Driver
 }
 
 type Host struct {
@@ -60,10 +65,23 @@ type Page struct {
 	Events hook.Hook[Event]
 
 	in      *instance
+	name    string
 	target  string
+	tabs    []string
 	session string
 	done    chan struct{}
 	ended   sync.Once
+}
+
+type PageInfo struct {
+	URL   string
+	Title string
+}
+
+type Hidable struct {
+	*Page
+	management        string
+	managementSession string
 }
 
 type Event struct {
@@ -72,7 +90,8 @@ type Event struct {
 }
 
 type instance struct {
-	conn *conn
+	conn    *conn
+	opening sync.Mutex
 
 	mu      sync.Mutex
 	startup []string
@@ -95,15 +114,52 @@ func (h *Host) Run(ctx context.Context) error {
 }
 
 func (h *Host) Open(ctx context.Context, name string) (*Page, error) {
-	in, err := h.wait(ctx)
+	in, token, err := h.begin(ctx, name)
 	if err != nil {
 		return nil, err
+	}
+	return in.open(ctx, name, token)
+}
+
+func (h *Host) OpenHidable(
+	ctx context.Context,
+	name string,
+	background color.Color,
+) (*Hidable, error) {
+	in, token, err := h.begin(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	return in.openHidable(ctx, name, token, background)
+}
+
+func (h *Host) Pages() []*Page {
+	h.mu.Lock()
+	in := h.up
+	h.mu.Unlock()
+	if in == nil {
+		return nil
+	}
+	in.mu.Lock()
+	pages := make([]*Page, 0, len(in.pages))
+	for _, p := range in.pages {
+		pages = append(pages, p)
+	}
+	in.mu.Unlock()
+	slices.SortFunc(pages, func(a, b *Page) int { return strings.Compare(a.session, b.session) })
+	return pages
+}
+
+func (h *Host) begin(ctx context.Context, name string) (*instance, string, error) {
+	in, err := h.wait(ctx)
+	if err != nil {
+		return nil, "", err
 	}
 	h.mu.Lock()
 	h.count++
 	token := fmt.Sprintf("%s%s-%d", pagePrefix, name, h.count)
 	h.mu.Unlock()
-	return in.open(ctx, token)
+	return in, token, nil
 }
 
 func (h *Host) Installation() Installation {
@@ -193,6 +249,7 @@ func (h *Host) run(ctx context.Context) error {
 			Display:     socket,
 			Args:        args,
 			Nameservers: h.o.Nameservers,
+			Driver:      h.o.Driver,
 		})
 		if ctx.Err() == nil {
 			slog.Warn("the cast engine stopped", "err", err)
@@ -227,6 +284,9 @@ func (h *Host) run(ctx context.Context) error {
 		h.mu.Unlock()
 		in.down()
 	}()
+	if h.o.WatchZone != nil {
+		defer h.o.WatchZone(in.zone)()
+	}
 	slog.Info("the cast engine is ready")
 
 	err = <-readErr
@@ -262,15 +322,63 @@ type target struct {
 	ID     string `json:"targetId"`
 	Type   string `json:"type"`
 	URL    string `json:"url"`
+	Title  string `json:"title"`
 	Opener string `json:"openerId"`
 }
 
-func (in *instance) open(ctx context.Context, token string) (*Page, error) {
+func (in *instance) open(ctx context.Context, name, token string) (*Page, error) {
+	in.opening.Lock()
+	defer in.opening.Unlock()
+	first, window, err := in.newWindow(ctx, token, blank(token))
+	if err != nil {
+		return nil, err
+	}
+	return in.page(ctx, name, window, first, first)
+}
+
+func (in *instance) openHidable(
+	ctx context.Context,
+	name, token string,
+	background color.Color,
+) (*Hidable, error) {
+	in.opening.Lock()
+	defer in.opening.Unlock()
+	management, window, err := in.newWindow(ctx, token, painted(token, background))
+	if err != nil {
+		return nil, err
+	}
+	id, err := in.tab(ctx, management, painted("", background))
+	if err != nil {
+		in.closeTarget(management)
+		return nil, err
+	}
+	p, err := in.page(ctx, name, window, id, management, id)
+	if err != nil {
+		return nil, err
+	}
+	managementSession, err := in.attach(ctx, management)
+	if err != nil {
+		_ = p.Close()
+		return nil, err
+	}
+	h := &Hidable{Page: p, management: management, managementSession: managementSession}
+	if err := h.Show(); err != nil {
+		_ = p.Close()
+		return nil, err
+	}
+	return h, nil
+}
+
+func (in *instance) newWindow(
+	ctx context.Context,
+	token string,
+	document string,
+) (string, *compositor.Window, error) {
 	found := make(chan *compositor.Window, 1)
 	in.mu.Lock()
 	if in.gone {
 		in.mu.Unlock()
-		return nil, errors.New("engine: the cast engine stopped")
+		return "", nil, errors.New("engine: the cast engine stopped")
 	}
 	in.waiting[token] = found
 	in.mu.Unlock()
@@ -280,59 +388,143 @@ func (in *instance) open(ctx context.Context, token string) (*Page, error) {
 		in.mu.Unlock()
 	}()
 
-	raw, err := in.conn.request(ctx, "", "Target.createTarget", map[string]any{
-		"url":       blank(token),
-		"newWindow": true,
-	})
+	id, err := in.create(ctx, map[string]any{"url": document, "newWindow": true})
 	if err != nil {
+		return "", nil, err
+	}
+	limit := time.NewTimer(windowLimit)
+	defer limit.Stop()
+	select {
+	case window := <-found:
+		return id, window, nil
+	case <-limit.C:
+		in.closeTarget(id)
+		return "", nil, fmt.Errorf("engine: no window for %s", token)
+	case <-ctx.Done():
+		in.closeTarget(id)
+		return "", nil, ctx.Err()
+	}
+}
+
+func (in *instance) page(
+	ctx context.Context,
+	name string,
+	window *compositor.Window,
+	target string,
+	tabs ...string,
+) (*Page, error) {
+	session, err := in.attach(ctx, target)
+	if err != nil {
+		for _, tab := range tabs {
+			in.closeTarget(tab)
+		}
 		return nil, err
+	}
+	p := &Page{
+		Window:  window,
+		in:      in,
+		name:    name,
+		target:  target,
+		tabs:    tabs,
+		session: session,
+		done:    make(chan struct{}),
+	}
+	in.mu.Lock()
+	in.pages[session] = p
+	startup := in.startup
+	in.startup = nil
+	in.mu.Unlock()
+	p.zone()
+	for _, id := range startup {
+		in.closeTarget(id)
+	}
+	return p, nil
+}
+
+func (in *instance) create(ctx context.Context, params map[string]any) (string, error) {
+	raw, err := in.conn.request(ctx, "", "Target.createTarget", params)
+	if err != nil {
+		return "", err
 	}
 	var created struct {
 		ID string `json:"targetId"`
 	}
 	if err := json.Unmarshal(raw, &created); err != nil {
-		return nil, fmt.Errorf("engine: devtools: %w", err)
+		return "", fmt.Errorf("engine: devtools: %w", err)
 	}
-	p := &Page{in: in, target: created.ID, done: make(chan struct{})}
-	raw, err = in.conn.request(ctx, "", "Target.attachToTarget", map[string]any{
-		"targetId": created.ID,
-		"flatten":  true,
-	})
+	return created.ID, nil
+}
+
+func (in *instance) tab(ctx context.Context, management string, document string) (string, error) {
+	if _, err := in.conn.request(
+		ctx,
+		"",
+		"Target.activateTarget",
+		map[string]any{"targetId": management},
+	); err != nil {
+		return "", err
+	}
+	id, err := in.create(ctx, map[string]any{"url": document, "background": true})
+	if err != nil {
+		return "", err
+	}
+	want, err := in.window(ctx, management)
 	if err == nil {
-		var attached struct {
-			ID string `json:"sessionId"`
+		var got int
+		got, err = in.window(ctx, id)
+		if err == nil && got != want {
+			err = fmt.Errorf(
+				"engine: the page opened in window %d, its management tab is in %d",
+				got,
+				want,
+			)
 		}
-		err = json.Unmarshal(raw, &attached)
-		p.session = attached.ID
 	}
 	if err != nil {
-		_ = p.Close()
-		return nil, fmt.Errorf("engine: devtools: %w", err)
+		in.closeTarget(id)
+		return "", err
 	}
-	in.mu.Lock()
-	in.pages[p.session] = p
-	in.mu.Unlock()
+	return id, nil
+}
 
-	limit := time.NewTimer(windowLimit)
-	defer limit.Stop()
-	select {
-	case p.Window = <-found:
-	case <-limit.C:
-		_ = p.Close()
-		return nil, fmt.Errorf("engine: no window for %s", token)
-	case <-ctx.Done():
-		_ = p.Close()
-		return nil, ctx.Err()
+func (in *instance) attach(ctx context.Context, target string) (string, error) {
+	raw, err := in.conn.request(ctx, "", "Target.attachToTarget", map[string]any{
+		"targetId": target,
+		"flatten":  true,
+	})
+	if err != nil {
+		return "", fmt.Errorf("engine: devtools: %w", err)
 	}
+	var attached struct {
+		ID string `json:"sessionId"`
+	}
+	if err := json.Unmarshal(raw, &attached); err != nil {
+		return "", fmt.Errorf("engine: devtools: %w", err)
+	}
+	return attached.ID, nil
+}
 
-	in.mu.Lock()
-	startup := in.startup
-	in.startup = nil
-	in.mu.Unlock()
-	for _, id := range startup {
-		_ = in.conn.call("", "Target.closeTarget", map[string]any{"targetId": id})
+func (in *instance) window(ctx context.Context, target string) (int, error) {
+	raw, err := in.conn.request(
+		ctx,
+		"",
+		"Browser.getWindowForTarget",
+		map[string]any{"targetId": target},
+	)
+	if err != nil {
+		return 0, err
 	}
-	return p, nil
+	var got struct {
+		ID int `json:"windowId"`
+	}
+	if err := json.Unmarshal(raw, &got); err != nil {
+		return 0, fmt.Errorf("engine: devtools: %w", err)
+	}
+	return got.ID, nil
+}
+
+func (in *instance) closeTarget(id string) {
+	_ = in.conn.call("", "Target.closeTarget", map[string]any{"targetId": id})
 }
 
 func (in *instance) opened(w *compositor.Window) {
@@ -392,6 +584,16 @@ func (in *instance) event(session, method string, params json.RawMessage) {
 		if json.Unmarshal(params, &e) == nil {
 			in.endTarget(e.ID)
 		}
+	case "Target.targetCrashed":
+		var e struct {
+			ID     string `json:"targetId"`
+			Status string `json:"status"`
+			Code   int    `json:"errorCode"`
+		}
+		if json.Unmarshal(params, &e) == nil {
+			slog.Warn("a cast engine page's renderer died", "status", e.Status, "code", e.Code)
+			in.endTarget(e.ID)
+		}
 	case "Target.detachedFromTarget":
 		var e struct {
 			Session string `json:"sessionId"`
@@ -414,13 +616,14 @@ func (in *instance) endTarget(id string) {
 	in.mu.Lock()
 	var ended []*Page
 	for s, p := range in.pages {
-		if p.target == id {
+		if slices.Contains(p.tabs, id) {
 			ended = append(ended, p)
 			delete(in.pages, s)
 		}
 	}
 	in.mu.Unlock()
 	for _, p := range ended {
+		_ = p.Close()
 		p.end()
 	}
 }
@@ -440,12 +643,146 @@ func blank(title string) string {
 	return "data:text/html," + url.PathEscape("<title>"+title)
 }
 
+func painted(title string, background color.Color) string {
+	return "data:text/html," + url.PathEscape(
+		"<title>"+title+"</title><style>html{background:"+hex(background)+"}</style>",
+	)
+}
+
+func hex(c color.Color) string {
+	r, g, b, _ := c.RGBA()
+	return fmt.Sprintf("#%02x%02x%02x", r>>8, g>>8, b>>8)
+}
+
 func (p *Page) Call(method string, params any) error {
 	return p.in.conn.call(p.session, method, params)
 }
 
 func (p *Page) Request(ctx context.Context, method string, params any) (json.RawMessage, error) {
 	return p.in.conn.request(ctx, p.session, method, params)
+}
+
+func (p *Page) Name() string { return p.name }
+
+func (p *Page) Info(ctx context.Context) (PageInfo, error) {
+	raw, err := p.in.conn.request(
+		ctx,
+		"",
+		"Target.getTargetInfo",
+		map[string]any{"targetId": p.target},
+	)
+	if err != nil {
+		return PageInfo{}, err
+	}
+	var got struct {
+		Info target `json:"targetInfo"`
+	}
+	if err := json.Unmarshal(raw, &got); err != nil {
+		return PageInfo{}, fmt.Errorf("engine: devtools: %w", err)
+	}
+	return PageInfo{URL: got.Info.URL, Title: got.Info.Title}, nil
+}
+
+func (p *Page) MemoryDump(ctx context.Context) ([]json.RawMessage, error) {
+	var (
+		mu     sync.Mutex
+		events []json.RawMessage
+		once   sync.Once
+	)
+	complete := make(chan struct{})
+	stop := p.Events.Listen(func(e Event) {
+		switch e.Method {
+		case "Tracing.dataCollected":
+			var d struct {
+				Value []json.RawMessage `json:"value"`
+			}
+			if json.Unmarshal(e.Params, &d) == nil {
+				mu.Lock()
+				events = append(events, d.Value...)
+				mu.Unlock()
+			}
+		case "Tracing.tracingComplete":
+			once.Do(func() { close(complete) })
+		}
+	})
+	defer stop()
+
+	if _, err := p.Request(ctx, "Tracing.start", map[string]any{
+		"traceConfig": map[string]any{
+			"includedCategories": []string{"disabled-by-default-memory-infra"},
+			"excludedCategories": []string{"*"},
+			"memoryDumpConfig":   map[string]any{"triggers": []any{}},
+		},
+		"transferMode": "ReportEvents",
+	}); err != nil {
+		return nil, err
+	}
+	raw, err := p.Request(
+		ctx,
+		"Tracing.requestMemoryDump",
+		map[string]any{"levelOfDetail": "detailed"},
+	)
+	if _, ended := p.Request(ctx, "Tracing.end", nil); err == nil {
+		err = ended
+	}
+	if err != nil {
+		return nil, err
+	}
+	var dumped struct {
+		Success bool `json:"success"`
+	}
+	if err := json.Unmarshal(raw, &dumped); err != nil {
+		return nil, fmt.Errorf("engine: devtools: %w", err)
+	}
+	if !dumped.Success {
+		return nil, errors.New("engine: the memory dump failed")
+	}
+	select {
+	case <-complete:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	return events, nil
+}
+
+func (p *Page) Eval(ctx context.Context, expr string) (string, error) {
+	raw, err := p.Request(ctx, "Runtime.evaluate", map[string]any{
+		"expression":    expr,
+		"returnByValue": true,
+		"awaitPromise":  true,
+	})
+	if err != nil {
+		return "", err
+	}
+	var out struct {
+		Result struct {
+			Type        string          `json:"type"`
+			Value       json.RawMessage `json:"value"`
+			Description string          `json:"description"`
+		} `json:"result"`
+		Exception *struct {
+			Text      string `json:"text"`
+			Exception struct {
+				Description string `json:"description"`
+			} `json:"exception"`
+		} `json:"exceptionDetails"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return "", fmt.Errorf("engine: devtools: %w", err)
+	}
+	if e := out.Exception; e != nil {
+		return "", fmt.Errorf("the page threw: %s", cmp.Or(e.Exception.Description, e.Text))
+	}
+	var text string
+	if json.Unmarshal(out.Result.Value, &text) == nil {
+		return text, nil
+	}
+	if len(out.Result.Value) > 0 {
+		return string(out.Result.Value), nil
+	}
+	return cmp.Or(out.Result.Description, out.Result.Type), nil
 }
 
 func (p *Page) Navigate(address string) error {
@@ -460,8 +797,55 @@ func (p *Page) Emulate(width, height int) error {
 
 func (p *Page) Done() <-chan struct{} { return p.done }
 
+func (in *instance) zone() {
+	in.mu.Lock()
+	pages := make([]*Page, 0, len(in.pages))
+	for _, p := range in.pages {
+		pages = append(pages, p)
+	}
+	in.mu.Unlock()
+	for _, p := range pages {
+		p.zone()
+	}
+}
+
+func (p *Page) zone() {
+	name := tz.Name()
+	if _, ok := tz.Named(name); !ok {
+		return
+	}
+	if err := p.Call(
+		"Emulation.setTimezoneOverride",
+		map[string]any{"timezoneId": name},
+	); err != nil {
+		slog.Warn("the cast engine page kept its time zone", "zone", name, "err", err)
+	}
+}
+
+func (h *Hidable) Show() error { return h.activate(h.target) }
+
+func (h *Hidable) Hide(background color.Color) error {
+	if err := h.in.conn.call(h.managementSession, "Runtime.evaluate", map[string]any{
+		"expression": `document.documentElement.style.background = "` + hex(background) + `"`,
+	}); err != nil {
+		return err
+	}
+	return h.activate(h.management)
+}
+
+func (h *Hidable) activate(target string) error {
+	return h.in.conn.call("", "Target.activateTarget", map[string]any{"targetId": target})
+}
+
 func (p *Page) Close() error {
-	return p.in.conn.call("", "Target.closeTarget", map[string]any{"targetId": p.target})
+	var errs []error
+	for _, tab := range p.tabs {
+		errs = append(
+			errs,
+			p.in.conn.call("", "Target.closeTarget", map[string]any{"targetId": tab}),
+		)
+	}
+	return errors.Join(errs...)
 }
 
 func (p *Page) end() { p.ended.Do(func() { close(p.done) }) }

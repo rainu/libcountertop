@@ -328,9 +328,6 @@ func (f *face) name() string {
 	if f.st.Name != "" {
 		return f.st.Name
 	}
-	if f.st.Entity == "" {
-		return say.T("thermostat.app")
-	}
 	return f.st.Entity
 }
 

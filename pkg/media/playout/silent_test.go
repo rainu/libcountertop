@@ -53,7 +53,7 @@ func TestSilentQueueSpeedPreservesElapsedAudioAndResets(t *testing.T) {
 
 func TestSilentQueueDuckingDoesNotChangeClockOrPauseTail(t *testing.T) {
 	now := time.Unix(100, 0)
-	var q Queue = &silentQueue{now: func() time.Time { return now }}
+	q := &silentQueue{now: func() time.Time { return now }}
 	q.Play(make([]int16, 9600))
 	q.Duck(.25)
 	now = now.Add(25 * time.Millisecond)

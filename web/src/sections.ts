@@ -2,8 +2,10 @@ import {
   IconBell,
   IconCamera,
   IconHome,
+  IconLayoutGrid,
   IconMicrophone2,
   IconPlug,
+  IconPlugConnected,
   IconSettings,
   IconSun,
   IconVolume,
@@ -15,13 +17,28 @@ import type { Domain, Field } from "./api";
 export type Entry = { domain: string; field: Field };
 export type Service = "smb";
 export type Group = { title: string; entries: Entry[]; service?: Service };
-export type Section = { key: string; slug: string; title: string; icon: Icon; groups: Group[]; count: number };
+export type Section = {
+  key: string;
+  slug: string;
+  title: string;
+  note?: string;
+  // noteOnRestart keeps the note to while a restart is pending.
+  noteOnRestart?: boolean;
+  // tierKey and tier are the top-level heading the section sits under.
+  tierKey: string;
+  tier: string;
+  icon: Icon;
+  groups: Group[];
+  count: number;
+};
 
 const icons: Record<string, Icon> = {
   "settings.network": IconWorld,
   "settings.features": IconPlug,
+  "settings.connectivity": IconPlugConnected,
   "settings.display": IconSun,
   "home.title": IconHome,
+  "customdashboards.title": IconLayoutGrid,
   "settings.volume": IconVolume,
   "alerts.page": IconBell,
   "settings.camera": IconCamera,
@@ -47,6 +64,10 @@ export function sections(domains: Domain[], pages: string[] = []): Section[] {
         key: d.section_key,
         slug: slugOf(d.section_key),
         title: d.section,
+        note: d.section_note || undefined,
+        noteOnRestart: d.section_note_on_restart || undefined,
+        tierKey: d.tier_key ?? "settings.tier.general",
+        tier: d.tier ?? "Settings",
         icon: icons[d.section_key] ?? IconSettings,
         groups: [],
         count: 0,
@@ -55,7 +76,7 @@ export function sections(domains: Domain[], pages: string[] = []): Section[] {
       out.push(s);
     }
     for (const field of d.fields) {
-      const title = field.group || d.domain;
+      const title = field.group;
       let g = s.groups.find((x) => x.title === title);
       if (!g) {
         g = { title, entries: [] };
@@ -69,7 +90,7 @@ export function sections(domains: Domain[], pages: string[] = []): Section[] {
   if (services.length) {
     let connected = byKey.get("settings.features");
     if (!connected) {
-      connected = { key: "settings.features", slug: "features", title: "Connected services", icon: IconPlug, groups: [], count: 0 };
+      connected = { key: "settings.features", slug: "features", title: "Connected services", tierKey: "settings.tier.applications", tier: "Applications", icon: IconPlug, groups: [], count: 0 };
       out.push(connected);
     }
     for (const service of services) {
@@ -78,4 +99,20 @@ export function sections(domains: Domain[], pages: string[] = []): Section[] {
     }
   }
   return out.filter((s) => s.count > 0);
+}
+
+export type Tier = { key: string; label: string; sections: Section[] };
+
+// tiers gathers the sections under their top-level headings, in the order they come.
+export function tiers(all: Section[]): Tier[] {
+  const out: Tier[] = [];
+  for (const s of all) {
+    let t = out.find((x) => x.key === s.tierKey);
+    if (!t) {
+      t = { key: s.tierKey, label: s.tier, sections: [] };
+      out.push(t);
+    }
+    t.sections.push(s);
+  }
+  return out;
 }

@@ -2,20 +2,43 @@ package firmwareview
 
 import (
 	"bytes"
+	"image"
 	"testing"
+
+	backend "github.com/ygelfand/libcountertop/pkg/display/gogui"
+	"github.com/ygelfand/libcountertop/pkg/tessera/firmware"
 )
 
-func TestChangedRowsFindsTheBandThatDiffers(t *testing.T) {
-	const stride, rows = 8, 10
-	a := make([]byte, stride*rows)
-	b := bytes.Clone(a)
-	if top, bottom := changedRows(a, b, stride); top < bottom {
-		t.Errorf("identical frames changed rows %d..%d", top, bottom)
+func TestApplyShowsADrawingOnlyWhenItsPixelsChange(t *testing.T) {
+	const w, h = 6, 4
+	f := &feed{live: backend.NewLive("firmwareview-test")}
+	drawing := func(r image.Rectangle, pixel byte) *firmware.Drawing {
+		return &firmware.Drawing{
+			Width: w, Height: h,
+			Areas:  []image.Rectangle{r},
+			Pixels: bytes.Repeat([]byte{pixel}, r.Dx()*r.Dy()*2),
+		}
 	}
-	b[3*stride+1] = 1
-	b[6*stride+7] = 1
-	if top, bottom := changedRows(a, b, stride); top != 3 || bottom != 7 {
-		t.Errorf("changed rows %d..%d, want 3..7", top, bottom)
+	if !f.apply(drawing(image.Rect(0, 0, w, h), 0)) {
+		t.Error("the first picture was not shown")
+	}
+	part := image.Rect(1, 1, 3, 3)
+	if f.apply(drawing(part, 0)) {
+		t.Error("the same pixels drawn again were shown again")
+	}
+	if !f.apply(drawing(part, 7)) {
+		t.Error("changed pixels were not shown")
+	}
+	for y := range h {
+		for x := range w {
+			want := byte(0)
+			if image.Pt(x, y).In(part) {
+				want = 7
+			}
+			if got := f.kept[(y*w+x)*2]; got != want {
+				t.Errorf("kept pixel %d,%d is %d, want %d", x, y, got, want)
+			}
+		}
 	}
 }
 

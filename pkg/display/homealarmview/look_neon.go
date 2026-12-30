@@ -27,7 +27,7 @@ func neonLook(f *face) (gogui.View, skin) {
 
 	header := []gogui.View{
 		sk.label(f.stateName(), u*0.04, hex(0xff2e88), true),
-		sk.label(f.now.Format("Jan 2"), u*0.04, sk.muted, false),
+		sk.label(say.Date(f.now, say.ShortDate), u*0.04, sk.muted, false),
 	}
 	title := f.title()
 	tsize := f.fit(sk, title, leftW, u*0.2, true)

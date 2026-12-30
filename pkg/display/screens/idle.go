@@ -14,6 +14,7 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/display/ui"
 	"github.com/ygelfand/libcountertop/pkg/display/visual"
 	"github.com/ygelfand/libcountertop/pkg/display/visualview"
+	"github.com/ygelfand/libcountertop/pkg/display/weatherview"
 	"github.com/ygelfand/libcountertop/pkg/display/widgets"
 	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 )
@@ -33,9 +34,6 @@ func (a *App) idleScreen(v *idleview.View) *Screen {
 }
 
 func (a *App) idle(w *gogui.Window, v *idleview.View) gogui.View {
-	if a.o.Tessera != nil {
-		a.o.Tessera.Rested()
-	}
 	vw, vh := w.WindowSize()
 	wake := func(e gogui.EventCtx) {
 		a.o.Shell.Remove(v)
@@ -45,7 +43,7 @@ func (a *App) idle(w *gogui.Window, v *idleview.View) gogui.View {
 	night := v.Night()
 	if l := a.o.Lovelace; l != nil {
 		if a.o.Settings().Idle.Saver != schema.SaverLovelace || night.Quiet() {
-			l.Wake()
+			l.Release()
 		} else {
 			v.Close()
 			whole := ui.Rect{W: vw, H: vh}
@@ -76,19 +74,6 @@ func (a *App) idle(w *gogui.Window, v *idleview.View) gogui.View {
 			},
 		})
 	}
-	if a.o.Tessera != nil && a.o.Home.Tessera() && !a.o.Home.Firmware() &&
-		a.o.Settings().Idle.Tessera() && !night.Quiet() {
-		if layers := a.o.Tessera.Saver(w, ui.Rect{W: vw, H: vh}); layers != nil {
-			v.Close()
-			return gogui.Column(gogui.ContainerCfg{
-				ID:      "idle",
-				Sizing:  gogui.FillFill,
-				Padding: gogui.NoPadding,
-				Content: layers,
-				OnClick: wake,
-			})
-		}
-	}
 	cfg := a.o.Settings()
 	idle := idleview.Dark(cfg.Idle, cfg.Clock.Face, night)
 	pal := a.ui.Palette()
@@ -117,7 +102,32 @@ func (a *App) idle(w *gogui.Window, v *idleview.View) gogui.View {
 			layers = append(layers, widgets.Placed(area, a.ground(pal.Background)))
 		}
 	}
-	if face, ok := clockview.Of(idle.Face); ok {
+	face, clocked := clockview.Of(idle.Face)
+	forecast, known := a.o.Forecast.Now()
+	raining := (known || a.weather.Alerting()) && cfg.Weather.Idle && !night.Quiet()
+	if idle.PhotoDetails {
+		taken := markAreas(a.o.Marks(), vw, vh)
+		if clocked {
+			taken = append(taken, box)
+		}
+		if raining {
+			taken = append(taken, weatherArea(cfg.Weather.SaverLayout(), box, clocked, vw, vh))
+		}
+		for n, slot := range slots {
+			if !slot.Photos() {
+				continue
+			}
+			f := v.Frame(n)
+			if f == nil {
+				continue
+			}
+			ink := visual.Kind(slot.Kind).Traits().Under(pal)
+			if line, ok := f.Details(w, areas[n], ink, idle.PhotoChange, taken...); ok {
+				layers = append(layers, line)
+			}
+		}
+	}
+	if clocked {
 		r := idleview.Reading(
 			idleview.Settings{Screen: cfg.Screen, Clock: cfg.Clock, Idle: idle},
 			time.Now(),
@@ -142,9 +152,16 @@ func (a *App) idle(w *gogui.Window, v *idleview.View) gogui.View {
 			})))
 		}
 	}
-	if r, ok := a.o.Forecast.Now(); (ok || a.weather.Alerting()) && cfg.Weather.Idle &&
-		!night.Quiet() {
-		layers = append(layers, a.weather.Layer(w, r, cfg.Weather.SaverLayout(), vw, vh, 0, pal))
+	if raining {
+		l := cfg.Weather.SaverLayout()
+		beside := box
+		if !clocked {
+			beside = ui.Rect{}
+		}
+		layers = append(
+			layers,
+			a.weather.Layer(w, forecast, l, vw, vh, 0, beside, a.behind(l.Backing, box, pal), pal),
+		)
 	}
 	for n, slot := range slots {
 		if slot.Photos() {
@@ -160,6 +177,16 @@ func (a *App) idle(w *gogui.Window, v *idleview.View) gogui.View {
 		Content: layers,
 		OnClick: wake,
 	})
+}
+
+func weatherArea(l schema.WeatherLayout, clock ui.Rect, clocked bool, vw, vh int) ui.Rect {
+	if clocked && l.Level {
+		if row, ok := weatherview.Beside(clock, l.Align, vw); ok {
+			beside := dashboard.Place(schema.PositionCenter, l.Align, l.Size, vw, vh)
+			return ui.Rect{X: beside.X, Y: row.Y, W: beside.W, H: row.H}
+		}
+	}
+	return dashboard.Place(l.Position, l.Align, l.Size, vw, vh)
 }
 
 func (a *App) clockPreviewScreen(v *settings.ClockPreview) *Screen {

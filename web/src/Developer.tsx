@@ -24,6 +24,7 @@ import { SettingsTransfer } from "./SettingsTransfer";
 
 type Props = {
   name: string;
+  logging: boolean;
   entities: Description[];
   states: Map<string, State["state"]>;
   focus: string;
@@ -40,13 +41,22 @@ function Heading({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function Developer({ name, entities, states, focus, onSignedOut }: Props) {
+export function Developer({ name, logging, entities, states, focus, onSignedOut }: Props) {
   const [actions, setActions] = useState<ActionInfo[]>([]);
+  const [level, setLevel] = useState<string>();
   const fail = (e: Error) => (e instanceof SignedOut ? onSignedOut(e) : notifications.error(e.message));
 
   useEffect(() => {
     api.actions().then(setActions).catch(fail);
-  }, []);
+    if (logging) api.logLevel().then((r) => setLevel(r.level)).catch(fail);
+  }, [logging]);
+
+  const debug = (on: boolean) => {
+    api
+      .setLogLevel(on ? "debug" : "info")
+      .then((r) => setLevel(r.level))
+      .catch(fail);
+  };
 
   return (
     <Stack gap="lg" maw={900}>
@@ -57,20 +67,29 @@ export function Developer({ name, entities, states, focus, onSignedOut }: Props)
         <Title order={3}>Developer</Title>
       </Group>
 
-      <Stack gap={6}>
+      <Stack gap={6} id="b-downloads">
         <Heading>Downloads</Heading>
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
           <Download href="/api/v1/logs" icon={IconFileText} title="Log" detail="Text" />
           <Download href="/api/v1/diagnostics" icon={IconDownload} title="Diagnostics" detail="JSON" />
         </SimpleGrid>
+        {logging && level !== undefined && (
+          <Paper withBorder p="sm" id="b-debug-logging">
+            <Switch
+              label="Debug logging"
+              checked={level === "debug"}
+              onChange={(e) => debug(e.currentTarget.checked)}
+            />
+          </Paper>
+        )}
       </Stack>
 
-      <Stack gap={6}>
+      <Stack gap={6} id="b-settings-transfer">
         <Heading>Settings</Heading>
         <SettingsTransfer name={name} fail={fail} />
       </Stack>
 
-      <Stack gap={6}>
+      <Stack gap={6} id="b-run">
         <Heading>Run</Heading>
         <Runner actions={actions} buttons={entities.filter((d) => d.kind === "button")} fail={fail} />
       </Stack>

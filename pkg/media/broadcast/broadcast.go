@@ -50,7 +50,24 @@ const (
 var (
 	ErrNothingSaid = errors.New("broadcast: nothing was said")
 	ErrNobody      = errors.New("broadcast: no device takes broadcasts")
+	ErrOff         = errors.New("broadcast: not taking broadcasts")
+	ErrBusy        = errors.New("broadcast: busy")
 )
+
+// Audience plays announcements made by devices that speak another protocol.
+type Audience interface {
+	// Announced returns at once; voice runs until the announcement is over, or ctx ends.
+	Announced(from string, voice func(ctx context.Context, play func([]int16))) error
+}
+
+// Kiosks take broadcasts over their own intercom, and make announcements of their own.
+type Kiosks interface {
+	Hear(Audience)
+	Listeners() []peer.Peer
+	Announce(samples []int16) int
+	// Open connects one kiosk to a live broadcast; id is the same for every kiosk hearing it.
+	Open(id string, p peer.Peer) (Listener, error)
+}
 
 type Settings interface{ Read() schema.Call }
 
@@ -78,6 +95,7 @@ type Turns interface {
 
 type Messages interface {
 	Info(title, body string, hold time.Duration)
+	Quiet(title, body string, hold time.Duration)
 }
 
 type Dependencies struct {
@@ -89,14 +107,22 @@ type Dependencies struct {
 	Busy     func() bool
 	Messages Messages
 	Client   *http.Client
+	Kiosks   Kiosks
 }
 
 type Broadcaster struct {
 	o         Dependencies
 	recording sync.Mutex
+	hearing   sync.Mutex
 }
 
-func New(o Dependencies) *Broadcaster { return &Broadcaster{o: o} }
+func New(o Dependencies) *Broadcaster {
+	b := &Broadcaster{o: o}
+	if o.Kiosks != nil {
+		o.Kiosks.Hear(b)
+	}
+	return b
+}
 
 func (b *Broadcaster) Action() actions.Action {
 	return actions.Action{
@@ -280,9 +306,16 @@ func (b *Broadcaster) Targets() []peer.Peer {
 	return out
 }
 
+func (b *Broadcaster) kiosks() []peer.Peer {
+	if b.o.Kiosks == nil {
+		return nil
+	}
+	return b.o.Kiosks.Listeners()
+}
+
 func (b *Broadcaster) send(samples []int16) (int, error) {
-	targets := b.Targets()
-	if len(targets) == 0 {
+	targets, kiosks := b.Targets(), len(b.kiosks())
+	if len(targets)+kiosks == 0 {
 		return 0, ErrNobody
 	}
 	body := encode(samples)
@@ -303,8 +336,19 @@ func (b *Broadcaster) send(samples []int16) (int, error) {
 			mu.Unlock()
 		})
 	}
+	if kiosks > 0 {
+		wg.Go(func() {
+			took := b.o.Kiosks.Announce(samples)
+			mu.Lock()
+			sent += took
+			mu.Unlock()
+		})
+	}
 	wg.Wait()
-	slog.Info("broadcast sent", "to", sent, "of", len(targets), "seconds", len(samples)/Rate)
+	slog.Info(
+		"broadcast sent",
+		"to", sent, "of", len(targets)+kiosks, "seconds", len(samples)/Rate,
+	)
 	if sent == 0 {
 		return 0, ErrNobody
 	}
@@ -340,7 +384,19 @@ func (b *Broadcaster) post(p peer.Peer, from string, body []byte) error {
 	return nil
 }
 
+func (b *Broadcaster) sender(r *http.Request) string {
+	id := r.Header.Get(fromHeader)
+	if p, ok := b.o.Peers.Find(id); ok {
+		return p.Name
+	}
+	return id
+}
+
 func (b *Broadcaster) received(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get(liveHeader) != "" {
+		b.hear(w, r, b.sender(r))
+		return
+	}
 	if !b.o.Settings.Read().Broadcasts {
 		http.Error(w, "not taking broadcasts", http.StatusForbidden)
 		return
@@ -354,31 +410,55 @@ func (b *Broadcaster) received(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad broadcast", http.StatusBadRequest)
 		return
 	}
-	name := r.Header.Get(fromHeader)
-	if p, ok := b.o.Peers.Find(name); ok {
-		name = p.Name
-	}
 	w.WriteHeader(http.StatusAccepted)
-	b.play(name, decode(raw))
+	b.play(b.sender(r), decode(raw))
 }
 
 func (b *Broadcaster) play(from string, samples []int16) {
 	slog.Info("broadcast received", "from", from, "seconds", len(samples)/Rate)
 	length := time.Duration(len(samples)) * time.Second / Rate
 	if b.o.Messages != nil {
-		b.o.Messages.Info(
-			say.T("broadcast.title"),
-			say.F("broadcast.from", map[string]any{"Peer": from}),
-			length+shownExtra,
-		)
+		b.o.Messages.Info(say.T("broadcast.title"), sentBy(from), length+shownExtra)
 	}
-	chime := b.o.Tones.Sound(schema.ChimeDing, schema.ChimeDing)
-	lead := make([]int16, int(chime.Length()*Rate/time.Second))
 	b.o.Sound.Claim("broadcast", func(context.Context) error {
-		b.o.Sound.Tone(schema.StreamAlerts, toneLevel, chime)
-		b.o.Sound.Play(append(lead, samples...))
+		b.o.Sound.Play(append(b.chime(), samples...))
 		return nil
 	})
+}
+
+func sentBy(from string) string {
+	return say.F("broadcast.from", map[string]any{"Peer": from})
+}
+
+// chime sounds the tone ahead of a broadcast and returns silence of its length.
+func (b *Broadcaster) chime() []int16 {
+	chime := b.o.Tones.Sound(schema.ChimeDing, schema.ChimeDing)
+	b.o.Sound.Tone(schema.StreamAlerts, toneLevel, chime)
+	return make([]int16, int(chime.Length()*Rate/time.Second))
+}
+
+func (b *Broadcaster) Announced(
+	from string,
+	voice func(ctx context.Context, play func([]int16)),
+) error {
+	switch {
+	case !b.o.Settings.Read().Broadcasts:
+		return ErrOff
+	case b.o.Busy != nil && b.o.Busy(), !b.hearing.TryLock():
+		return ErrBusy
+	}
+	slog.Info("announcement received", "from", from)
+	b.o.Sound.Claim("broadcast", func(ctx context.Context) error {
+		defer b.hearing.Unlock()
+		if b.o.Messages != nil {
+			b.o.Messages.Info(say.T("broadcast.title"), sentBy(from), 0)
+			defer b.o.Messages.Quiet(say.T("broadcast.title"), sentBy(from), shownExtra)
+		}
+		b.o.Sound.Play(b.chime())
+		voice(ctx, spaced(b.o.Sound.Play))
+		return nil
+	})
+	return nil
 }
 
 func encode(samples []int16) []byte {

@@ -1,6 +1,8 @@
 package call
 
 import (
+	"crypto/rand"
+	"errors"
 	"log/slog"
 	"slices"
 	"strings"
@@ -17,6 +19,11 @@ type Setting = setting.Setting[config.Call]
 
 const Group setting.Group = "Calls"
 
+// Kiosk Satellite refuses intercom keys shorter than this.
+const kioskKeyLeast = 16
+
+var ErrShortKey = errors.New("a key is at least 16 characters")
+
 type entities struct {
 	knobs *setting.Controls[config.Call]
 	state *esphome.TextSensor
@@ -31,7 +38,25 @@ func NewTable(more func() []setting.Option) *setting.Table[config.Call] {
 			field,
 		)
 	}
+	kioskKey := setting.Words(
+		Setting{Name: "kiosk_key", Group: Group, Icon: "mdi:key"},
+		255,
+		func(c *config.Call) *string { return &c.KioskKey },
+	)
+	kioskKey.Kind = setting.Credential
+	write := kioskKey.Write
+	kioskKey.Write = func(c *config.Call, v string) error {
+		if n := len(strings.TrimSpace(v)); n > 0 && n < kioskKeyLeast {
+			return ErrShortKey
+		}
+		return write(c, v)
+	}
 	return setting.NewTable("call", []setting.Group{Group}, []Setting{
+		setting.Flag(
+			Setting{Name: "kiosks", Group: Group, Icon: "mdi:tablet-dashboard"},
+			func(c *config.Call) *bool { return &c.Kiosks },
+		),
+		kioskKey,
 		setting.Flag(
 			Setting{Name: "incoming", Group: Group, Icon: "mdi:phone-incoming"},
 			func(c *config.Call) *bool { return &c.Incoming },
@@ -106,9 +131,27 @@ func (c *Calls) Entities() []esphome.Entity {
 	return append(c.ha.knobs.Entities(), c.ha.state, c.ha.peer)
 }
 
+// keyed makes an intercom key when kiosk calls are on without one.
+func (c *Calls) keyed() {
+	if cfg := c.options.Settings.Read(); !cfg.Kiosks || cfg.KioskKey != "" {
+		return
+	}
+	if err := c.options.Settings.Update(func(cfg *config.Call) {
+		if cfg.KioskKey == "" {
+			cfg.KioskKey = rand.Text()
+		}
+	}); err != nil {
+		slog.Error("saving a new intercom key failed", "err", err)
+	}
+}
+
 func (c *Calls) Restore(config.Call) {
+	c.keyed()
 	c.ha.knobs.Publish()
 	c.publish(nil)
+	if c.options.Exchange != nil {
+		c.options.Exchange.Apply()
+	}
 }
 
 func (c *Calls) publish(s *session) {
@@ -126,6 +169,10 @@ func (c *Calls) publish(s *session) {
 
 func (c *Calls) store(s Setting, v string) error {
 	err := setting.Store(c.options.Settings, s, v)
+	c.keyed()
+	if c.options.Exchange != nil {
+		c.options.Exchange.Apply()
+	}
 	c.redraw()
 	return err
 }
@@ -138,6 +185,18 @@ func (c *Calls) set(name, v string) {
 }
 
 func (c *Calls) SetIncoming(on bool) { c.set("incoming", setting.OnOff(on)) }
+
+func (c *Calls) SetKiosks(on bool) { c.set("kiosks", setting.OnOff(on)) }
+
+func (c *Calls) SetKioskKey(key string) {
+	err := c.ha.knobs.Change("kiosk_key", key)
+	switch {
+	case errors.Is(err, ErrShortKey):
+		c.inform(say.T("call.setting.kiosk_key"), say.T("call.kiosk.short_key"))
+	case err != nil:
+		slog.Error("saving the intercom key failed", "err", err)
+	}
+}
 
 func (c *Calls) SetAutoAnswer(on bool) { c.set("auto_answer", setting.OnOff(on)) }
 

@@ -17,7 +17,7 @@ type config struct {
 }
 
 func copyConfig(c config) config { c.Words = slices.Clone(c.Words); return c }
-func TestSnapshotsAndCallerValuesAreDetached(t *testing.T) {
+func TestWritesLeaveEarlierReadsAndCallerValuesAlone(t *testing.T) {
 	s, err := Load(filepath.Join(t.TempDir(), "state"), config{}, copyConfig)
 	if err != nil {
 		t.Fatal(err)
@@ -27,10 +27,20 @@ func TestSnapshotsAndCallerValuesAreDetached(t *testing.T) {
 		t.Fatal(err)
 	}
 	words[0] = "changed"
-	snapshot := s.Get()
-	snapshot.Words[0] = "changed again"
 	if s.Get().Words[0] != "one" {
 		t.Fatal("store shares mutable caller state")
+	}
+	before := s.Get()
+	s.Runtime(func(c *config) { c.Words[0] = "runtime" })
+	if before.Words[0] != "one" || s.Get().Words[0] != "runtime" {
+		t.Fatal("a runtime change reached an earlier read", before, s.Get())
+	}
+	before = s.Get()
+	if err = s.Update(func(c *config) { c.Words[0] = "saved" }); err != nil {
+		t.Fatal(err)
+	}
+	if before.Words[0] != "runtime" || s.Get().Words[0] != "saved" {
+		t.Fatal("a save reached an earlier read", before, s.Get())
 	}
 }
 func TestTypeErrorsReturnCompleteDefaultsAndPreserveOriginalFile(t *testing.T) {

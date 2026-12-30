@@ -4,7 +4,9 @@
 #include <time.h>
 
 #include <EGL/egl.h>
+#include <EGL/eglext.h>
 #include <GLES2/gl2.h>
+#include <GLES2/gl2ext.h>
 #include <android/log.h>
 #include <sys/system_properties.h>
 
@@ -79,7 +81,13 @@ typedef struct {
 	uint32_t id;
 	GLuint tex;
 	int w, h;
+	void *gb;
+	EGLImageKHR img;
 } uitex;
+
+static PFNEGLCREATEIMAGEKHRPROC create_image;
+static PFNEGLDESTROYIMAGEKHRPROC destroy_image;
+static PFNGLEGLIMAGETARGETTEXTURE2DOESPROC image_texture;
 
 static uitex *texture_for(uitex *t, uint32_t id) {
 	for (int i = 0; i < UI_TEXTURES; i++)
@@ -87,20 +95,74 @@ static uitex *texture_for(uitex *t, uint32_t id) {
 	return NULL;
 }
 
-static void upload(uitex *t, const ui_upload *up) {
-	uitex *x = texture_for(t, up->id);
-	if (!x) {
-		for (int i = 0; i < UI_TEXTURES && !x; i++)
-			if (!t[i].tex) x = &t[i];
-		if (!x) {
-			static int warned;
-			if (!warned++) logw("ui: all %d texture slots in use, image %u not uploaded", UI_TEXTURES, up->id);
-			return;
+static uitex *slot_for(uitex *t, uint32_t id) {
+	uitex *x = texture_for(t, id);
+	if (x) return x;
+	for (int i = 0; i < UI_TEXTURES; i++)
+		if (!t[i].tex) {
+			x = &t[i];
+			x->id = id;
+			glGenTextures(1, &x->tex);
+			x->w = x->h = 0;
+			return x;
 		}
-		x->id = up->id;
-		glGenTextures(1, &x->tex);
-		x->w = x->h = 0;
+	static int warned;
+	if (!warned++) logw("ui: all %d texture slots in use, image %u not uploaded", UI_TEXTURES, id);
+	return NULL;
+}
+
+static void unbind_graphic(EGLDisplay dpy, uitex *x) {
+	if (!x->gb) return;
+	glDeleteTextures(1, &x->tex);
+	glGenTextures(1, &x->tex);
+	if (x->img != EGL_NO_IMAGE_KHR) destroy_image(dpy, x->img);
+	graphic_release(x->gb);
+	x->img = EGL_NO_IMAGE_KHR;
+	x->gb = NULL;
+	x->w = x->h = 0;
+}
+
+static void forget(EGLDisplay dpy, uitex *t, uint32_t id) {
+	uitex *x = texture_for(t, id);
+	if (!x) return;
+	unbind_graphic(dpy, x);
+	glDeleteTextures(1, &x->tex);
+	memset(x, 0, sizeof *x);
+}
+
+static void attach(EGLDisplay dpy, uitex *t, uint32_t id, graphic *g) {
+	uitex *x = slot_for(t, id);
+	if (!x || !create_image || !image_texture) {
+		graphic_close(g);
+		return;
 	}
+	unbind_graphic(dpy, x);
+	void *gb = graphic_wrap(g);
+	if (!gb) return;
+	static const EGLint attrs[] = {EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE};
+	EGLImageKHR img = create_image(dpy, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, (EGLClientBuffer)graphic_native(gb), attrs);
+	if (img == EGL_NO_IMAGE_KHR) {
+		logw("ui: no image for %dx%d graphic %u: 0x%x", g->w, g->h, id, eglGetError());
+		graphic_release(gb);
+		return;
+	}
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, x->tex);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	image_texture(GL_TEXTURE_2D, (GLeglImageOES)img);
+	x->gb = gb;
+	x->img = img;
+	x->w = g->w;
+	x->h = g->h;
+}
+
+static void upload(EGLDisplay dpy, uitex *t, const ui_upload *up) {
+	uitex *x = slot_for(t, up->id);
+	if (!x) return;
+	unbind_graphic(dpy, x);
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, x->tex);
 	if (x->w != up->w || x->h != up->h) {
@@ -188,6 +250,9 @@ static void *render(void *arg) {
 		return NULL;
 	}
 	eglSwapInterval(dpy, 1);
+	create_image = (PFNEGLCREATEIMAGEKHRPROC)eglGetProcAddress("eglCreateImageKHR");
+	destroy_image = (PFNEGLDESTROYIMAGEKHRPROC)eglGetProcAddress("eglDestroyImageKHR");
+	image_texture = (PFNGLEGLIMAGETARGETTEXTURE2DOESPROC)eglGetProcAddress("glEGLImageTargetTexture2DOES");
 
 	char prop[PROP_VALUE_MAX] = "";
 	__system_property_get("debug." COUNTERTOP_PREFIX ".uitime", prop);
@@ -274,8 +339,11 @@ static void *render(void *arg) {
 			loc_tm2[i] = glGetUniformLocation(p, "tm2");
 		}
 		for (int i = 0; i < nups; i++) {
-			upload(textures, &ups[i]);
+			if (ups[i].drop) forget(dpy, textures, ups[i].id);
+			else if (ups[i].g) attach(dpy, textures, ups[i].id, ups[i].g);
+			else upload(dpy, textures, &ups[i]);
 			free(ups[i].pix);
+			free(ups[i].g);
 		}
 		free(ups);
 
@@ -306,10 +374,17 @@ static void *render(void *arg) {
 		glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, quads ? quads + 3 : NULL);
 		glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, stride, quads ? quads + 5 : NULL);
 		GLuint bound = 0;
+		int replacing = 0;
 		for (int r = 0; r < nruns && idx; r++) {
 			const uint32_t *run = runs + r * UI_RUN_WORDS;
-			uint32_t slot = run[0], texid = run[1], first = run[6], count = run[7];
+			uint32_t slot = run[0] & ~UI_RUN_REPLACE, texid = run[1], first = run[6], count = run[7];
 			if (slot >= UI_PROGRAMS || !progs[slot] || first + count > (uint32_t)nquads || !count) continue;
+			int replace = (run[0] & UI_RUN_REPLACE) != 0;
+			if (replace != replacing) {
+				replacing = replace;
+				if (replace) glBlendFunc(GL_ONE, GL_ZERO);
+				else glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+			}
 			if (progs[slot] != bound) {
 				bound = progs[slot];
 				glUseProgram(bound);
@@ -365,7 +440,7 @@ static void *render(void *arg) {
 	for (int i = 0; i < UI_PROGRAMS; i++)
 		if (progs[i]) glDeleteProgram(progs[i]);
 	for (int i = 0; i < UI_TEXTURES; i++)
-		if (textures[i].tex) glDeleteTextures(1, &textures[i].tex);
+		if (textures[i].tex) forget(dpy, textures, textures[i].id);
 	glDeleteTextures(1, &white);
 	free(quads);
 	free(runs);
@@ -408,6 +483,23 @@ void ui_program(uiview *u, int slot, const char *vs, int vslen, const char *fs, 
 	pthread_mutex_unlock(&u->mu);
 }
 
+static int queue(uiview *u, ui_upload up) {
+	pthread_mutex_lock(&u->mu);
+	if (u->nups == u->upcap) {
+		int cap = u->upcap ? u->upcap * 2 : 8;
+		ui_upload *grown = realloc(u->ups, (size_t)cap * sizeof *grown);
+		if (!grown) {
+			pthread_mutex_unlock(&u->mu);
+			return -1;
+		}
+		u->ups = grown;
+		u->upcap = cap;
+	}
+	u->ups[u->nups++] = up;
+	pthread_mutex_unlock(&u->mu);
+	return 0;
+}
+
 void ui_texture(uiview *u, uint32_t id, int w, int h, int x, int y, int rw, int rh, const uint8_t *pix) {
 	ui_upload up = {.id = id, .w = w, .h = h, .x = x, .y = y, .rw = rw, .rh = rh};
 	if (pix && rw > 0 && rh > 0) {
@@ -416,21 +508,17 @@ void ui_texture(uiview *u, uint32_t id, int w, int h, int x, int y, int rw, int 
 		if (!up.pix) return;
 		memcpy(up.pix, pix, n);
 	}
-	pthread_mutex_lock(&u->mu);
-	if (u->nups == u->upcap) {
-		int cap = u->upcap ? u->upcap * 2 : 8;
-		ui_upload *grown = realloc(u->ups, (size_t)cap * sizeof *grown);
-		if (!grown) {
-			pthread_mutex_unlock(&u->mu);
-			free(up.pix);
-			return;
-		}
-		u->ups = grown;
-		u->upcap = cap;
-	}
-	u->ups[u->nups++] = up;
-	pthread_mutex_unlock(&u->mu);
+	if (queue(u, up) < 0) free(up.pix);
 }
+
+void ui_graphic(uiview *u, uint32_t id, graphic *g) {
+	if (queue(u, (ui_upload){.id = id, .g = g}) < 0) {
+		graphic_close(g);
+		free(g);
+	}
+}
+
+void ui_drop(uiview *u, uint32_t id) { queue(u, (ui_upload){.id = id, .drop = 1}); }
 
 uint32_t ui_frame(uiview *u, int rot, const float clear[4], const float *quads, int nquads, const uint32_t *runs, int nruns) {
 	pthread_mutex_lock(&u->mu);
@@ -500,7 +588,11 @@ void ui_close(uiview *u) {
 		free(u->vs[i]);
 		free(u->fs[i]);
 	}
-	for (int i = 0; i < u->nups; i++) free(u->ups[i].pix);
+	for (int i = 0; i < u->nups; i++) {
+		free(u->ups[i].pix);
+		if (u->ups[i].g) graphic_close(u->ups[i].g);
+		free(u->ups[i].g);
+	}
 	free(u->ups);
 	free(u->quads);
 	free(u->runs);

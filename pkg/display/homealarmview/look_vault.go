@@ -151,7 +151,11 @@ func vaultLook(f *face) (gogui.View, skin) {
 	if tall {
 		lcdH = min(lcdH, u*0.2)
 	}
-	lines := []string{f.stateName(), f.title(), f.now.Format("Jan 2  15:04")}
+	lines := []string{
+		f.stateName(),
+		f.title(),
+		say.Date(f.now, say.ShortDate) + "  " + f.now.Format("15:04"),
+	}
 	switch {
 	case f.note != "":
 		lines[2] = f.note

@@ -15,8 +15,7 @@ func Bind[Root, Part any](source func() *Store[Root], field func(*Root) *Part) B
 }
 
 func (s Binding[Root, Part]) Read() Part {
-	root := s.source().Get()
-	return *s.field(&root)
+	return *s.field(s.source().current.Load())
 }
 
 func (s Binding[Root, Part]) Update(change func(*Part)) error {

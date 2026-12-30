@@ -162,9 +162,9 @@ func (r *Receiver) preferences() preferences.Provider {
 			d := r.o.Settings.Read()
 			return preferences.Settings{YouTube: preferences.YouTube{
 				Device:      d.Device,
-				Music:       d.Music,
-				Video:       d.Video,
-				TV:          d.TV,
+				Music:       schema.LoungeScreen{ID: d.Music, Secret: d.MusicSecret},
+				Video:       schema.LoungeScreen{ID: d.Video, Secret: d.VideoSecret},
+				TV:          schema.LoungeScreen{ID: d.TV, Secret: d.TVSecret},
 				Skip:        r.o.Cast.Read().YouTube.Skip,
 				OnDemand:    false,
 				KeepPlaying: d.KeepPlaying,
