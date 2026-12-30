@@ -291,7 +291,11 @@ func (p *AssistantPages) Slot(slot int) *shell.Page {
 					Kind:  menu.Toggle,
 					On:    saved.WakeScreen,
 				},
-				{Label: say.T("assistants.setting.follow_up_chime"), Kind: menu.Toggle, On: !saved.QuietFollowUp},
+				{
+					Label: say.T("assistants.setting.follow_up_chime"),
+					Kind:  menu.Toggle,
+					On:    !saved.QuietFollowUp,
+				},
 			}
 			acts := []func(int){
 				func(int) { p.options.Requested.Emit(slot) },

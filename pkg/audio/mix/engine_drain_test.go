@@ -1,8 +1,9 @@
 package mix
 
 import (
-	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 	"testing"
+
+	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 )
 
 func TestLaneDrainInvalidatesOnlyItsTelemetryAndQueue(t *testing.T) {
@@ -12,7 +13,8 @@ func TestLaneDrainInvalidatesOnlyItsTelemetryAndQueue(t *testing.T) {
 	var calls []schema.Stream
 	e.Drained = func(s schema.Stream) { calls = append(calls, s) }
 	e.Lane(schema.StreamVoice).Drain()
-	if len(calls) != 1 || calls[0] != schema.StreamVoice || e.StreamLen(schema.StreamVoice) != 0 || e.StreamLen(schema.StreamMedia) != 2 {
+	if len(calls) != 1 || calls[0] != schema.StreamVoice || e.StreamLen(schema.StreamVoice) != 0 ||
+		e.StreamLen(schema.StreamMedia) != 2 {
 		t.Fatal("lane drain lost stream isolation", calls)
 	}
 }

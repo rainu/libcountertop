@@ -85,4 +85,5 @@ func (q *silentQueue) Speed(times float64) {
 func (q *silentQueue) Duck(float32) {}
 
 func (q *silentQueue) Pulled() uint64 { q.mu.Lock(); defer q.mu.Unlock(); return q.pulled }
-func (q *silentQueue) Heard() uint64  { q.mu.Lock(); defer q.mu.Unlock(); q.update(); return q.heard }
+
+func (q *silentQueue) Heard() uint64 { q.mu.Lock(); defer q.mu.Unlock(); q.update(); return q.heard }

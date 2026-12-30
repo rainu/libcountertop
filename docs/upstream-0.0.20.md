@@ -25,3 +25,14 @@ claimed, and neither this PR nor its application dependency is to be merged befo
 owner acceptance of the concrete tested candidates.
 
 Race instrumentation was attempted but cannot execute on the build kernel: ThreadSanitizer reports an unsupported 39-bit VMA range. Standard Go tests and native UBSan/protocol tests are reported separately; this is not a successful race check.
+
+## CI qualification
+
+CI formatting findings are normalized without changing formatter or linter rules.
+The application also reports a substantial backlog in pre-existing fork code
+(e.g. unchecked fixture operations and English spell-check reports on Italian
+translations). Representative Avatar/filesystem source files are byte-unchanged
+from the integration baseline. Those reports are not represented as a clean CI
+run, and broad unrelated cleanup is not silently folded into this release merge.
+The PR records the current distinction between passing functional/build checks
+and remaining lint findings for owner review.
