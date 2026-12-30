@@ -124,7 +124,7 @@ func (a *App) recommended(w *gogui.Window, section string) gogui.View {
 	case !loaded:
 		return widgets.Spinner(int(a.bodyWidth(w)), int(style.Reach()*cardUnits*tall))
 	case err != nil && len(rows) == 0:
-		return note(say.T("plex.unreachable"))
+		return a.unreachable()
 	case len(rows) == 0:
 		return note(say.T("plex.empty"))
 	}
@@ -164,7 +164,7 @@ func (a *App) seeing(w *gogui.Window, h plex.Hub) gogui.View {
 	case !loaded:
 		body = widgets.Spinner(int(a.bodyWidth(w)), int(style.Reach()*cardUnits*tall))
 	case err != nil && len(items) == 0:
-		body = note(say.T("plex.unreachable"))
+		body = a.unreachable()
 	case len(items) == 0:
 		body = note(say.T("plex.empty"))
 	default:
@@ -189,7 +189,7 @@ func (a *App) everything(w *gogui.Window, section string) gogui.View {
 	case !loaded:
 		body = widgets.Spinner(int(a.bodyWidth(w)), int(style.Reach()*cardUnits*tall))
 	case err != nil && total == 0:
-		body = note(say.T("plex.unreachable"))
+		body = a.unreachable()
 	case total == 0:
 		body = note(say.T("plex.empty"))
 	default:

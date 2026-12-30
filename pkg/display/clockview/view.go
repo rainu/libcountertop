@@ -21,6 +21,26 @@ func Lettering(weight glyph.Typeface, size float32, c theme.Color) gogui.TextSty
 	return st
 }
 
+const outline = 1
+
+func Outlined(st gogui.TextStyle, ink theme.Theme) gogui.TextStyle {
+	st.StrokeWidth, st.StrokeColor = outline, widgets.Color(ink.Background)
+	return st
+}
+
+func (r Reading) lettering(
+	weight glyph.Typeface,
+	size float32,
+	c theme.Color,
+	ink theme.Theme,
+) gogui.TextStyle {
+	st := Lettering(weight, size, c)
+	if r.Behind != nil {
+		return st
+	}
+	return Outlined(st, ink)
+}
+
 func Fitted(w *gogui.Window, text string, st gogui.TextStyle, maxW, maxH float32) float32 {
 	return widgets.Shrink(maxH, maxW, func(size float32) float32 {
 		st.Size = size
@@ -76,11 +96,13 @@ func dateLine(r Reading, size float32, ink theme.Theme) []gogui.View {
 	if !r.Dated() {
 		return nil
 	}
-	return []gogui.View{gogui.Label(r.Date, Lettering(glyph.TypefaceRegular, size, ink.Muted))}
+	return []gogui.View{
+		gogui.Label(r.Date, r.lettering(glyph.TypefaceRegular, size, ink.Muted, ink)),
+	}
 }
 
 func Plain(w *gogui.Window, box ui.Rect, r Reading, ink theme.Theme) gogui.View {
-	big := Lettering(glyph.TypefaceBold, 0, ink.Text)
+	big := r.lettering(glyph.TypefaceBold, 0, ink.Text, ink)
 	size := Fitted(w, r.Time+r.Suffix, big, float32(box.W)*0.86, float32(box.H)*0.34)
 	if r.Fill {
 		wide := widthAt(w, r.Time, big, probe)
@@ -95,7 +117,7 @@ func Plain(w *gogui.Window, box ui.Rect, r Reading, ink theme.Theme) gogui.View 
 	if r.Suffix != "" {
 		line = append(
 			line,
-			gogui.Label(r.Suffix, Lettering(glyph.TypefaceBold, size*0.24, ink.Muted)),
+			gogui.Label(r.Suffix, r.lettering(glyph.TypefaceBold, size*0.24, ink.Muted, ink)),
 		)
 	}
 	return stack(r, size*0.1, append([]gogui.View{
@@ -114,7 +136,7 @@ func Stack(w *gogui.Window, box ui.Rect, r Reading, ink theme.Theme) gogui.View 
 	if !ok {
 		return Plain(w, box, r, ink)
 	}
-	big := Lettering(glyph.TypefaceBold, 0, ink.Text)
+	big := r.lettering(glyph.TypefaceBold, 0, ink.Text, ink)
 	size := Fitted(w, hour, big, float32(box.W)*0.80, float32(box.H)*0.34)
 	if r.Fill {
 		top := widthAt(w, hour, big, probe)
@@ -131,7 +153,7 @@ func Stack(w *gogui.Window, box ui.Rect, r Reading, ink theme.Theme) gogui.View 
 	if r.Suffix != "" {
 		top = append(
 			top,
-			gogui.Label(r.Suffix, Lettering(glyph.TypefaceBold, size*0.22, ink.Muted)),
+			gogui.Label(r.Suffix, r.lettering(glyph.TypefaceBold, size*0.22, ink.Muted, ink)),
 		)
 	}
 	digits := gogui.Column(
@@ -231,7 +253,7 @@ func Words(w *gogui.Window, box ui.Rect, r Reading, ink theme.Theme) gogui.View 
 		return Plain(w, box, r, ink)
 	}
 	said := Say(hour, minute)
-	big := Lettering(glyph.TypefaceBold, 0, ink.Text)
+	big := r.lettering(glyph.TypefaceBold, 0, ink.Text, ink)
 	longest := ""
 	for _, line := range said {
 		if len(line) > len(longest) {
@@ -268,7 +290,7 @@ func Overlap(w *gogui.Window, box ui.Rect, r Reading, ink theme.Theme) gogui.Vie
 	if !ok {
 		return Plain(w, box, r, ink)
 	}
-	big := Lettering(glyph.TypefaceBold, 0, ink.Text)
+	big := r.lettering(glyph.TypefaceBold, 0, ink.Text, ink)
 	size := Fitted(w, hour, big, float32(box.W)*0.78/1.18, float32(box.H)*0.46)
 	if r.Fill {
 		top := widthAt(w, hour, big, probe)
@@ -284,7 +306,10 @@ func Overlap(w *gogui.Window, box ui.Rect, r Reading, ink theme.Theme) gogui.Vie
 
 	top := []gogui.View{gogui.Label(hour, faint)}
 	if r.Suffix != "" {
-		top = append(top, gogui.Label(r.Suffix, Lettering(glyph.TypefaceBold, size*0.20, ink.Text)))
+		top = append(
+			top,
+			gogui.Label(r.Suffix, r.lettering(glyph.TypefaceBold, size*0.20, ink.Text, ink)),
+		)
 	}
 	pair := gogui.Column(
 		gogui.ContainerCfg{

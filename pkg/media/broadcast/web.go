@@ -33,7 +33,7 @@ func (b *Broadcaster) WebHandler() http.Handler {
 
 func (b *Broadcaster) webTargets(w http.ResponseWriter, _ *http.Request) {
 	out := []webTarget{}
-	for _, p := range b.Targets() {
+	for _, p := range b.Listeners() {
 		out = append(out, webTarget{ID: p.ID, Name: p.Name, Model: p.Model})
 	}
 	slices.SortFunc(out, func(x, y webTarget) int { return strings.Compare(x.Name, y.Name) })

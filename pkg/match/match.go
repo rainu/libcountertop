@@ -25,6 +25,7 @@ type Candidate struct {
 type scored struct {
 	key   string
 	score float64
+	words int
 }
 
 func Best(said string, candidates []Candidate) (string, bool) {
@@ -57,7 +58,11 @@ func ranked(said string, candidates []Candidate) []scored {
 	}
 	all := make([]scored, 0, len(candidates))
 	for _, c := range candidates {
-		all = append(all, scored{key: c.Key, score: score(want, c)})
+		all = append(all, scored{
+			key:   c.Key,
+			score: score(want, c),
+			words: len(strings.Fields(voice.Normalize(c.Name))),
+		})
 	}
 	slices.SortStableFunc(all, func(a, b scored) int {
 		switch {
@@ -66,22 +71,25 @@ func ranked(said string, candidates []Candidate) []scored {
 		case a.score < b.score:
 			return 1
 		}
-		return 0
+		return a.words - b.words
 	})
 	return all
 }
 
 func score(want string, c Candidate) float64 {
 	name := voice.Normalize(c.Name)
-	var words []string
-	for w := range strings.FieldsSeq(name) {
-		if len(w) >= shortest {
-			words = append(words, w)
+	words := strings.Fields(name)
+	var runs []string
+	for i := range words {
+		for j := i + 1; j <= len(words); j++ {
+			if run := strings.Join(words[i:j], ""); len(run) >= shortest {
+				runs = append(runs, run)
+			}
 		}
 	}
 	return max(
 		similar(want, []string{compact(name), strings.ToLower(c.Key)}, 1),
-		similar(want, words, word),
+		similar(want, runs, word),
 	)
 }
 

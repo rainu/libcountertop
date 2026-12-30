@@ -27,7 +27,7 @@ func (cv *View) actions(p peer.Peer) []peerboard.Action {
 		Icon: gogui.IconInfo,
 		Do:   func(gogui.EventCtx) { cv.open(p) },
 	}
-	if !p.Standing.Trusted() {
+	if !p.Callable() {
 		return []peerboard.Action{info}
 	}
 	out := []peerboard.Action{

@@ -56,13 +56,13 @@ func Preferences(
 			l := lounge.Read()
 			return preferences.Settings{YouTube: preferences.YouTube{
 				Device:   l.Device,
-				Music:    l.Music,
-				Video:    l.Video,
+				Music:    schema.LoungeScreen{ID: l.Music, Secret: l.MusicSecret},
+				Video:    schema.LoungeScreen{ID: l.Video, Secret: l.VideoSecret},
 				Skip:     cast.Read().YouTube.Skip,
 				OnDemand: l.OnDemand,
 			}}
 		},
-		Save: func(device, music, video, _ string) error {
+		Save: func(device string, music, video, _ schema.LoungeScreen) error {
 			return schema.NewLoungeWriter(lounge).Screens(device, music, video)
 		},
 	}

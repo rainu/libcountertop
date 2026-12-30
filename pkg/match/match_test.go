@@ -67,3 +67,29 @@ func TestUnknownOrAmbiguousNamesFindNothing(t *testing.T) {
 		}
 	}
 }
+
+func TestSeveralWordsOfALongerNameFindIt(t *testing.T) {
+	channels := []Candidate{
+		{Key: "mi", Name: "Pluto US | Mission Impossible"},
+		{Key: "pm", Name: "Pluto US | Perry Mason"},
+		{Key: "ms", Name: "USA | MS NOW"},
+		{Key: "fn", Name: "USA | FOX NEWS CHANNEL"},
+		{Key: "ln", Name: "USA | LIVENOW FROM FOXNATION"},
+	}
+	for said, want := range map[string]string{"MS NOW": "ms", "fox news": "fn"} {
+		if got, ok := Closest(said, channels); !ok || got != want {
+			t.Errorf("Closest(%q) = %q, %v, want %q", said, got, ok, want)
+		}
+	}
+}
+
+func TestAMatchingWordPrefersTheShorterName(t *testing.T) {
+	channels := []Candidate{
+		{Key: "headlines", Name: "Pluto US | CNN HEADLINES"},
+		{Key: "international", Name: "USA | CNN INTERNATIONAL"},
+		{Key: "cnn", Name: "USA | CNN"},
+	}
+	if got, ok := Closest("cnn", channels); !ok || got != "cnn" {
+		t.Errorf("Closest(cnn) = %q, %v, want cnn", got, ok)
+	}
+}

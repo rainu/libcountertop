@@ -156,10 +156,16 @@ func (s *Stage) close() {
 
 func (s *Stage) shade(now time.Time) {
 	shot, ok := s.frame.Current()
+	if s.render(shot, ok, now) {
+		s.frame.land(shot.Version)
+	}
+}
+
+func (s *Stage) render(shot Shot, ok bool, now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.layer == nil {
-		return
+		return false
 	}
 	if err := s.draw(shot, ok, now); err != nil {
 		if s.layer.Alive() {
@@ -167,7 +173,9 @@ func (s *Stage) shade(now time.Time) {
 			s.broken = true
 		}
 		s.close()
+		return false
 	}
+	return true
 }
 
 func (s *Stage) draw(shot Shot, ok bool, now time.Time) error {

@@ -97,9 +97,12 @@ func drawMission(f *face) {
 	if f.shape == full {
 		pad = 80
 	}
-	title := upper(say.T("thermostat.environment")) + " · " + upper(f.name())
+	title := upper(say.T("thermostat.environment"))
 	if compact {
-		title = "ENV · " + upper(f.name())
+		title = "ENV"
+	}
+	if name := f.name(); name != "" {
+		title += " · " + upper(name)
 	}
 	f.paint(func(dc *gogui.DrawContext) {
 		dc.FilledRoundedRect(m, m, w-2*m, h-2*m, 10, hex(0x26292d))

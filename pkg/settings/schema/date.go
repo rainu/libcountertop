@@ -87,7 +87,7 @@ func PatternDate(at time.Time, pattern string) (string, error) {
 		matched := false
 		for _, token := range tokens {
 			if strings.HasPrefix(pattern, token) {
-				out.WriteString(say.Date(at, layouts[token]))
+				out.WriteString(say.DatePattern(at, layouts[token]))
 				pattern = pattern[len(token):]
 				field = true
 				matched = true
@@ -121,5 +121,5 @@ func (c Clock) FormatDate(at time.Time) string {
 			return text
 		}
 	}
-	return say.Date(at, say.T("date.layout"))
+	return say.DatePattern(at, say.T("date.layout"))
 }

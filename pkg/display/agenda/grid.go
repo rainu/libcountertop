@@ -117,7 +117,7 @@ func (a *Agenda) dayHeads(
 			number.Color = t.ColorAccent
 		}
 		content := []gogui.View{
-			gogui.Label(d.Format("Mon"), name),
+			gogui.Label(say.ShortDayName(d.Weekday()), name),
 			gogui.Label(strconv.Itoa(d.Day()), number),
 		}
 		if f, ok := sky[d]; ok {
@@ -340,7 +340,7 @@ func (a *Agenda) lists(w *gogui.Window, days []time.Time, events []calendar.Even
 			),
 			Sizing:  gogui.FillFit,
 			Padding: gogui.NoPadding,
-			Content: []gogui.View{gogui.Label(d.Format("Monday, January 2"), head)},
+			Content: []gogui.View{gogui.Label(say.Date(d, say.LongDate), head)},
 		}, func(e gogui.EventCtx) {
 			a.show(schema.CalendarDay, at)
 			e.Consume()

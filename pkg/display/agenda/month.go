@@ -66,7 +66,7 @@ func (a *Agenda) weekdays(from time.Time, width float32) gogui.View {
 			Sizing:  gogui.FixedFit,
 			Padding: gogui.NoPadding,
 			HAlign:  gogui.HAlignCenter,
-			Content: []gogui.View{gogui.Label(addDays(from, i).Format("Mon"), small)},
+			Content: []gogui.View{gogui.Label(say.ShortDayName(addDays(from, i).Weekday()), small)},
 		}))
 	}
 	return gogui.Row(gogui.ContainerCfg{

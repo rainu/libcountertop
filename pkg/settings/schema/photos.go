@@ -8,6 +8,7 @@ import (
 )
 
 type Photos struct {
+	AppDetails      bool            `json:"app_details"`
 	AppEvery        Delay           `json:"app_every"`
 	AppFit          PhotoFit        `json:"app_fit"`
 	AppChange       PhotoTransition `json:"app_transition"`
@@ -62,15 +63,16 @@ type GoogleAlbum struct {
 }
 
 type Immich struct {
-	Enabled   bool          `json:"enabled"`
-	Server    string        `json:"server"`
-	Key       string        `json:"key"`
-	Albums    string        `json:"albums"`
-	Tags      string        `json:"tags"`
-	People    string        `json:"people"`
-	Favorites bool          `json:"favorites"`
-	Memories  bool          `json:"memories"`
-	Quality   ImmichQuality `json:"quality"`
+	Enabled    bool          `json:"enabled"`
+	Server     string        `json:"server"`
+	Key        string        `json:"key"`
+	Albums     string        `json:"albums"`
+	SkipAlbums string        `json:"skip_albums"`
+	Tags       string        `json:"tags"`
+	People     string        `json:"people"`
+	Favorites  bool          `json:"favorites"`
+	Memories   bool          `json:"memories"`
+	Quality    ImmichQuality `json:"quality"`
 }
 
 func DefaultPhotos() Photos {

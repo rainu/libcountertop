@@ -14,8 +14,12 @@ import (
 type Player interface {
 	Drain()
 	Queued() int
+	Latency() time.Duration
+	DuckMedia(on bool)
+	SetActive(on bool)
 	Chime(s schema.Stream, level float64, notes ...tone.Note)
 	Overlay(s schema.Stream, samples []int16)
+	Lane(s schema.Stream) mix.Lane
 }
 
 type Background interface {
@@ -36,8 +40,6 @@ type Driver[P Player] struct {
 
 func NewDriver[P Player](p P) *Driver[P] { return &Driver[P]{p: p} }
 
-const HardwareTail = 150 * time.Millisecond
-
 const dry = 400 * time.Millisecond
 
 func (d *Driver[P]) Yields(b Background) {
@@ -51,7 +53,7 @@ func (d *Driver[P]) Backgrounds() *background.Arbiter {
 	defer d.mu.Unlock()
 
 	if d.arb == nil {
-		d.arb = &background.Arbiter{}
+		d.arb = &background.Arbiter{Ducked: d.p.DuckMedia, Sounding: d.p.SetActive}
 		d.bg = d.arb
 	}
 	return d.arb
@@ -115,6 +117,13 @@ func (d *Driver[P]) Sound(s schema.Stream, level float64, snd tone.Sound) {
 	})
 }
 
+func (d *Driver[P]) ClearStream(s schema.Stream) {
+	if d == nil {
+		return
+	}
+	d.p.Lane(s).Drain()
+}
+
 func (d *Driver[P]) Silence() {
 	d.mu.Lock()
 	c := d.now
@@ -123,6 +132,21 @@ func (d *Driver[P]) Silence() {
 
 	c.stop(d.p)
 	d.p.Drain()
+	d.settle()
+}
+
+func (d *Driver[P]) Cancel(c *Claim) {
+	d.mu.Lock()
+	current := c != nil && d.now == c
+	if current {
+		d.now = nil
+	}
+	d.mu.Unlock()
+	if !current {
+		return
+	}
+
+	c.stop(d.p)
 	d.settle()
 }
 
@@ -182,7 +206,7 @@ func (d *Driver[P]) await(ctx context.Context) time.Time {
 			empty = time.Now()
 		}
 		if time.Since(empty) >= dry {
-			time.Sleep(HardwareTail)
+			time.Sleep(d.p.Latency())
 			return empty
 		}
 	}

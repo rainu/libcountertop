@@ -19,13 +19,13 @@ import (
 )
 
 const (
-	videoSkip   = 10 * time.Second
-	scrimAlpha  = 170
-	nextColumns = 3
-	nextShare   = 0.4
-	flickSpeed  = 300
-	fastTimes   = 2
-	fastShare   = 2.0 / 3
+	videoSkip  = 10 * time.Second
+	scrimAlpha = 170
+	nextWide   = 5
+	nextTall   = 3
+	flickSpeed = 300
+	fastTimes  = 2
+	fastShare  = 2.0 / 3
 )
 
 var (
@@ -110,6 +110,7 @@ func (pv *Renderer) Video(w *gogui.Window, p *videoplayer.Page) gogui.View {
 			pv.options.UI.Presses.Pressable, "video-back", widgets.CornerFloating, 1,
 			func() { pv.options.Shell.Remove(p) },
 		))
+		layers = append(layers, pv.corners(look.Controls, vw, 1)...)
 		layers = append(layers, gogui.Row(gogui.ContainerCfg{
 			ID:          "video-controls",
 			Float:       true,
@@ -131,11 +132,15 @@ func (pv *Renderer) Video(w *gogui.Window, p *videoplayer.Page) gogui.View {
 	if look.Times > 1 {
 		layers = append(layers, pv.fast(look.Times))
 	}
+	if line := pv.captionLine(w, look.Controls, vw, vh, look.Shown); line != nil {
+		layers = append(layers, line)
+	}
 	for _, layer := range pv.options.VideoLayers {
 		if v := layer(w, vw, vh, look.Shown); v != nil {
 			layers = append(layers, v)
 		}
 	}
+	layers = append(layers, pv.popups(w, look.Controls)...)
 
 	cfg := full
 	cfg.ID = "video"
@@ -256,10 +261,9 @@ func centredImage(src string, w, h float32) gogui.View {
 }
 
 func backdrop(look videoplayer.Look, vw, vh int) gogui.View {
-	if look.Backdrop != nil && look.Note == "" {
-		bw, bh := look.Backdrop.Size()
-		scale := min(float32(vw)/float32(max(bw, 1)), float32(vh)/float32(max(bh, 1)))
-		return centredImage(Still(look.Backdrop), float32(bw)*scale, float32(bh)*scale)
+	if b := look.Backdrop; b.Src != "" && look.Note == "" {
+		scale := min(float32(vw)/float32(max(b.Width, 1)), float32(vh)/float32(max(b.Height, 1)))
+		return centredImage(b.Src, float32(b.Width)*scale, float32(b.Height)*scale)
 	}
 	side := float32(min(vw, vh)) * 2 / 5
 	var content []gogui.View
@@ -370,7 +374,7 @@ func (pv *Renderer) videoBand(
 		VAlign:  gogui.VAlignMiddle,
 		HAlign:  gogui.HAlignCenter,
 		Content: []gogui.View{
-			pv.videoTransport(p, now, c),
+			pv.videoTransport(p, now, c, vw, vh),
 		},
 	}))
 
@@ -412,7 +416,11 @@ func (pv *Renderer) videoNext(
 	gutter := bar.Size + 2*bar.GapEdge
 	pad := t.Cfg.PaddingLarge
 	room := float32(vw) - 2*videoRailWidth() - pad.Left - pad.Right - gutter
-	cardW := (room - gap*(nextColumns-1)) / nextColumns
+	across := float32(nextTall)
+	if vw > vh {
+		across = nextWide
+	}
+	cardW := (room - gap*(across-1)) / across
 	cardH := cardW * 9 / 16
 	ink := t.TextStyleDef
 	ink.Color = videoInk
@@ -429,15 +437,15 @@ func (pv *Renderer) videoNext(
 			HAlign:  gogui.HAlignCenter,
 			VAlign:  gogui.VAlignMiddle,
 		}
-		if img := ui.Picture(tr.Art, tr.ArtID); img != nil {
-			iw, ih := img.Size()
+		if src, size, ok := thumbnail(tr.Art, tr.ArtID, cardW, cardW, false); ok {
+			iw, ih := size.X, size.Y
 			fw, fh := cardW/float32(max(iw, 1)), cardH/float32(max(ih, 1))
 			s := max(fw, fh)
 			if ih > iw {
 				s, box.Color = min(fw, fh), gogui.ColorTransparent
 			}
 			box.Content = []gogui.View{gogui.Image(gogui.ImageCfg{
-				Src:    Still(img),
+				Src:    src,
 				Width:  float32(iw) * s,
 				Height: float32(ih) * s,
 			})}
@@ -462,34 +470,22 @@ func (pv *Renderer) videoNext(
 			}
 		}))
 	}
-	rows := make([]gogui.View, 0, (len(cards)+nextColumns-1)/nextColumns)
-	for len(cards) > 0 {
-		n := min(nextColumns, len(cards))
-		rows = append(rows, gogui.Row(gogui.ContainerCfg{
-			Sizing:  gogui.FillFit,
-			Padding: gogui.NoPadding,
-			Spacing: gogui.SpacingMedium,
-			Content: cards[:n],
-		}))
-		cards = cards[n:]
-	}
 	return gogui.Column(gogui.ContainerCfg{
 		Sizing:  gogui.FillFit,
 		Padding: gogui.NoPadding,
 		Spacing: gogui.SpacingSmall,
 		Content: []gogui.View{
 			gogui.Label(say.T("player.next"), quiet),
-			gogui.Column(gogui.ContainerCfg{
+			gogui.Row(gogui.ContainerCfg{
 				ID:         "video-next",
 				Sizing:     gogui.FillFit,
-				MaxHeight:  float32(vh) * nextShare,
-				Padding:    gogui.NewPadding(0, gutter, 0, 0),
+				Padding:    gogui.NewPadding(0, 0, gutter, 0),
 				Spacing:    gogui.SpacingMedium,
 				Scrollable: true,
-				ScrollMode: gogui.ScrollVerticalOnly,
+				ScrollMode: gogui.ScrollHorizontalOnly,
 				Clip:       true,
 				OnGesture:  pv.options.UI.HoldStill,
-				Content:    rows,
+				Content:    cards,
 			}),
 		},
 	})
@@ -535,6 +531,7 @@ func (pv *Renderer) live(
 }
 
 func (pv *Renderer) ad(b *nowplaying.Break) gogui.View {
+	top := reach() * 0.5
 	label := say.T("player.ad")
 	if b.Clips > 0 {
 		label = say.F("player.ad_clip", map[string]any{"Clip": b.Clip, "Clips": b.Clips})
@@ -549,7 +546,7 @@ func (pv *Renderer) ad(b *nowplaying.Break) gogui.View {
 		FloatAnchor:  gogui.FloatTopRight,
 		FloatTieOff:  gogui.FloatTopRight,
 		FloatOffsetX: -reach() * 0.5,
-		FloatOffsetY: reach() * 0.5,
+		FloatOffsetY: top,
 		Color:        adFill,
 		Radius:       gogui.RadiusLarge,
 		Padding:      gogui.PaddingSmall,
@@ -583,26 +580,24 @@ func (pv *Renderer) videoTransport(
 	p *videoplayer.Page,
 	now nowplaying.Now,
 	c videoplayer.Controls,
+	vw, vh int,
 ) gogui.View {
-	type control struct {
-		glyph    string
-		do       func()
-		primary  bool
-		disabled bool
-	}
 	atLive := now.LiveWithin > 0 && liveAt(now) > 0 && liveAt(now)-now.Elapsed <= now.LiveWithin
-	middle := control{glyph: gogui.IconPlay, do: c.Play, primary: true}
+	middle := videoControl{glyph: gogui.IconPlay, do: c.Play, primary: true}
 	if now.Playing && !now.Paused {
-		middle = control{glyph: gogui.IconPause, do: c.Pause, primary: true}
+		middle = videoControl{glyph: gogui.IconPause, do: c.Pause, primary: true}
 	}
-	var shown []control
+	var shown []videoControl
 	if now.Can.Has(nowplaying.CanPrevious) {
-		shown = append(shown, control{glyph: gogui.IconStepBackward, do: c.Previous})
+		shown = append(shown, videoControl{glyph: gogui.IconStepBackward, do: c.Previous})
 	}
 	if c.CanSeek() {
 		shown = append(
 			shown,
-			control{glyph: gogui.IconBackward, do: func() { c.Seek(c.Now().Elapsed - videoSkip) }},
+			videoControl{
+				glyph: gogui.IconBackward,
+				do:    func() { c.Seek(c.Now().Elapsed - videoSkip) },
+			},
 		)
 	}
 	if now.Can.Has(nowplaying.CanPause) {
@@ -611,7 +606,7 @@ func (pv *Renderer) videoTransport(
 	if c.CanSeek() {
 		shown = append(
 			shown,
-			control{
+			videoControl{
 				glyph:    gogui.IconForward,
 				do:       func() { c.Seek(c.Now().Elapsed + videoSkip) },
 				disabled: atLive,
@@ -619,48 +614,89 @@ func (pv *Renderer) videoTransport(
 		)
 	}
 	if now.Can.Has(nowplaying.CanNext) {
-		shown = append(shown, control{glyph: gogui.IconStepForward, do: c.Next})
+		shown = append(shown, videoControl{glyph: gogui.IconStepForward, do: c.Next})
 	}
 	if now.Can.Has(nowplaying.CanStop) {
-		shown = append(shown, control{glyph: gogui.IconStop, do: func() {
+		shown = append(shown, videoControl{glyph: gogui.IconStop, do: func() {
 			c.Stop()
 			pv.options.Shell.Remove(p)
 		}})
 	}
+	if cc, ok := captionControl(c); ok {
+		shown = append(shown, cc)
+	}
+	if pv.shrinks(p) {
+		shown = append(shown, videoControl{
+			glyph: gogui.IconCompress,
+			do:    func() { pv.shrink(p, vw, vh) },
+		})
+	}
 
-	t := gogui.CurrentTheme()
+	wide := reach() * float32(max(len(shown)-1, 0))
+	for _, b := range shown {
+		wide += b.size() * 2
+	}
+	pad := gogui.CurrentTheme().Cfg.PaddingLarge
+	scale := min(1, (float32(vw)-pad.Left-pad.Right)/max(wide, 1))
+
 	var buttons []gogui.View
 	for i, b := range shown {
-		st, fill := t.TextStyleIconLarge, gogui.Color{R: 0x2a, G: 0x2a, B: 0x2a, A: 0xff}
-		st.Color, st.Size = videoInk, reach()*0.9
-		if b.primary {
-			fill = t.Cfg.ColorAccent
-			st.Color, st.Size = t.Cfg.ColorBackground, reach()*1.2
-		}
-		var do func(gogui.EventCtx)
-		if b.disabled {
-			fill = gogui.Color{R: 0x1a, G: 0x1a, B: 0x1a, A: 0xff}
-			st.Color = gogui.Color{R: 0x55, G: 0x55, B: 0x55, A: 0xff}
-		} else {
-			act := b.do
-			do = func(gogui.EventCtx) {
-				p.Linger()
-				act()
-			}
-		}
-		buttons = append(
-			buttons,
-			pv.options.UI.Presses.Button(fmt.Sprintf("video-%d", i), b.glyph, st, fill, do),
-		)
+		buttons = append(buttons, pv.videoButton(fmt.Sprintf("video-%d", i), b, p, scale))
 	}
 	return gogui.Row(
 		gogui.ContainerCfg{
 			Sizing:  gogui.FitFit,
+			Padding: gogui.NoPadding,
 			VAlign:  gogui.VAlignMiddle,
-			Spacing: gogui.SpacingPx(reach()),
+			Spacing: gogui.SpacingPx(reach() * scale),
 			Content: buttons,
 		},
 	)
+}
+
+type videoControl struct {
+	glyph    string
+	family   string
+	do       func()
+	primary  bool
+	disabled bool
+}
+
+func (b videoControl) size() float32 {
+	if b.primary {
+		return reach() * 1.2
+	}
+	return reach() * 0.9
+}
+
+func (pv *Renderer) videoButton(
+	id string,
+	b videoControl,
+	p *videoplayer.Page,
+	scale float32,
+) gogui.View {
+	t := gogui.CurrentTheme()
+	st, fill := t.TextStyleIconLarge, gogui.Color{R: 0x2a, G: 0x2a, B: 0x2a, A: 0xff}
+	st.Color, st.Size = videoInk, b.size()*scale
+	if b.family != "" {
+		st.Family = b.family
+	}
+	if b.primary {
+		fill = t.Cfg.ColorAccent
+		st.Color = t.Cfg.ColorBackground
+	}
+	var do func(gogui.EventCtx)
+	if b.disabled {
+		fill = gogui.Color{R: 0x1a, G: 0x1a, B: 0x1a, A: 0xff}
+		st.Color = gogui.Color{R: 0x55, G: 0x55, B: 0x55, A: 0xff}
+	} else {
+		act := b.do
+		do = func(gogui.EventCtx) {
+			p.Linger()
+			act()
+		}
+	}
+	return pv.options.UI.Presses.Button(id, b.glyph, st, fill, do)
 }
 
 func nonEmpty(ss ...string) []string {

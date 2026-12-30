@@ -61,7 +61,6 @@ type App struct {
 	pin      string
 	picking  *plex.Profile
 	wrong    bool
-	failed   string
 	starting string
 	view     string
 	genre    string
@@ -163,7 +162,7 @@ func (a *App) home(w *gogui.Window) gogui.View {
 	case !loaded:
 		return note(say.T("home.loading"))
 	case err != nil && len(hubs) == 0:
-		return note(say.T("plex.unreachable"))
+		return a.unreachable()
 	case len(hubs) == 0:
 		return note(say.T("plex.empty"))
 	}
@@ -255,7 +254,7 @@ func (a *App) show(it plex.Item) {
 
 func (a *App) play(it plex.Item, resume bool) {
 	a.mu.Lock()
-	a.starting, a.failed = it.RatingKey, ""
+	a.starting = it.RatingKey
 	a.mu.Unlock()
 	a.redraw()
 	safe.Go("plex play", func() {
@@ -265,9 +264,6 @@ func (a *App) play(it plex.Item, resume bool) {
 		}
 		a.mu.Lock()
 		a.starting = ""
-		if err != nil {
-			a.failed = it.RatingKey
-		}
 		a.mu.Unlock()
 		a.redraw()
 	})

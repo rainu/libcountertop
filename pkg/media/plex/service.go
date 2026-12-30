@@ -23,6 +23,7 @@ const (
 	pageSize   = 60
 	pageWindow = 3
 	callTime   = 20 * time.Second
+	retryAfter = 15 * time.Second
 )
 
 type Status int
@@ -154,6 +155,46 @@ func (s *Service) Open() {
 	s.status = Connecting
 	s.mu.Unlock()
 	safe.Go("plex connect", s.connect)
+}
+
+func (s *Service) Retry() {
+	s.mu.Lock()
+	connected := s.connected
+	if connected {
+		s.dropFailedLocked()
+	}
+	s.mu.Unlock()
+	if !connected {
+		s.Open()
+		return
+	}
+	s.redraw()
+}
+
+func (s *Service) dropFailedLocked() {
+	if s.home.err != nil && !s.home.busy {
+		s.home = &shelf[Hub]{}
+	}
+	if s.sections.err != nil && !s.sections.busy {
+		s.sections = &shelf[Section]{}
+	}
+	dropFailed(s.pages)
+	dropFailed(s.rows)
+	dropFailed(s.seen)
+	dropFailed(s.sorts)
+	dropFailed(s.letters)
+	dropFailed(s.genres)
+	dropFailed(s.children)
+	dropFailed(s.details)
+	dropFailed(s.searches)
+}
+
+func dropFailed[K comparable, T any](m map[K]*shelf[T]) {
+	for k, v := range m {
+		if v.err != nil && !v.busy {
+			delete(m, k)
+		}
+	}
 }
 
 func (s *Service) dropStaleLocked() {
@@ -673,7 +714,8 @@ func load[T any](
 	s.mu.Lock()
 	sh := which()
 	lib := s.library
-	due := lib != nil && !sh.busy && (!sh.loaded || sh.at.IsZero())
+	due := lib != nil && !sh.busy &&
+		(!sh.loaded || sh.at.IsZero() || sh.err != nil && time.Since(sh.at) > retryAfter)
 	if due {
 		sh.busy = true
 	}

@@ -82,7 +82,7 @@ func (h *helper) conn(c *net.UnixConn) {
 		}
 		switch binary.LittleEndian.Uint32(hdr) {
 		case 1:
-			send(c, 1, nil, 6, 12, 20)
+			send(c, 1, nil, 7, 12, 20)
 		case 2:
 			f, _ := os.CreateTemp(h.t.TempDir(), "ui")
 			if err := f.Truncate(int64(w[3] * w[4] * 4)); err != nil {

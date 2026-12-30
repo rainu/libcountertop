@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -70,6 +71,8 @@ type Exif struct {
 	City    string `json:"city"`
 	State   string `json:"state"`
 	Country string `json:"country"`
+
+	Description string `json:"description"`
 }
 
 type Asset struct {
@@ -93,10 +96,11 @@ type Memory struct {
 }
 
 type Selection struct {
-	Albums    []string
-	Tags      []string
-	People    []string
-	Favorites bool
+	Albums     []string
+	SkipAlbums []string
+	Tags       []string
+	People     []string
+	Favorites  bool
 }
 
 func New(base, key string) *Client {
@@ -153,13 +157,22 @@ func (c *Client) Random(ctx context.Context, s Selection, n int) ([]Asset, error
 		"visibility": map[string]any{"eq": "timeline"},
 	}
 	for key, ids := range map[string][]string{
-		"albumIds":  s.Albums,
 		"tagIds":    s.Tags,
 		"personIds": s.People,
 	} {
 		if len(ids) > 0 {
 			filter[key] = map[string]any{"any": ids}
 		}
+	}
+	albums := map[string]any{}
+	if len(s.Albums) > 0 {
+		albums["any"] = s.Albums
+	}
+	if len(s.SkipAlbums) > 0 {
+		albums["none"] = s.SkipAlbums
+	}
+	if len(albums) > 0 {
+		filter["albumIds"] = albums
 	}
 	if s.Favorites {
 		filter["isFavorite"] = map[string]any{"eq": true}
@@ -172,6 +185,35 @@ func (c *Client) Random(ctx context.Context, s Selection, n int) ([]Asset, error
 	}
 	var out []Asset
 	return out, c.call(ctx, http.MethodPost, "/api/search/random", body, &out)
+}
+
+// OutsideAlbums is which of the assets are in none of the albums.
+func (c *Client) OutsideAlbums(
+	ctx context.Context,
+	assets, albums []string,
+) (map[string]bool, error) {
+	out := make(map[string]bool, len(assets))
+	for some := range slices.Chunk(assets, maxRandom) {
+		either := make([]map[string]any, len(some))
+		for i, id := range some {
+			either[i] = map[string]any{"id": map[string]any{"eq": id}}
+		}
+		body := map[string]any{
+			"filter": map[string]any{
+				"albumIds": map[string]any{"none": albums},
+				"or":       either,
+			},
+			"size": len(some),
+		}
+		var found []Asset
+		if err := c.call(ctx, http.MethodPost, "/api/search/random", body, &found); err != nil {
+			return nil, err
+		}
+		for _, a := range found {
+			out[a.ID] = true
+		}
+	}
+	return out, nil
 }
 
 func (c *Client) Memories(ctx context.Context, day time.Time) ([]Memory, error) {

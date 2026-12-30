@@ -28,6 +28,13 @@ func (q *Queue) Overlay(samples []int16) {
 	q.pending = Mix(q.pending, samples)
 }
 
+// Return puts samples back at the front.
+func (q *Queue) Return(samples []int16) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.pending = append(samples, q.pending...)
+}
+
 func (q *Queue) Take() []int16 {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -49,12 +56,6 @@ func (q *Queue) Next(n int) []int16 {
 		q.pending = nil
 	}
 	return chunk
-}
-
-func (q *Queue) Adjust(rewrite func([]int16)) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	rewrite(q.pending)
 }
 
 func (q *Queue) Clear() {

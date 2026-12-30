@@ -14,15 +14,29 @@ import (
 	config "github.com/ygelfand/libcountertop/pkg/settings/schema"
 )
 
-func (c *Camera) Select(stream config.CallStream) (int, Size, bool) {
+func (c *Camera) Select(stream config.CallStream, most Size) (int, Size, bool) {
 	sizes := c.sessions.Sizes()
-	if len(sizes) == 0 {
+	at, ok := choose(sizes, stream, most)
+	if !ok {
 		return 0, Size{}, false
 	}
-	if stream == config.CallSub && len(sizes) > 1 {
-		return 1, Size(sizes[1]), true
+	return at, Size(sizes[at]), true
+}
+
+func choose(
+	sizes []camerasession.Size,
+	stream config.CallStream,
+	most Size,
+) (at int, ok bool) {
+	if len(sizes) == 0 {
+		return 0, false
 	}
-	return 0, Size(sizes[0]), true
+	area := most.Width * most.Height
+	if len(sizes) > 1 &&
+		(stream == config.CallSub || area > 0 && sizes[0].Width*sizes[0].Height > area) {
+		return 1, true
+	}
+	return 0, true
 }
 
 type Camera struct {

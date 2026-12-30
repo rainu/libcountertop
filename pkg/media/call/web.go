@@ -47,6 +47,8 @@ func (l webLine) send(_ context.Context, what string, m envelope) (int, error) {
 	}
 }
 
+func (webLine) stun(context.Context) []string { return nil }
+
 type webCalls struct {
 	c     *Calls
 	peers func() []discovery.Peer
@@ -100,7 +102,7 @@ func (c *Calls) Handler(peers func() []discovery.Peer) http.Handler {
 func (h *webCalls) view(w http.ResponseWriter, _ *http.Request) {
 	v := webView{Peers: []webPeer{}, Video: h.c.options.Video != nil}
 	for _, p := range h.peers() {
-		if p.Standing.Trusted() {
+		if p.Callable() {
 			v.Peers = append(v.Peers, peerOf(p))
 		}
 	}
@@ -136,6 +138,7 @@ func (h *webCalls) dial(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such device", http.StatusNotFound)
 		return
 	}
+	p = h.c.fresh(p)
 	err := h.c.Start(p, body.Video && p.Video() && h.c.options.Video != nil)
 	switch {
 	case errors.Is(err, ErrBusy):

@@ -30,14 +30,27 @@ const (
 )
 
 type Device struct {
-	ID      string   `json:"id"`
-	Name    string   `json:"name"`
-	Model   string   `json:"model"`
-	Board   string   `json:"board"`
-	Version string   `json:"version"`
-	Pages   []string `json:"pages"`
-	Screen  bool     `json:"screen"`
-	Wifi    bool     `json:"wifi"`
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	Model    string   `json:"model"`
+	Board    string   `json:"board"`
+	Version  string   `json:"version"`
+	Pages    []string `json:"pages"`
+	Screen   bool     `json:"screen"`
+	Wifi     bool     `json:"wifi"`
+	Speakers bool     `json:"speakers"`
+	Firmware bool     `json:"firmware"`
+	Restart  bool     `json:"restart"`
+	Sounds   bool     `json:"sounds"`
+	Tones    bool     `json:"tones"`
+	Groups   bool     `json:"app_groups"`
+	IPTV     bool     `json:"iptv"`
+	Logging  bool     `json:"logging"`
+}
+
+type Logging interface {
+	LevelName() string
+	SetLevelName(string) error
 }
 
 type States interface {
@@ -69,6 +82,15 @@ type Options struct {
 	Input    *textentry.Controller
 	Wifi     Wifi
 	Fired    Fired
+	Firmware Firmware
+	Restart  Restarter
+	// Sounds plays sound settings, by their domain.
+	Sounds map[string]Sounds
+	Tones  Tones
+	// AppGroups lets the web page edit the Apps screen's sections.
+	AppGroups AppGroups
+	IPTV      http.Handler
+	Logging   Logging
 }
 
 type API struct {
@@ -176,6 +198,8 @@ func (a *API) Routes() map[string]http.Handler {
 		"POST " + Prefix + "/actions/{name}":          auth(a.runAction),
 		"POST " + Prefix + "/buttons/{id}":            auth(a.press),
 		"GET " + Prefix + "/logs":                     auth(a.logs),
+		"GET " + Prefix + "/log/level":                auth(a.logLevel),
+		"PUT " + Prefix + "/log/level":                auth(a.setLogLevel),
 		"GET " + Prefix + "/diagnostics":              auth(a.diagnostics),
 		"GET " + Prefix + "/screen":                   a.requireControl(http.HandlerFunc(a.screen)),
 		"GET " + Prefix + "/screenshot": a.requireControl(
@@ -189,12 +213,37 @@ func (a *API) Routes() map[string]http.Handler {
 		"DELETE " + Prefix + "/control/session": a.requireInput(
 			http.HandlerFunc(a.endControl),
 		),
-		"GET " + Prefix + "/control/keyboard":  a.requireInput(http.HandlerFunc(a.keyboard)),
-		"POST " + Prefix + "/control/keyboard": a.requireInput(http.HandlerFunc(a.keyboard)),
-		"GET " + Prefix + "/devices/{board}":   auth(a.picture),
-		"GET " + Prefix + "/wifi":              auth(a.wifiState),
-		"GET " + Prefix + "/wifi/networks":     auth(a.wifiScan),
-		"POST " + Prefix + "/wifi":             auth(a.wifiMove),
+		"GET " + Prefix + "/control/keyboard": a.requireInput(
+			http.HandlerFunc(a.keyboard),
+		),
+		"POST " + Prefix + "/control/keyboard": a.requireInput(
+			http.HandlerFunc(a.keyboard),
+		),
+		"GET " + Prefix + "/devices/{board}":              auth(a.picture),
+		"GET " + Prefix + "/wifi":                         auth(a.wifiState),
+		"GET " + Prefix + "/wifi/networks":                auth(a.wifiScan),
+		"POST " + Prefix + "/wifi":                        auth(a.wifiMove),
+		"GET " + Prefix + "/firmware":                     auth(a.firmwareState),
+		"POST " + Prefix + "/firmware/check":              auth(a.firmwareCheck),
+		"POST " + Prefix + "/firmware/install":            auth(a.firmwareInstall),
+		"GET " + Prefix + "/restart":                      auth(a.restartState),
+		"POST " + Prefix + "/restart":                     auth(a.restart),
+		"GET " + Prefix + "/sounds/{domain}/{name}":       auth(a.sound),
+		"POST " + Prefix + "/sounds/{domain}/{name}/play": auth(a.playSound),
+		"GET " + Prefix + "/appgroups":                    auth(a.appGroups),
+		"DELETE " + Prefix + "/appgroups":                 auth(a.resetAppGroups),
+		"GET " + Prefix + "/appgroups/font":               auth(a.iconFont),
+		"PUT " + Prefix + "/appgroups":                    auth(a.setAppGroups),
+		"GET " + Prefix + "/tones/{value}":                auth(a.tone),
+		"POST " + Prefix + "/tones/{value}/play":          auth(a.playTone),
+	}
+	if a.o.IPTV != nil {
+		at := Prefix + "/iptv"
+		inner := a.require(http.StripPrefix(at, a.o.IPTV))
+		for _, method := range []string{"GET", "PUT"} {
+			routes[method+" "+at] = inner
+			routes[method+" "+at+"/*"] = inner
+		}
 	}
 	for name, h := range a.o.Pages {
 		at := Prefix + "/" + name
@@ -237,11 +286,17 @@ func (a *API) Handler() http.Handler {
 }
 
 type domainFields struct {
-	Domain     string          `json:"domain"`
-	SectionKey string          `json:"section_key"`
-	Section    string          `json:"section"`
-	Fields     []setting.Field `json:"fields"`
-	order      int
+	Domain     string `json:"domain"`
+	SectionKey string `json:"section_key"`
+	// Tier is the top-level heading the section sits under, by key and in words.
+	TierKey string `json:"tier_key"`
+	Tier    string `json:"tier"`
+	Section string `json:"section"`
+	Note    string `json:"section_note,omitempty"`
+	// NoteOnRestart keeps the note to while a restart is pending.
+	NoteOnRestart bool            `json:"section_note_on_restart,omitempty"`
+	Fields        []setting.Field `json:"fields"`
+	order         int
 }
 
 func (a *API) device(w http.ResponseWriter, _ *http.Request) {
@@ -249,6 +304,18 @@ func (a *API) device(w http.ResponseWriter, _ *http.Request) {
 	d.Pages = slices.Sorted(maps.Keys(a.o.Pages))
 	d.Screen = a.o.Screen != nil
 	d.Wifi = a.o.Wifi != nil
+	d.Firmware = a.o.Firmware != nil
+	d.Restart = a.o.Restart != nil
+	d.Sounds = len(a.o.Sounds) > 0
+	d.Tones = a.o.Tones != nil
+	d.Groups = a.o.AppGroups != nil
+	d.IPTV = a.o.IPTV != nil
+	d.Logging = a.o.Logging != nil
+	if a.o.States != nil {
+		d.Speakers = slices.ContainsFunc(a.o.States.Actions(), func(act esphome.Action) bool {
+			return act.Name == "bluetooth_speakers"
+		})
+	}
 	reply(w, d)
 }
 
@@ -277,14 +344,30 @@ func (a *API) list(w http.ResponseWriter, _ *http.Request) {
 		if !ok {
 			continue
 		}
-		order, key := sectionOf(b.Domain())
-		out = append(out, domainFields{
-			Domain:     b.Domain(),
-			SectionKey: key,
-			Section:    say.T(key),
-			Fields:     d.Fields(),
-			order:      order,
-		})
+		// A domain whose fields go to more than one section shows once in each.
+		bySection := map[string][]setting.Field{}
+		var keys []string
+		for _, f := range a.sounding(b.Domain(), d.Fields()) {
+			key := fieldSection(b.Domain(), f.Name)
+			if _, seen := bySection[key]; !seen {
+				keys = append(keys, key)
+			}
+			bySection[key] = append(bySection[key], f)
+		}
+		for _, key := range keys {
+			text, onRestart := noteOf(key)
+			out = append(out, domainFields{
+				Domain:        b.Domain(),
+				SectionKey:    key,
+				TierKey:       tierOf(key),
+				Tier:          say.T(tierOf(key)),
+				Section:       say.T(key),
+				Note:          text,
+				NoteOnRestart: onRestart,
+				Fields:        bySection[key],
+				order:         orderOf(key),
+			})
+		}
 	}
 	slices.SortStableFunc(out, func(x, y domainFields) int { return cmp.Compare(x.order, y.order) })
 	reply(w, out)

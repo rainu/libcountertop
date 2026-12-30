@@ -92,7 +92,7 @@ func dialLook(f *face) (gogui.View, skin) {
 					upper:  true,
 					spaced: false,
 				}.label(
-					f.now.Format("Mon 2 Jan"),
+					say.Date(f.now, say.ShortWeekdayDate),
 					u*0.045,
 					sk.muted,
 					false,

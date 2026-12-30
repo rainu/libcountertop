@@ -1,9 +1,13 @@
 package mediaplayer
 
 import (
+	"context"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/ygelfand/libcountertop/pkg/audio/mix"
+	"github.com/ygelfand/libcountertop/pkg/audio/noise"
 	"github.com/ygelfand/libcountertop/pkg/audio/sound"
 	"github.com/ygelfand/libcountertop/pkg/audio/tone"
 	"github.com/ygelfand/libcountertop/pkg/media/nowplaying"
@@ -27,11 +31,14 @@ type speaker struct{}
 
 func (*speaker) Play([]int16)                               {}
 func (*speaker) Take() []int16                              { return nil }
-func (*speaker) Adjust(func([]int16))                       {}
 func (*speaker) Drain()                                     {}
 func (*speaker) Queued() int                                { return 0 }
+func (*speaker) Latency() time.Duration                     { return 0 }
+func (*speaker) DuckMedia(bool)                             {}
+func (*speaker) SetActive(bool)                             {}
 func (*speaker) Chime(schema.Stream, float64, ...tone.Note) {}
 func (*speaker) Overlay(schema.Stream, []int16)             {}
+func (*speaker) Lane(schema.Stream) mix.Lane                { return mix.Lane{} }
 func (*speaker) PlayVoice([]int16)                          {}
 
 type volume struct{}
@@ -66,6 +73,57 @@ func (*peer) Previous()     {}
 func (p *peer) Now() Now    { return p.now }
 func (p *peer) Kind() Kind  { return p.kind }
 func (*peer) Label() string { return "the kitchen" }
+
+type stopped struct {
+	peer
+	stops int
+}
+
+func (s *stopped) Stop() { s.stops++ }
+
+type full struct{ speaker }
+
+func (*full) Queued() int { return 48000 }
+
+func TestNoiseStopsWhatPlaysWithoutOpeningThePlayer(t *testing.T) {
+	s := &speaker{}
+	p := New(Options[*speaker]{
+		Media:    &full{},
+		Sound:    sound.NewDriver(s),
+		Rate:     48000,
+		Channels: 2,
+		Volume:   volume{},
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	p.Start(ctx)
+	t.Cleanup(func() {
+		cancel()
+		if err := p.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	cast := &stopped{peer: peer{kind: FromCast}}
+	p.Began(cast)
+	opened := 0
+	p.Begun.Listen(func(Source) { opened++ })
+
+	p.Stream().PlayNoise(noise.Names()[0])
+
+	if cast.stops != 1 || opened != 0 {
+		t.Errorf(
+			"noise stopped the cast %d times and opened the player %d times",
+			cast.stops,
+			opened,
+		)
+	}
+}
+
+type nextTrack struct {
+	peer
+	of *peer
+}
+
+func (t *nextTrack) Playback() any { return t.of }
 
 func held(t *testing.T) Now {
 	t.Helper()
@@ -218,9 +276,13 @@ func TestOnlyANewSessionOpensThePlayer(t *testing.T) {
 		t.Error("the same source beginning again, a next track or a resume, opened the player")
 	}
 
-	p.Began(&peer{kind: FromBluetooth})
+	p.Began(&nextTrack{peer: peer{kind: FromBluetooth}, of: phone})
 	if opens() {
-		t.Error("another source of the same kind, a cast's next track, opened the player")
+		t.Error("the next track of the same playback opened the player")
+	}
+	p.Began(&peer{kind: FromBluetooth})
+	if !opens() {
+		t.Error("another playback of the same kind beginning did not open the player")
 	}
 	p.Began(phone)
 	opens()

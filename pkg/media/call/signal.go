@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/ygelfand/libcountertop/pkg/media/rtc"
 	discovery "github.com/ygelfand/libcountertop/pkg/network/peer"
 	"github.com/ygelfand/libcountertop/pkg/say"
 	"github.com/ygelfand/libcountertop/pkg/settings/schema"
@@ -80,7 +81,8 @@ func (c *Calls) incoming(m envelope, p discovery.Peer, l line) int {
 	if !cfg.Incoming {
 		return http.StatusForbidden
 	}
-	auto := cfg.Answers(p.ID) || (m.User != "" && cfg.AnswersUser(m.User))
+	_, far := l.(farLine)
+	auto := !far && (cfg.Answers(p.ID) || (m.User != "" && cfg.AnswersUser(m.User)))
 	c.mu.Lock()
 	if c.now != nil {
 		c.mu.Unlock()
@@ -134,6 +136,10 @@ func (c *Calls) incoming(m envelope, p discovery.Peer, l line) int {
 	s.worker("call ring", func() {
 		if ring(ringing, c.options.Sound, snd) {
 			slog.Info("call missed", "from", p.Name)
+			if far {
+				c.requestEnd(s, ReasonUnanswered)
+				return
+			}
 			c.requestClose(s, ReasonUnanswered)
 		}
 	})
@@ -148,7 +154,11 @@ func (c *Calls) answered(w http.ResponseWriter, r *http.Request) {
 	}
 	c.mu.Lock()
 	s := c.now
-	ok := s != nil && s.ID == m.Call && s.State == Calling && s.link != nil
+	var link *rtc.Link
+	ok := s != nil && s.ID == m.Call && s.State == Calling
+	if ok {
+		link, ok = s.link.(*rtc.Link)
+	}
 	if ok {
 		s.remote = Size{Width: m.Width, Height: m.Height}
 	}
@@ -158,7 +168,7 @@ func (c *Calls) answered(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.show(s)
-	if err := s.link.Answered(m.SDP); err != nil {
+	if err := link.Answered(m.SDP); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		c.fail(s, "answered", err)
 		return

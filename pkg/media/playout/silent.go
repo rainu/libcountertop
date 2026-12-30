@@ -34,13 +34,17 @@ type silentQueue struct {
 	now     func() time.Time
 	touched time.Time
 	pending time.Duration
-	speed   int
+	speed   float64
+	pulled  uint64
+	heard   uint64
 }
 
 func (q *silentQueue) update() {
 	now := q.now()
 	if !q.touched.IsZero() {
-		q.pending = max(0, q.pending-now.Sub(q.touched)*time.Duration(max(q.speed, 1)))
+		was := q.pending
+		q.pending = max(0, q.pending-time.Duration(float64(now.Sub(q.touched))*max(q.speed, 1)))
+		q.heard += uint64((was - q.pending) * 48000 / time.Second)
 	}
 	q.touched = now
 }
@@ -49,6 +53,7 @@ func (q *silentQueue) Play(s []int16) {
 	defer q.mu.Unlock()
 	q.update()
 	q.pending += time.Duration(len(s)/2) * time.Second / 48000
+	q.pulled += uint64(len(s) / 2)
 }
 func (q *silentQueue) Queued() int {
 	q.mu.Lock()
@@ -69,7 +74,7 @@ func (q *silentQueue) Drain()               { q.mu.Lock(); defer q.mu.Unlock(); 
 func (q *silentQueue) Adjust(func([]int16)) {}
 
 // Speed changes only the discard clock; silent playback never touches a mixer.
-func (q *silentQueue) Speed(times int) {
+func (q *silentQueue) Speed(times float64) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.update()
@@ -78,3 +83,6 @@ func (q *silentQueue) Speed(times int) {
 
 // Duck is intentionally inert: this queue discards audio without a mixer.
 func (q *silentQueue) Duck(float32) {}
+
+func (q *silentQueue) Pulled() uint64 { q.mu.Lock(); defer q.mu.Unlock(); return q.pulled }
+func (q *silentQueue) Heard() uint64  { q.mu.Lock(); defer q.mu.Unlock(); q.update(); return q.heard }

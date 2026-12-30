@@ -22,3 +22,5 @@ func TestFeedVideoUsesNavigableCardNotImageDecoder(t *testing.T) {
 		t.Fatal("video metadata lost")
 	}
 }
+
+func (feedTestSource) Empty() bool { return false }

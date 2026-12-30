@@ -47,7 +47,7 @@ type Home interface {
 
 type Options struct {
 	Alarm   func() (release func())
-	Chime   func()
+	Chime   func(ctx context.Context) (repeatAfter time.Duration)
 	RingFor func() time.Duration
 
 	Countdown Countdown
@@ -411,9 +411,13 @@ func (t *Timers) start(sound Options) {
 func (t *Timers) ring(ctx context.Context, sound Options) {
 	defer func() {
 		t.mu.Lock()
+		cancel := t.stop
 		t.stop = nil
 		t.done = map[string]*timer{}
 		t.mu.Unlock()
+		if cancel != nil {
+			cancel()
+		}
 		t.show()
 	}()
 
@@ -427,8 +431,9 @@ func (t *Timers) ring(ctx context.Context, sound Options) {
 	}
 	over := time.After(length)
 	for {
+		next := ringEvery
 		if sound.Chime != nil {
-			sound.Chime()
+			next = max(next, sound.Chime(ctx))
 		}
 
 		select {
@@ -437,7 +442,7 @@ func (t *Timers) ring(ctx context.Context, sound Options) {
 		case <-over:
 			slog.Info("timer rang out", "for", length)
 			return
-		case <-time.After(ringEvery):
+		case <-time.After(next):
 		}
 	}
 }

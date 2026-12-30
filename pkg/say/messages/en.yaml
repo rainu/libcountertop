@@ -36,7 +36,7 @@ actions:
     none: You have no upcoming alarm
     not_ringing: No alarm is ringing
     not_snoozed: No ringing alarm can be snoozed
-    "off": '{{.Alarm}}, disabled'
+    'off': '{{.Alarm}}, disabled'
     once: one time
     sentence:
       delete: (delete|remove|cancel) [my|the] {target} alarm
@@ -69,6 +69,7 @@ actions:
   call:
     _: Call a device
     busy: Already in a call
+    blocked: 'I can''t call {{.Peer}}: {{.Why}}'
     foreign: '{{.Peer}} isn''t in this home'
     sentence:
       call: (call|ring|intercom) [the] {peer}
@@ -91,6 +92,28 @@ actions:
       bare: hang up
       call: hang up [the] (call|phone)
       end: (end|decline|reject) [the] call
+  iptv:
+    _: Watch IPTV
+    account: Set up IPTV on this device first
+    channel: Say a channel
+    ending: on iptv
+    failed: Couldn't reach the IPTV server
+    playing: Playing {{.Channel}}
+    sentence:
+      watch: (watch|put on) {channel}
+      watch_service: (watch|put on) {channel} on iptv
+    unknown: I couldn't find {{.Channel}} on IPTV
+  stremio:
+    _: 'Open a Stremio title'
+    ending: 'on stremio'
+    failed: 'Couldn''t reach the Stremio addons'
+    noaddons: 'Add Stremio addons on this device first'
+    opening: 'Opening {{.Title}}'
+    sentence:
+      open: '(open|watch|find) [the] (movie|film|show|series) {title}'
+      open_service: '(open|watch|find) {title} on stremio'
+    unknown: 'I couldn''t find {{.Title}} on Stremio'
+    which: 'Say a title'
   personal:
     _: Personal requests
     reply:
@@ -109,7 +132,7 @@ actions:
       no_phone: '{{.Name}}, there''s no phone set up for you.'
       remind:
         not_caught: Sorry, I didn't catch when.
-        set: I'll send a reminder to your phone in {{if .Hours}}{{.Hours}} hour{{if ne .Hours 1}}s{{end}}{{else}}{{.Minutes}} minute{{if ne .Minutes 1}}s{{end}}{{end}}.
+        set: 'I''ll send a reminder to your phone in {{if .Hours}}{{.Hours}} hour{{if ne .Hours 1}}s{{end}}{{else}}{{.Minutes}} minute{{if ne .Minutes 1}}s{{end}}{{end}}.'
       unlinked: '{{.Name}}, your voice isn''t linked to a person yet.'
       unrecognized: Sorry, I couldn't recognize your voice.
     sentence:
@@ -151,7 +174,7 @@ actions:
   youtube_tv:
     _: Watch YouTube TV
     channel: Say a channel or a show
-    device: There's no device called {{.Device}}
+    ending: on youtube tv
     here:
       _: Playing {{.Show}} on {{.Channel}}
       channel: Playing {{.Channel}}
@@ -159,10 +182,12 @@ actions:
     sentence:
       watch: (watch|put on) {channel}
       watch_on: (watch|put on) {channel} on [the] {device}
+      watch_service: (watch|put on) {channel} on youtube tv
     unknown: I looked for {{.Channel}} on YouTube TV, but it either isn't available or can't be played right now
     watching:
       _: Playing {{.Show}} on {{.Channel}} on {{.Device}}
       channel: Playing {{.Channel}} on {{.Device}}
+    device: There's no device called {{.Device}}
 airplay:
   code: Enter this code on {{.Client}}
 alarm:
@@ -175,8 +200,9 @@ alarm:
   light: Wake light
   minute: Minute
   minutes: '{{.N}} min'
+  more: "More options"
   name: Name
-  "on": Alarm on
+  'on': Alarm on
   once: Once
   ramp: Gentle start
   repeat: Repeat
@@ -232,15 +258,35 @@ align:
   left: Left
   random: Random
   right: Right
+appsections:
+  group: "Groups"
+  title: "Dock and App Launcher"
 apps:
   empty: No apps
   group:
     apps: Apps
   hint: Tap the star to keep an app in the dock. Hold a tile, then drag it to move it.
+  icons:
+    large: "Large"
+    medium: "Medium"
+    small: "Small"
+  section:
+    home: "Home"
+    everyday: "Everyday"
+    listen: "Listen"
+    watch: "Watch"
+    talk: "Talk"
+    more: "More"
   setting:
+    icons:
+      _: "Icon size"
+      help: "How large the Apps screen draws icons"
     dock:
       _: Apps in the dock
       help: Comma-separated app ids shown in the dock, in app order
+    hidden:
+      _: Hidden apps
+      help: Comma-separated app ids left out of the apps list and the dock
     order:
       _: App order
       help: Comma-separated app ids listed first, in this order; unlisted apps follow
@@ -277,6 +323,9 @@ assistants:
     gemini:
       _: Gemini wake word
       help: Offers Google's "Hey Google" wake word, downloading its model when chosen
+    follow_up_chime:
+      _: Follow-up chime
+      help: Plays the wake chime when listening again after a reply
     known_voices:
       _: Recognized voices only
       help: Starts a request only when the wake word matches an enrolled voice profile
@@ -338,7 +387,36 @@ bluetooth:
   connected_sources: Connected devices
   group:
     bluetooth: Bluetooth
+  out:
+    also_here: Also play here
+    autoconnect: Connect automatically
+    connect: Connect
+    connected: Connected
+    connecting: Connecting
+    decibels: '{{.N}} dB'
+    delay: Delay
+    disconnect: Disconnect
+    in_room: In this room
+    offset: Delay adjustment
+    media_only: Media only
+    milliseconds: '{{.N}} ms'
+    unreported: Not reported
+    forget: Forget
+    level: Level
+    off: Not connected
+    failed: Scan failed
+    nearby: Nearby
+    none: No headphones or speakers found
+    playing: Playing
+    scan: Scan again
+    scanning: Looking for headphones and speakers…
   setting:
+    also_here:
+      _: Also play here
+      help: Plays on this device too while Bluetooth speakers or headphones play
+    media_only:
+      _: Bluetooth media only
+      help: Sends only music and video to Bluetooth speakers; alerts and voice stay on this device
     proxy:
       _: Bluetooth proxy
       help: Relays nearby Bluetooth devices to Home Assistant as an ESPHome Bluetooth proxy
@@ -356,7 +434,16 @@ boot:
   skip: Skip
   stranded: Lost contact with the screen
 broadcast:
+  all: Broadcast to all
+  away: 'Not available: {{.Names}}'
+  connecting: Connecting…
+  done: Done
   from: From {{.Peer}}
+  heard: 'Heard by: {{.Names}}'
+  hold: Hold to talk
+  muted: Microphone is muted
+  nobody: No device can hear this
+  talking: Release to stop
   title: Broadcast
 buttons:
   dynamic: What's playing
@@ -439,8 +526,8 @@ call:
   busy: Busy
   calling: Calling…
   camera:
-    "off": Camera off
-    "on": Camera on
+    'off': Camera off
+    'on': Camera on
   caps: Can do
   declined: Declined
   dropped: Call dropped
@@ -453,9 +540,21 @@ call:
     _: Incoming call
     allow: Incoming calls
     video: Incoming video call
+  kiosk:
+    _: Kiosk Satellite
+    empty: No kiosks found
+    hint: Calls with Kiosk Satellite devices
+    short_key: Enter at least 16 characters
+    status:
+      checking: Checking…
+      different_key: Different key
+      do_not_disturb: Do not disturb
+      'off': Intercom off
+      ready: Ready
+      unreachable: Not answering
   model: Model
   mute: Mute
-  "no": "No"
+  'no': 'No'
   pausewake: Pause wake word during calls
   reconnecting: Reconnecting…
   ring: Ring
@@ -486,6 +585,12 @@ call:
     incoming:
       _: Incoming calls
       help: Accepts incoming calls; off refuses every call
+    kiosk_key:
+      _: Intercom key
+      help: Must match the key in Settings > Intercom on the Kiosk Satellite devices
+    kiosks:
+      _: Kiosk Satellite calls
+      help: Announces this device to Kiosk Satellite devices on the network and calls those with the same intercom key
     pause_wake:
       _: Pause wake word during calls
       help: Stops wake word detection while a call is in progress
@@ -532,7 +637,7 @@ camera:
       50hz: 50 Hz
       60hz: 60 Hz
       auto: Auto
-      "off": "Off"
+      'off': 'Off'
     brightness:
       high: High
       low: Low
@@ -559,7 +664,7 @@ camera:
       fast: Fast
       high_quality: High quality
       minimal: Minimal
-      "off": "Off"
+      'off': 'Off'
     quality:
       high: High
       low: Low
@@ -714,12 +819,31 @@ cast:
   entity:
     bundle: Cast bundle
     forecast: Cast forecast
+    forecast_id: Cast forecast identity
+    multizone: Cast speaker groups
     oracle: Cast oracle
     receiver: Cast receiver
     youtube:
       skip: YouTube SponsorBlock categories
   group:
     cast: Cast
+  groups:
+    google_home: Google Home
+    led_by: Led by {{.Name}}
+    link:
+      changed: Linked, network changed
+      linked: Linked
+      not_linked: Not linked
+      "off": "Off"
+    none: No speaker groups found
+    role:
+      leader: Leader
+      member: Member
+      none: Not a member
+    state:
+      looking: Looking for the group
+      playing: Playing
+      ready: Ready
   refused: 'Chromecast: {{.Name}} can''t play on this device'
   setting:
     bundle:
@@ -728,6 +852,12 @@ cast:
     forecast:
       _: Forecast
       help: URL of a forecast signing service, used when Bundle gives nothing and Oracle is empty
+    forecast_id:
+      _: Forecast identity
+      help: Identity MAC; empty uses the default
+    multizone:
+      _: Speaker groups
+      help: Join Google Home speaker groups and link to a Home; needs Forecast
     oracle:
       _: Oracle
       help: URL of a cast oracle for credentials when Bundle gives nothing; empty with no Forecast self-issues
@@ -779,54 +909,6 @@ chime:
   rise: Rise
   timer: Timer
   trouble: Trouble
-clawtalk:
-  agent: Agent
-  agent_number: Agent {{.N}}
-  caption_assistant: Assistant
-  caption_empty: No recognized speech yet
-  caption_hint: Newest first · recognized text, not an audio recording
-  caption_user: You
-  configure_target: Select OpenClaw as the speech target in this assistant’s settings.
-  context: Conversation context
-  context_number: Conversation {{.N}}
-  default_tone: Default
-  delete_all: Delete all histories
-  delete_hint: Removes only text cached on this Echo. Gateway conversations remain unchanged. A deleted active history stays hidden until the next activation.
-  delete_one: Delete this history
-  device_context: Echo conversation
-  end: End conversation
-  end_hint: Say “end conversation” or use the button below.
-  end_tone: End tone
-  gateway_default: Gateway default
-  history: Conversation history
-  history_local: Local display history
-  loading: Loading…
-  mic_live: 'Microphone: capturing audio'
-  mic_off: 'Microphone: not capturing'
-  mic_wait: 'Microphone: waiting for audio'
-  model: Voice model
-  model_hint: Use the Gateway default or choose a native Live model from its current catalogue.
-  new_context: New conversation on next activation
-  new_each: A new context is created for every activation.
-  resume: Resume conversation
-  resume_hint: Reuse the selected context across activations. Turn off to start fresh each time.
-  seconds: '{{.N}} seconds'
-  select_agent: Select an agent
-  start_tone: Start tone
-  state:
-    connecting: Connecting…
-    ended: Conversation ended
-    error: OpenClaw conversation failed. No Home Assistant fallback was used.
-    listening: Listening
-    muted: Microphone muted — conversation ended
-    speaking: Speaking
-    thinking: Thinking…
-  target: Conversation target
-  timeout: Inactivity timeout
-  tone_preview: Preview
-  tone_preview_hint: Preview does not save or start a conversation. Available outside active conversations; Off stays silent.
-  tone_use: Use this tone
-  unavailable: OpenClaw is unavailable. Check the connection and Talk authorization.
 clock:
   backing:
     _: Backing
@@ -837,15 +919,6 @@ clock:
     _: Color
     title: Clock color
   date: Show date
-  date_format:
-    _: Date format
-    custom: Custom
-    default: Language default
-  date_pattern:
-    _: Custom date pattern
-    hint: 'Example: dd.MM.yyyy'
-  example:
-    date_pattern: dd.MM.yyyy
   face: Clock face
   group:
     clock: Clock
@@ -863,8 +936,6 @@ clock:
     date:
       _: Clock date
       help: Shows the date with the dashboard clock
-    date_format: Date format
-    date_pattern: Custom date pattern
     face:
       _: Clock face
       help: Clock design drawn on the dashboard, such as plain, flip, analog or nixie
@@ -877,13 +948,30 @@ clock:
     size:
       _: Clock size
       help: Dashboard clock size, from nano to large, as a share of its area
+    date_format: Date format
+    date_pattern: Custom date pattern
   title: Clock
   zone: Time zone
+  date_format:
+    _: Date format
+    custom: Custom
+    default: Language default
+  date_pattern:
+    _: Custom date pattern
+    hint: 'Example: dd.MM.yyyy'
+  example:
+    date_pattern: dd.MM.yyyy
 common:
   actions:
     cancel: Cancel
     retry: Try again
     save: Save
+  date:
+    long: '{{.Weekday}}, {{.Month}} {{.Day}}'
+    month_day: '{{.Month}} {{.Day}}'
+    month_year: '{{.Month}} {{.Year}}'
+    short: '{{.ShortMonth}} {{.Day}}'
+    short_weekday: '{{.ShortWeekday}}, {{.ShortMonth}} {{.Day}}'
   day:
     fri: Friday
     mon: Monday
@@ -892,65 +980,103 @@ common:
     thu: Thursday
     tue: Tuesday
     wed: Wednesday
+  day_short:
+    fri: Fri
+    mon: Mon
+    sat: Sat
+    sun: Sun
+    thu: Thu
+    tue: Tue
+    wed: Wed
+  meridiem:
+    am: AM
+    pm: PM
+  month:
+    apr: April
+    aug: August
+    dec: December
+    feb: February
+    jan: January
+    jul: July
+    jun: June
+    mar: March
+    may: May
+    nov: November
+    oct: October
+    sep: September
+  month_short:
+    apr: Apr
+    aug: Aug
+    dec: Dec
+    feb: Feb
+    jan: Jan
+    jul: Jul
+    jun: Jun
+    mar: Mar
+    may: May
+    nov: Nov
+    oct: Oct
+    sep: Sep
   states:
     connected: Connected
     connecting: Connecting…
-    "off": "Off"
-    "on": "On"
+    'off': 'Off'
+    'on': 'On'
     unavailable: Unavailable
     unset: Not set up
     waiting: Waiting
+  time:
+    am: '{{.Hour}}am'
+    am_minute: '{{.Hour}}:{{.Minute}}am'
+    pm: '{{.Hour}}pm'
+    pm_minute: '{{.Hour}}:{{.Minute}}pm'
 controls:
   dock:
     _: Dock position
     hide: Hide dock after
   volume: Volume panel position
+customdashboards:
+  group:
+    dashboard: Dashboard {{.N}}
+  on_screen: '{{.Page}} ({{.Screen}})'
+  option:
+    dashboard:
+      none: None
+      tessera: Tessera
+    icon:
+      default: Default
+    view:
+      first: First view
+  page: Page {{.N}}
+  screen:
+    dashboard: Dashboard
+    landscape: Landscape
+    portrait: Portrait
+  setting:
+    app:
+      _: App ID
+      help: ID for the open app action, lowercase letters, digits, - and _; empty uses {{.ID}}
+    dashboard:
+      _: Dashboard
+      help: Home Assistant dashboard or Tessera the app opens; None removes the app
+    icon:
+      _: Icon
+      help: Icon in Apps and the dock; Default uses {{.Icon}}
+    kept:
+      _: Keep loaded
+      help: Dashboard stays open in the background after you leave it; opens faster, uses more memory
+    name:
+      _: Name
+      help: Name of the app in Apps and the dock
+    tessera:
+      _: Support Tessera pages without Tessera dashboard selected
+    view:
+      _: View
+      help: View of the dashboard or page of Tessera to open; empty opens the first one
+  tessera_page: Tessera page
+  title: Custom dashboards
 dashboard:
   title: Dashboard
-date:
-  layout: Monday, 2 January
-  month:
-    april: April
-    august: August
-    december: December
-    february: February
-    january: January
-    july: July
-    june: June
-    march: March
-    may: May
-    november: November
-    october: October
-    september: September
-  month_short:
-    april: Apr
-    august: Aug
-    december: Dec
-    february: Feb
-    january: Jan
-    july: Jul
-    june: Jun
-    march: Mar
-    may: May
-    november: Nov
-    october: Oct
-    september: Sep
-  weekday:
-    friday: Friday
-    monday: Monday
-    saturday: Saturday
-    sunday: Sunday
-    thursday: Thursday
-    tuesday: Tuesday
-    wednesday: Wednesday
-  weekday_short:
-    friday: Fri
-    monday: Mon
-    saturday: Sat
-    sunday: Sun
-    thursday: Thu
-    tuesday: Tue
-    wednesday: Wed
 datetime:
   title: Date & time
 debug:
@@ -970,18 +1096,18 @@ debug:
     gesture: 'Last gesture: {{.Name}}'
   visuals: Visuals
 delay:
-  1m: 1 minute
-  2m: 2 minutes
-  3m: 3 minutes
-  5m: 5 minutes
-  5s: 5 seconds
   10m: 10 minutes
   10s: 10 seconds
   15m: 15 minutes
   15s: 15 seconds
+  1m: 1 minute
+  2m: 2 minutes
   30m: 30 minutes
   30s: 30 seconds
+  3m: 3 minutes
   45s: 45 seconds
+  5m: 5 minutes
+  5s: 5 seconds
   never: Never
 delivery:
   stream: Stream
@@ -1030,6 +1156,13 @@ display:
   theme: Theme
   timer: Timer style
   title: Display
+dock:
+  group:
+    dock: Charging base
+  setting:
+    flash:
+      _: Flash night light for alarms
+      help: The charging base's night light flashes while an alarm or timer rings
 doorbell:
   add: Add doorbell
   added: Added
@@ -1053,6 +1186,7 @@ doorbell:
     chime: Doorbell ring sound
     door:
       events: Doorbell {{.N}} event source
+      full_duplex: Doorbell {{.N}} full duplex audio
       name: Doorbell {{.N}} name
       talk: Doorbell {{.N}} talkback source
       video: Doorbell {{.N}} video source
@@ -1116,6 +1250,9 @@ doorbell:
       events:
         _: Events
         help: 'Where doorbell events come from: Reolink, ONVIF, Home Assistant, or auto'
+      full_duplex:
+        _: Full duplex audio
+        help: Keep hearing the visitor while you talk. This may cause an echo.
       name:
         _: Name
         help: Door name shown as the title of its doorbell alerts and live view
@@ -1220,12 +1357,21 @@ features:
   dial:
     _: YouTube casting
     hint: YouTube, YouTube Music and YouTube TV without Google Cast
+  groups:
+    _: Speaker groups
+    hint: Play in Google Home speaker groups
+  iptv:
+    _: IPTV
+    hint: Server and account
   jellyfin:
     _: Jellyfin
     hint: Server and sign-in
   mealie:
     _: Mealie
     hint: Recipes and cook mode
+  output:
+    _: Bluetooth headphones and speakers
+    hint: Play this device's sound on them
   plex:
     _: Plex
     hint: Sign-in, profile and server
@@ -1238,16 +1384,19 @@ features:
   sendspin:
     _: Sendspin
     hint: Whole-home audio
-  smb:
-    _: SMB network videos
-    hint: SMB 2/3
   speaker:
     _: Bluetooth speaker
     hint: Play from a phone over Bluetooth
+  stremio:
+    _: Stremio
+    hint: Addons for movies and series
   title: Connected services
   twitch:
     _: Twitch
     hint: Sign-in, chat, ads and points
+  smb:
+    _: SMB network videos
+    hint: SMB 2/3
 feedback:
   group:
     feedback: Feedback sounds
@@ -1316,7 +1465,7 @@ home:
   loading: Loading…
   noarea: No area
   none: None
-  "off":
+  'off':
     _: Home Assistant is off
     hint: Turn on home control in Settings → Home control
   picked:
@@ -1329,7 +1478,7 @@ home:
     hint: Open ESPHome, press the settings cog on {{.Name}}, and enable “Allow the device to perform Home Assistant actions.”
   saver:
     _: Screen saver
-    "off": Turn on Auto standby in Tessera's screen settings to use its screen saver
+    'off': Turn on Auto standby in Tessera's screen settings to use its screen saver
   search: Search
   selection:
     cameras: Cameras
@@ -1397,12 +1546,6 @@ home:
       home_after_idle:
         _: 'Tessera: back to the home page after the screensaver'
         help: Tessera returns to its home page when the screen saver ends
-      landscape:
-        _: 'Tessera: landscape screen'
-        help: Offers the landscape Tessera screen to Home Assistant on boards that turn
-      portrait:
-        _: 'Tessera: portrait screen'
-        help: Offers the portrait Tessera screen to Home Assistant on boards that turn
       rows:
         _: Tessera tiles along the short side
         help: Number of Tessera tiles along the screen's short side, 1 to 12
@@ -1412,6 +1555,12 @@ home:
       turn:
         _: 'Tessera: page transition'
         help: 'Animation Tessera plays between pages: none, slide, cover, reveal, deck, zoom or fade'
+      landscape:
+        _: 'Tessera: landscape screen'
+        help: Offers the landscape Tessera screen to Home Assistant on boards that turn
+      portrait:
+        _: 'Tessera: portrait screen'
+        help: Offers the portrait Tessera screen to Home Assistant on boards that turn
   tab:
     labels: Labels
     manual: Manual
@@ -1420,16 +1569,16 @@ home:
     columns: Long side
     follow: Page follows finger
     grid: Grid
-    landscape: Enable landscape
-    portrait: Enable portrait
     return: Go back to the home page after the screensaver
     rows: Short side
     themed: Use this device's theme
     turn: Page transition
+    landscape: Enable landscape
+    portrait: Enable portrait
   tile:
     all:
-      "off": All off
-      "on": All on
+      'off': All off
+      'on': All on
     area: '{{.N}} of {{.Of}} on'
     level: '{{.N}}%'
   title: Home control
@@ -1627,13 +1776,14 @@ homealarm:
     page: Zones {{.From}}–{{.To}} / {{.Of}}
     shown: '{{.N}} of {{.Of}}'
 hours:
-  "12": 12 hour
-  "24": 24 hour
+  '12': 12 hour
+  '24': 24 hour
 idle:
   after:
     _: Start after
     title: Start after
   entity:
+    photo_details: Screen saver photo details
     photo_every: Screen saver next photo every
     photo_fit: Screen saver photo fit
     photo_transition: Screen saver photo transition
@@ -1653,7 +1803,7 @@ idle:
       value: '{{.N}} lx'
     mode: Mode
   none: None
-  "off": Screen off
+  'off': Screen off
   setting:
     after:
       _: Idle screen after
@@ -1679,6 +1829,9 @@ idle:
       lux:
         _: Night mode below
         help: Ambient light level, 0 to 100 lux, below which the room counts as dark
+    photo_details:
+      _: Photo details
+      help: Shows what is known of each screen saver photo, from its description, place, month and year
     photo_every:
       _: Next photo every
       help: 'How often the screen saver shows the next photo: 10 seconds to 5 minutes'
@@ -1726,6 +1879,70 @@ ink:
   red: Red
   theme: Theme
   violet: Violet
+iptv:
+  all: All channels
+  app: IPTV
+  connecting: Connecting to your IPTV server…
+  empty: No channels here
+  expires: Account expires
+  find: Search channels
+  group:
+    iptv: IPTV
+  allmovies: All movies
+  allshows: All shows
+  cast: 'Cast: {{.Names}}'
+  director: 'Director: {{.Name}}'
+  episode: 'Episode {{.N}}'
+  findmovies: Search movies
+  findshows: Search shows
+  hours: '{{.N}} hr'
+  hours_minutes: '{{.H}} hr {{.M}} min'
+  kinds: '{{.N}} categories'
+  live: Live TV
+  minutes: '{{.N}} min'
+  movies: Movies
+  none: Nothing here yet
+  play: Play
+  season: 'Season {{.N}}'
+  series: Series
+  noaccount: Enter a playlist address, or your IPTV server, username and password, in Settings
+  noguide: No guide
+  favorites: Favorites
+  more: '{{.N}} more'
+  picks:
+    live: Live TV categories
+    all: All categories
+    none: None
+    find: Search categories
+    count: '{{.N}} of {{.Of}}'
+  nothing: No channels found
+  refused: The IPTV server refused this account
+  setting:
+    password:
+      _: Password
+      help: Password of your IPTV account
+    playlist:
+      _: Playlist
+      help: Address of an M3U channel list; when set, its channels are shown instead of the account below
+    server:
+      _: Server
+      help: Address of your IPTV provider's Xtream Codes server, for example tv.example.com:8080; http is assumed when no scheme is given
+    user_agent:
+      _: User agent
+      help: Player name sent to your IPTV provider with every request
+    username:
+      _: Username
+      help: Username of your IPTV account
+  starting: starting…
+  status:
+    _: Status
+    connecting: Connecting…
+    noaccount: No account set
+    ready: Connected
+    refused: Account refused
+    unreachable: 'Can''t reach the server'
+  unreachable: 'Can''t reach your IPTV server'
+  ungrouped: Other channels
 jellyfin:
   app: Jellyfin
   asking: Getting a sign-in code…
@@ -1776,7 +1993,6 @@ jellyfin:
     signing: Signing in…
     unreachable: 'Can''t reach the server'
     noserver: No server set
-  cantplay: This can't be played here
   empty: Nothing here yet
   episode: S{{.S}} E{{.E}}
   episodes: '{{.N}} episodes'
@@ -1806,6 +2022,7 @@ jellyfin:
     server:
       _: Jellyfin server
       help: Address of the Jellyfin server the Jellyfin app plays from; http is assumed when no scheme is given
+  cantplay: This can't be played here
 keyboard:
   code_expired: Code expired
   compact: Compact
@@ -1850,12 +2067,13 @@ lovelace:
   entity:
     dashboard: Dashboard
     saver_dashboard: Screensaver dashboard
-    saver_scale: Screensaver render scale
+    saver_kept: Keep screensaver loaded
     saver_view: Screensaver view
-    scale: Dashboard render scale
     theme: Dashboard theme
     user: Dashboard user
     view: Dashboard view
+    saver_scale: Screensaver render scale
+    scale: Dashboard render scale
   first: First view
   group:
     lovelace: Home Assistant dashboard
@@ -1864,24 +2082,25 @@ lovelace:
     integration: Install the EchoLocal integration in Home Assistant
     user: Choose a user under Settings › Dashboard
   loading: Loading Home Assistant
-  scale:
-    value: '{{.N}}%'
   setting:
     dashboard:
       _: Dashboard
       help: Home Assistant dashboard shown in dashboard mode; empty uses the default dashboard
+    header:
+      _: Header
+      help: Home Assistant's header across the top of the dashboard, with the view tabs
     saver_dashboard:
       _: Screensaver dashboard
       help: Home Assistant dashboard shown as the screensaver; empty uses the default dashboard
-    saver_scale:
-      _: Screensaver render scale
-      help: Zoom of the screensaver dashboard page, from 50 to 100 percent
+    saver_kept:
+      _: Keep screensaver loaded
+      help: Screensaver dashboard stays open in the background between screensavers
     saver_view:
       _: Screensaver view
       help: View of the screensaver dashboard to open; empty opens its first view
-    scale:
-      _: Render scale
-      help: Zoom of the Home Assistant dashboard page, from 50 to 100 percent
+    sidebar:
+      _: Sidebar
+      help: Home Assistant's sidebar beside the dashboard
     theme:
       _: Theme
       help: Home Assistant theme applied to the dashboard pages; empty keeps the default theme
@@ -1891,11 +2110,19 @@ lovelace:
     view:
       _: View
       help: View of the Home Assistant dashboard to open; empty opens its first view
+    saver_scale:
+      _: Screensaver render scale
+      help: Zoom of the screensaver dashboard page, from 50 to 100 percent
+    scale:
+      _: Render scale
+      help: Zoom of the Home Assistant dashboard page, from 50 to 100 percent
   theme:
     default: Home Assistant default
   unreachable:
     _: Home Assistant isn't reachable
     retry: Trying again automatically · tap to try now
+  scale:
+    value: '{{.N}}%'
 mealie:
   group:
     mealie: Mealie
@@ -1940,12 +2167,18 @@ media:
     mini:
       _: Mini player
       help: Shows a small player bar while media plays and no page is open
+    picture_size:
+      _: Picture in picture
+      help: Width of the shrunk video, in percent of the screen's long side; 0 to disable
     player:
       _: Player on start
       help: Whether the full player card opens when playback starts
     sendspin:
       _: Sendspin
       help: Runs the Sendspin player
+    tv:
+      _: Default TV service
+      help: Service that plays a channel when a voice request doesn't name one
 message:
   close: Close
 microphone:
@@ -2007,6 +2240,7 @@ music:
     radio: Radio station
     track: Track
   library: Library
+  mine: Here
   next: Play next
   none: No Music Assistant speakers
   nothing: Nothing here
@@ -2054,104 +2288,17 @@ night:
   clock: Dim to a clock
   dim: Dim
   none: Nothing
-  "off": Turn off the screen
+  'off': Turn off the screen
 onboard:
   add: Scan the code, then add
   hint: Scan the code, then enter this address.
   or: or enter this address
   title: Add me to Home Assistant
-openclaw:
-  action:
-    cancel: Cancel
-    connect: Connect / test
-    delete: Delete credentials
-    disconnect: Disconnect
-    forget: Forget
-    pair_again: Pair again
-    save: Save
-  boot:
-    authentication: Credentials rejected
-    connected: Connected
-    connecting: Connecting
-    disabled: Disabled
-    identity: Invalid device identity
-    not_configured: Not configured
-    offline: Offline; reconnecting in background
-    pairing: Approve the device on the Gateway
-    protocol: Incompatible protocol
-    settings: Check settings
-    storage: Credentials unreadable
-    tls: TLS verification failed
-  connection: Connection
-  diagnostics:
-    clear: Clear diagnostics
-    direction:
-      in: Received
-      local: Local
-      out: Sent
-      unknown: Event
-    hint: Limited technical events, without content or credentials.
-    label: Diagnostics
-    received: Event received
-    title: OpenClaw diagnostics
-    unknown: Unknown result
-  endpoint:
-    hint: Saved WSS address; editable here.
-    label: Gateway address
-  error:
-    approval_required: Approve the device on the Gateway, then test again here.
-    authentication: Credentials were rejected. Check the token and device approval.
-    credentials_missing: Enter and save the Gateway token first.
-    dns: The Gateway name could not be resolved.
-    identity: The local device identity is invalid.
-    invalid_endpoint: Enter a valid wss:// address without credentials, query or fragment.
-    network: Network interrupted or Gateway unreachable.
-    protocol: The Gateway protocol is incompatible.
-    settings: Check connection settings and credentials.
-    storage: Local credentials could not be read or saved.
-    timeout: The connection timed out.
-    tls: The TLS certificate or server name could not be verified.
-    unavailable: Gateway temporarily unavailable.
-  event:
-    application_event: Application event
-    backoff: Reconnect delay
-    challenge: Connection challenge
-    close: Socket closed
-    connect: Connection
-    credentials: Credential storage
-    disconnect: Disconnect
-    forget: Local credentials removed
-    hello: Gateway handshake
-    pair_again: Pair again
-    settings_saved: Settings saved
-    shutdown: Gateway shutdown
-    stop: Connection stopped
-    transport: Transport
-    upgrade: WebSocket upgrade
-  forget:
-    hint: Gateway authorization remains and must be revoked separately there.
-    label: Delete locally only
-    title: Forget OpenClaw locally?
-  notice:
-    saved: Saved.
-  pairing:
-    hint: Save the address and token, connect, and approve the device on the Gateway. Then connect again.
-    title: Device pairing
-  state:
-    connected: Connected
-    connecting: Connecting
-    disconnected: Disconnected
-    error: Connection failed
-    pairing: Gateway approval required
-    reconnecting: Reconnecting
-  title: OpenClaw
-  token:
-    hint: Saved access or device token; masked and editable.
-    label: Gateway token
 peer:
   cap:
     audio: Calls
     broadcast: Broadcasts
+    live: Live broadcasts
     sync: Settings sync
     video: Video calls
   checking: Checking
@@ -2169,14 +2316,11 @@ photos:
   app: Photos
   entity:
     app:
+      details: Photos app photo details
       every: Photos app next photo every
       fit: Photos app fit
-      source: Photos app sources
       transition: Photos app transition
-    feed:
-      enabled: JSON Feed enabled
-      refresh: JSON Feed refresh
-      url: JSON Feed URL
+      source: Photos app sources
     google:
       album1:
         _: Google Photos album 1 link
@@ -2200,24 +2344,23 @@ photos:
       people: Immich people
       quality: Immich quality
       server: Immich server
+      skip_albums: Immich albums to skip
       tags: Immich tags
+    status: Photos {{.Source}} status
+    feed:
+      enabled: JSON Feed enabled
+      refresh: JSON Feed refresh
+      url: JSON Feed URL
     saver:
       source: Screen saver sources
-    status: Photos {{.Source}} status
     wallpaper:
       source: Wallpaper sources
-  feed:
-    no_player: Video playback unavailable
-    play: Play video
   google: Google Photos
   group:
-    feed: JSON Feed
     google: Google Photos
     immich: Immich
     photos: Photos
-  help:
-    feed:
-      refresh: Changing either direction restarts the ranked list and renews media links. Automatically reloads after each complete traversal.
+    feed: JSON Feed
   immich: Immich
   page: Photos
   quality:
@@ -2225,20 +2368,19 @@ photos:
     preview: Preview
   setting:
     app:
+      details:
+        _: Photos app photo details
+        help: Shows what is known of each photo in the Photos app, from its description, place, month and year
       every:
         _: Photos app next photo every
         help: How often the Photos app moves to the next photo; Never stays on one
       fit:
         _: Photos app fit
         help: How the Photos app fits each photo to the screen
-      source: Photos app sources
       transition:
         _: Photos app transition
         help: Animation the Photos app uses between photos
-    feed:
-      enabled: Enable JSON Feed
-      refresh: Refresh feed (toggle)
-      url: Feed URL
+      source: Photos app sources
     google:
       album1:
         _: Album 1 link
@@ -2299,29 +2441,43 @@ photos:
         _: Server
         example: https://photos.example.com
         help: Address of the Immich server
+      skip_albums:
+        _: Skip albums
+        example: Receipts, Screenshots
+        help: Comma-separated Immich album names to leave out, even when a photo is also in another album
       tags:
         _: Tags
         example: kitchen, favorites
         help: Comma-separated Immich tag names to draw from; empty means any tag
+    feed:
+      enabled: Enable JSON Feed
+      refresh: Refresh feed (toggle)
+      url: Feed URL
     saver:
       source: Screen saver sources
     wallpaper:
       source: Wallpaper sources
-  source:
-    existing: Immich / Google Photos
-    feed: JSON Feed
-    mixed: Existing + JSON Feed
   sources: Sources
   status:
     _: Status
     empty: No photos match
-    feed_invalid: Invalid JSON Feed 1.1. Check format and URL.
-    feed_partial: Some links were skipped or a limit reached. Check MIME types and refresh expired links.
     key: Wrong API key
     old: 'Immich {{.Version}}: needs 3.2 or newer'
     permission: API key needs {{.Name}}
     unknown: Nothing named {{.Name}}
     unreachable: Can't reach the server
+    feed_invalid: Invalid JSON Feed 1.1. Check format and URL.
+    feed_partial: Some links were skipped or a limit reached. Check MIME types and refresh expired links.
+  feed:
+    no_player: Video playback unavailable
+    play: Play video
+  help:
+    feed:
+      refresh: Changing either direction restarts the ranked list and renews media links. Automatically reloads after each complete traversal.
+  source:
+    existing: Immich / Google Photos
+    feed: JSON Feed
+    mixed: Existing + JSON Feed
 phototransition:
   cut: None
   dissolve: Dissolve
@@ -2336,6 +2492,11 @@ place:
 player:
   ad: Ad
   ad_clip: Ad {{.Clip}} of {{.Clips}}
+  cast_failed: Didn't start
+  cast_none: No devices found
+  cast: Cast
+  cast_idle: Nothing is playing
+  cast_to: Cast to
   full: Full player
   live: LIVE
   lyrics: Lyrics
@@ -2345,8 +2506,6 @@ player:
 plex:
   app: Plex
   asking: Getting a sign-in code…
-  cantplay: This can't be played here
-  categories: Categories
   connecting: Connecting to Plex…
   empty: Nothing here yet
   episode: S{{.S}} E{{.E}}
@@ -2355,37 +2514,41 @@ plex:
   home: Home
   hours: '{{.N}} hr'
   hours_minutes: '{{.H}} hr {{.M}} min'
+  categories: Categories
   library: Library
   mark_unwatched: Mark unwatched
   mark_watched: Mark watched
   minutes: '{{.N}} min'
   nothing: Nothing found
+  recommended: Recommended
+  see_all: See all
+  shuffle: Shuffle
+  sort: 'Sort: {{.Name}}'
+  subtitles: 'Subtitles: {{.Name}}'
+  titles: '{{.N}} titles'
+  unwatched_only: Unwatched
   pin:
     _: Enter the PIN for {{.Name}}
     wrong: Wrong PIN, try again
   play: Play
   profile:
     switch: Switch profile
-  recommended: Recommended
   refused: Plex signed this device out
   resume: Resume from {{.Time}}
   search:
     _: Search
     hint: Search movies, shows and music
-  see_all: See all
-  shuffle: Shuffle
   signin:
     _: Sign in
     again: Get a new code
-    enter: and enter
     expired: The code expired
     failed: Couldn't reach Plex to sign in
+    enter: and enter
     go: On your phone or computer, go to
     hint: Sign in with your Plex account to watch your libraries here
     title: Sign in to Plex
     waiting: Waiting for approval…
   signout: Sign out
-  sort: 'Sort: {{.Name}}'
   status:
     _: Status
     choosing: Choosing a profile
@@ -2395,12 +2558,10 @@ plex:
     signedout: Not signed in
     signing: Signing in…
     unreachable: Can't reach the server
-  subtitles: 'Subtitles: {{.Name}}'
-  titles: '{{.N}} titles'
   unreachable: Can't reach your Plex server
   unwatched: '{{.N}} unwatched'
-  unwatched_only: Unwatched
   who: Who's watching?
+  cantplay: This can't be played here
 position:
   bottom: Bottom
   center: Center
@@ -2411,7 +2572,7 @@ poster:
   entity:
     every: Wallpaper changes
     fit: Wallpaper fit
-    "on": Wallpaper
+    'on': Wallpaper
     transition: Wallpaper transition
   every: Change every
   group:
@@ -2425,7 +2586,7 @@ poster:
     fit:
       _: Fit
       help: How the wallpaper photo fits the screen
-    "on":
+    'on':
       _: Show wallpaper
       help: Shows a photo from the photo sources behind the idle screen
     transition:
@@ -2448,6 +2609,9 @@ presence:
     range:
       _: Detection range
       help: How far away the proximity sensor counts someone as present, 1 near to 5 far
+    dock:
+      _: Show dock on approach
+      help: Someone coming near shows the hidden dock until it hides again
     wake:
       _: Wake on motion
       help: Someone nearby wakes the screen from idle and keeps it awake
@@ -2605,18 +2769,11 @@ screen:
     alert:
       _: Alert style
       help: 'How on-screen messages appear: banner, card, full screen or toast'
-    video:
-      backlight:
-        _: Video brightness
-        help: Saved video brightness, 0 to 100%; adjusts the bias in automatic mode
-      auto:
-        _: Video auto brightness
-        help: Use the ambient light sensor during video playback
     auto:
-      _: Non-video auto brightness
+      _: Auto brightness
       help: Sets screen brightness from the ambient light sensor
     backlight:
-      _: Non-video brightness
+      _: Brightness
       help: Screen brightness, 0 to 100%; with auto brightness on, it shifts the automatic level
     custom:
       accent:
@@ -2676,7 +2833,20 @@ screen:
     volume:
       _: Volume panel position
       help: Side of the screen the volume panel appears on
+    video:
+      backlight:
+        _: Video brightness
+        help: Saved video brightness, 0 to 100%; adjusts the bias in automatic mode
+      auto:
+        _: Video auto brightness
+        help: Use the ambient light sensor during video playback
 settings:
+  connectivity: "Connectivity"
+  tier:
+    applications: "Applications"
+    general: "General settings"
+    interface: "Interface"
+    voice: "Voice"
   about: About
   assistants: Voice assistants
   camera: Camera
@@ -2743,6 +2913,75 @@ stream:
   main: Main
   media: Media
   voice: Voice
+stremio:
+  genre:
+    all: 'All genres'
+  remaining: '{{.Left}} left'
+  short: 'S{{.S}} E{{.E}}'
+  watching: 'Continue watching'
+  account:
+    _: 'Stremio account'
+    again: 'Get a new code'
+    asking: 'Getting a sign-in code…'
+    ended: 'The sign-in ended; sign in again'
+    enter: 'and enter'
+    expired: 'The code expired'
+    failed: 'Couldn''t reach Stremio to sign in'
+    follows: 'The addon list follows your Stremio account; add addons in Stremio, then tap Sync addons'
+    go: 'On a phone or computer, open'
+    hint: 'Take the addon list from your Stremio account with a short code'
+    keep: 'The addon list stays as it is'
+    signin: 'Sign in to Stremio'
+    signout: 'Sign out of Stremio'
+    sync: 'Sync addons'
+    synced: '{{.N}} addons, at {{.At}}'
+    syncfailed: 'Couldn''t sync'
+    syncing: 'Syncing…'
+    title: 'Sign in to Stremio'
+    waiting: 'Waiting for confirmation…'
+  addons: Addons
+  app: Stremio
+  broken: '{{.N}} addons could not be read'
+  empty: Your addons have nothing to show here
+  episode: 'Episode {{.N}}'
+  failed: '{{.N}} addons did not answer'
+  finding: Asking your addons for streams…
+  fromstart: 'From the start'
+  group:
+    stremio: Stremio
+  kind:
+    channel: Channels
+    movie: Movies
+    series: Series
+    tv: TV
+  loading: Reading your addons…
+  noaddons: Add a Stremio addon in Settings
+  noepisodes: No episodes listed
+  norows: Your addons have no catalogs; add Cinemeta for movies and series
+  nostreamaddon: None of your addons gives streams for this; add a stream addon in Settings
+  nostreams: No streams found
+  nothing: Nothing found
+  unplayable: No playable streams
+  play: Play
+  resume: 'Resume from {{.At}}'
+  row: '{{.Name}} · {{.Kind}}'
+  search: Search movies and series
+  season: 'Season {{.N}}'
+  setting:
+    addons:
+      _: Addons
+      help: Manifest addresses of your Stremio addons, one per line, in the order to ask them; Cinemeta gives catalogs, a stream addon gives something to play
+  specials: Specials
+  starting: starting…
+  status:
+    _: Status
+    loading: Reading addons…
+    noaddons: No addons set
+    ready: Ready
+    unreachable: Can't reach the addons
+  streams: Streams
+  unreachable: Can't reach your addons
+  watched: 'Watched to {{.At}}'
 style:
   eink: E-ink
   glass: Glass
@@ -2754,6 +2993,12 @@ style:
   standard: Standard
   terminal: Terminal
   title: Style
+subtitles:
+  closed: Closed captions
+  none: No subtitles
+  off: Off
+  reading: Loading subtitles…
+  title: Subtitles
 sync:
   busy: '{{.Peer}} is busy'
   cancelled: Sync cancelled
@@ -2779,6 +3024,19 @@ system:
     hint: TLS certificate validation
   title: System
 tessera:
+  bottom:
+    dock: Page panel
+    home: Home page
+    'off': Nothing
+  starting: Tessera is starting
+  turn:
+    cover: Cover
+    deck: Deck
+    fade: Fade
+    none: None
+    reveal: Reveal
+    slide: Slide
+    zoom: Zoom
   again: Tap again to unlock
   ago: '{{.T}} ago'
   alarm:
@@ -2879,10 +3137,6 @@ tessera:
     window:
       "off": Closed
       "on": Open
-  bottom:
-    dock: Page panel
-    home: Home page
-    "off": Nothing
   card:
     empty: No history for this range
     high: High {{.V}} at {{.T}}
@@ -2946,14 +3200,6 @@ tessera:
     name: Sun
     rise: Sunrise {{.T}}
     set: Sunset {{.T}}
-  turn:
-    cover: Cover
-    deck: Deck
-    fade: Fade
-    none: None
-    reveal: Reveal
-    slide: Slide
-    zoom: Zoom
   updating: Updating…
   vacuum:
     battery: Battery {{.N}}%
@@ -3027,8 +3273,8 @@ thermostat:
     low: Low
     medium: Medium
     middle: Middle
-    "off": "Off"
-    "on": "On"
+    'off': 'Off'
+    'on': 'On'
   fanning: Fan running
   full: Up to {{.N}}; turn one off first
   group:
@@ -3058,7 +3304,7 @@ thermostat:
     fan_only: Fan
     heat: Heat
     heat_cool: Auto
-    "off": "Off"
+    'off': 'Off'
   no-preset: No preset
   none: No thermostats chosen
   out: Out
@@ -3097,6 +3343,12 @@ timer:
   new: "New timer"
   pause: "Pause"
   preset: "{{.Minutes}} min"
+  custom: "Custom"
+  running: "Running"
+  hours: "Hours"
+  minutes: "Minutes"
+  seconds: "Seconds"
+  in_minutes: "(minutes)"
   resume: "Resume"
   start: "Start"
   failed: "Not sent"
@@ -3140,7 +3392,7 @@ tone:
 touches:
   details: Details
   dots: Dots
-  "off": "Off"
+  'off': 'Off'
 tv:
   app: TV
   empty: Nothing airing
@@ -3222,7 +3474,6 @@ twitch:
     rating: Rating
     played: Last played
     runtime: Runtime
-  cantplay: This can't be played here
   empty: Nothing here yet
   episode: S{{.S}} E{{.E}}
   fromstart: Play from start
@@ -3243,6 +3494,7 @@ twitch:
   play: Play
   resume: Resume from {{.Time}}
   signout: Sign out
+  cantplay: This can't be played here
 uisize:
   compact: Compact
   large: Large
@@ -3253,6 +3505,7 @@ update:
   available: '{{.Version}} available'
   channel:
     _: Update channel
+    custom: Custom
     dev: Development
     stable: Stable
   check: Check for updates
@@ -3267,6 +3520,9 @@ update:
     channel:
       _: Update channel
       help: Release channel firmware updates come from; changing it checks for an update
+    source:
+      _: Custom update source
+      help: GitHub repository (owner/name) whose newest release is installed, or the address of a manifest.json
   title: Software update
   unreachable: Couldn't reach the update server
   versions:
@@ -3281,6 +3537,13 @@ upgrade:
   line: Updating to {{.Version}} · {{.Status}}
   percent: '{{.N}}%'
   preparing: Getting {{.Name}} ready · {{.Status}}
+usb:
+  group:
+    usb: USB
+  setting:
+    power:
+      _: USB power
+      help: Charges devices from the USB port. Off while a computer is connected
 visual:
   aurora: Aurora
   classic-vu: Classic VU
@@ -3364,6 +3627,12 @@ voice:
       call_hangup:
         _: Hang up a call
         help: Lets Home Assistant Assist sentences like "hang up" end or decline a call
+      iptv:
+        _: Watch IPTV
+        help: Lets Home Assistant Assist sentences put on an IPTV channel
+      stremio:
+        _: 'Open a Stremio title'
+        help: 'Lets Home Assistant Assist sentences like "open the movie Dune" open a film or series in the Stremio app'
       personal:
         _: Personal requests
         help: Lets Home Assistant Assist sentences like "what's on my calendar" or "add milk to my list" act for the person whose voice matched
@@ -3437,6 +3706,7 @@ weather:
   alerts:
     hint: Severe US weather warnings for your home, from the National Weather Service
   animate: Animate
+  backing: Backing
   cond:
     clear-night: Clear
     cloudy: Cloudy
@@ -3466,6 +3736,9 @@ weather:
     weather: Weather
   humidity: Humidity {{.N}}%
   idle: Show on screen saver
+  level:
+    _: Line up with clock
+    hint: Sits level with the clock instead of at the edge of the screen
   look:
     _: Look
     card: Card
@@ -3485,6 +3758,9 @@ weather:
     animate:
       _: Animate dashboard weather
       help: Animates the dashboard weather icon
+    backing:
+      _: Dashboard weather backing
+      help: Draws nothing, a soft shade or a card behind the dashboard weather
     dashboard:
       _: Weather on dashboard
       help: Shows the current weather on the dashboard
@@ -3499,6 +3775,9 @@ weather:
     idle:
       _: Weather on screen saver
       help: Shows the current weather on the screen saver
+    level:
+      _: Line up dashboard weather with clock
+      help: Puts the dashboard weather level with the clock, ignoring its vertical position
     look:
       _: Dashboard weather look
       help: 'Layout of the dashboard weather: compact, stack, icon, words, card or detail'
@@ -3518,6 +3797,12 @@ weather:
       animate:
         _: Animate screen saver weather
         help: Animates the screen saver weather icon
+      backing:
+        _: Screen saver weather backing
+        help: Draws nothing, a soft shade or a card behind the screen saver weather
+      level:
+        _: Line up screen saver weather with clock
+        help: Puts the screen saver weather level with the clock, ignoring its vertical position
       look:
         _: Screen saver weather look
         help: 'Layout of the screen saver weather: compact, stack, icon, words, card or detail'
@@ -3618,3 +3903,183 @@ youtube:
   waiting: Waiting for approval…
 zone:
   title: Time zone
+clawtalk:
+  agent: Agent
+  agent_number: Agent {{.N}}
+  caption_assistant: Assistant
+  caption_empty: No recognized speech yet
+  caption_hint: Newest first · recognized text, not an audio recording
+  caption_user: You
+  configure_target: Select OpenClaw as the speech target in this assistant’s settings.
+  context: Conversation context
+  context_number: Conversation {{.N}}
+  default_tone: Default
+  delete_all: Delete all histories
+  delete_hint: Removes only text cached on this Echo. Gateway conversations remain unchanged. A deleted active history stays hidden until the next activation.
+  delete_one: Delete this history
+  device_context: Echo conversation
+  end: End conversation
+  end_hint: Say “end conversation” or use the button below.
+  end_tone: End tone
+  gateway_default: Gateway default
+  history: Conversation history
+  history_local: Local display history
+  loading: Loading…
+  mic_live: 'Microphone: capturing audio'
+  mic_off: 'Microphone: not capturing'
+  mic_wait: 'Microphone: waiting for audio'
+  model: Voice model
+  model_hint: Use the Gateway default or choose a native Live model from its current catalogue.
+  new_context: New conversation on next activation
+  new_each: A new context is created for every activation.
+  resume: Resume conversation
+  resume_hint: Reuse the selected context across activations. Turn off to start fresh each time.
+  seconds: '{{.N}} seconds'
+  select_agent: Select an agent
+  start_tone: Start tone
+  state:
+    connecting: Connecting…
+    ended: Conversation ended
+    error: OpenClaw conversation failed. No Home Assistant fallback was used.
+    listening: Listening
+    muted: Microphone muted — conversation ended
+    speaking: Speaking
+    thinking: Thinking…
+  target: Conversation target
+  timeout: Inactivity timeout
+  tone_preview: Preview
+  tone_preview_hint: Preview does not save or start a conversation. Available outside active conversations; Off stays silent.
+  tone_use: Use this tone
+  unavailable: OpenClaw is unavailable. Check the connection and Talk authorization.
+date:
+  layout: Monday, 2 January
+  month:
+    april: April
+    august: August
+    december: December
+    february: February
+    january: January
+    july: July
+    june: June
+    march: March
+    may: May
+    november: November
+    october: October
+    september: September
+  month_short:
+    april: Apr
+    august: Aug
+    december: Dec
+    february: Feb
+    january: Jan
+    july: Jul
+    june: Jun
+    march: Mar
+    may: May
+    november: Nov
+    october: Oct
+    september: Sep
+  weekday:
+    friday: Friday
+    monday: Monday
+    saturday: Saturday
+    sunday: Sunday
+    thursday: Thursday
+    tuesday: Tuesday
+    wednesday: Wednesday
+  weekday_short:
+    friday: Fri
+    monday: Mon
+    saturday: Sat
+    sunday: Sun
+    thursday: Thu
+    tuesday: Tue
+    wednesday: Wed
+openclaw:
+  action:
+    cancel: Cancel
+    connect: Connect / test
+    delete: Delete credentials
+    disconnect: Disconnect
+    forget: Forget
+    pair_again: Pair again
+    save: Save
+  boot:
+    authentication: Credentials rejected
+    connected: Connected
+    connecting: Connecting
+    disabled: Disabled
+    identity: Invalid device identity
+    not_configured: Not configured
+    offline: Offline; reconnecting in background
+    pairing: Approve the device on the Gateway
+    protocol: Incompatible protocol
+    settings: Check settings
+    storage: Credentials unreadable
+    tls: TLS verification failed
+  connection: Connection
+  diagnostics:
+    clear: Clear diagnostics
+    direction:
+      in: Received
+      local: Local
+      out: Sent
+      unknown: Event
+    hint: Limited technical events, without content or credentials.
+    label: Diagnostics
+    received: Event received
+    title: OpenClaw diagnostics
+    unknown: Unknown result
+  endpoint:
+    hint: Saved WSS address; editable here.
+    label: Gateway address
+  error:
+    approval_required: Approve the device on the Gateway, then test again here.
+    authentication: Credentials were rejected. Check the token and device approval.
+    credentials_missing: Enter and save the Gateway token first.
+    dns: The Gateway name could not be resolved.
+    identity: The local device identity is invalid.
+    invalid_endpoint: Enter a valid wss:// address without credentials, query or fragment.
+    network: Network interrupted or Gateway unreachable.
+    protocol: The Gateway protocol is incompatible.
+    settings: Check connection settings and credentials.
+    storage: Local credentials could not be read or saved.
+    timeout: The connection timed out.
+    tls: The TLS certificate or server name could not be verified.
+    unavailable: Gateway temporarily unavailable.
+  event:
+    application_event: Application event
+    backoff: Reconnect delay
+    challenge: Connection challenge
+    close: Socket closed
+    connect: Connection
+    credentials: Credential storage
+    disconnect: Disconnect
+    forget: Local credentials removed
+    hello: Gateway handshake
+    pair_again: Pair again
+    settings_saved: Settings saved
+    shutdown: Gateway shutdown
+    stop: Connection stopped
+    transport: Transport
+    upgrade: WebSocket upgrade
+  forget:
+    hint: Gateway authorization remains and must be revoked separately there.
+    label: Delete locally only
+    title: Forget OpenClaw locally?
+  notice:
+    saved: Saved.
+  pairing:
+    hint: Save the address and token, connect, and approve the device on the Gateway. Then connect again.
+    title: Device pairing
+  state:
+    connected: Connected
+    connecting: Connecting
+    disconnected: Disconnected
+    error: Connection failed
+    pairing: Gateway approval required
+    reconnecting: Reconnecting
+  title: OpenClaw
+  token:
+    hint: Saved access or device token; masked and editable.
+    label: Gateway token

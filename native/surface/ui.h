@@ -3,9 +3,12 @@
 
 #include <android/native_window.h>
 
+#include "graphic.h"
+
 #define UI_VERTEX_FLOATS 9
 #define UI_QUAD_FLOATS (UI_VERTEX_FLOATS * 4)
 #define UI_RUN_WORDS 40
+#define UI_RUN_REPLACE 0x80000000u
 #define UI_PROGRAMS 8
 #define UI_TEXTURES 256
 
@@ -13,6 +16,8 @@ typedef struct {
 	uint32_t id;
 	int w, h, x, y, rw, rh;
 	uint8_t *pix;
+	graphic *g;
+	int drop;
 } ui_upload;
 
 typedef struct {
@@ -41,6 +46,8 @@ typedef struct {
 int ui_open(uiview *u, ANativeWindow *win, int w, int h);
 void ui_program(uiview *u, int slot, const char *vs, int vslen, const char *fs, int fslen);
 void ui_texture(uiview *u, uint32_t id, int w, int h, int x, int y, int rw, int rh, const uint8_t *pix);
+void ui_graphic(uiview *u, uint32_t id, graphic *g);
+void ui_drop(uiview *u, uint32_t id);
 uint32_t ui_frame(uiview *u, int rot, const float clear[4], const float *quads, int nquads, const uint32_t *runs, int nruns);
 void ui_wait(uiview *u, uint32_t frame, uint32_t *submit_us, uint32_t *finish_us);
 int ui_read(uiview *u, uint8_t *out);

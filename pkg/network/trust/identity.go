@@ -53,6 +53,15 @@ func LoadIdentity(path string) (tls.Certificate, error) {
 	return cert, nil
 }
 
+// NewCertificate makes a self-signed certificate that is kept nowhere.
+func NewCertificate() (tls.Certificate, error) {
+	raw, err := newIdentity()
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	return tls.X509KeyPair(raw, raw)
+}
+
 func Fingerprint(der []byte) string {
 	sum := sha256.Sum256(der)
 	return hex.EncodeToString(sum[:])

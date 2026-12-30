@@ -68,7 +68,7 @@ type Dependencies struct {
 	Word               func(int) (string, bool)
 	Models             func() []wake.Model
 	Muted              func() (bool, error)
-	HardwareTail       time.Duration
+	Latency            func() time.Duration
 	Presentation       *Presentation
 	Arbiter            Arbiter
 	Voices             Voices

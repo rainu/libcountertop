@@ -2,7 +2,6 @@ package webreceiver
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -57,41 +56,7 @@ func (r *Receiver) Eval(ctx context.Context, expr string) (string, error) {
 	if tools == nil {
 		return "", errNoPage
 	}
-	raw, err := tools.Request(ctx, "Runtime.evaluate", map[string]any{
-		"expression":    expr,
-		"returnByValue": true,
-		"awaitPromise":  true,
-	})
-	if err != nil {
-		return "", err
-	}
-	var out struct {
-		Result struct {
-			Type        string          `json:"type"`
-			Value       json.RawMessage `json:"value"`
-			Description string          `json:"description"`
-		} `json:"result"`
-		Exception *struct {
-			Text      string `json:"text"`
-			Exception struct {
-				Description string `json:"description"`
-			} `json:"exception"`
-		} `json:"exceptionDetails"`
-	}
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return "", fmt.Errorf("webreceiver: devtools: %w", err)
-	}
-	if e := out.Exception; e != nil {
-		return "", fmt.Errorf("the page threw: %s", firstOf(e.Exception.Description, e.Text))
-	}
-	var text string
-	if json.Unmarshal(out.Result.Value, &text) == nil {
-		return text, nil
-	}
-	if len(out.Result.Value) > 0 {
-		return string(out.Result.Value), nil
-	}
-	return firstOf(out.Result.Description, out.Result.Type), nil
+	return tools.Eval(ctx, expr)
 }
 
 func (r *Receiver) Describe() string {

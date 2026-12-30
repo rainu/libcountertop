@@ -29,6 +29,7 @@ type IdleSlots interface {
 	SetPhotoEvery(config.Delay)
 	SetPhotoFit(config.PhotoFit)
 	SetPhotoChange(config.PhotoTransition)
+	SetPhotoDetails(bool)
 }
 type IdleClock interface {
 	SetAfter(config.Delay)
@@ -68,6 +69,8 @@ type WeatherPlaces interface {
 type WeatherRendering interface {
 	SetAnimate(bool)
 	SetThemed(bool)
+	SetBacking(config.Backing)
+	SetLevel(bool)
 	SetLook(config.WeatherLook)
 	Placement
 }
@@ -83,10 +86,14 @@ type PlayerStart interface {
 	SetPlayerStart(config.PlayerStart)
 	Mini() bool
 	SetMini(bool)
+	PictureSize() int
+	SetPictureSize(int)
 	Background() bool
 	SetBackground(bool)
 	Autoplay() bool
 	SetAutoplay(bool)
+	TV() config.TVService
+	SetTV(config.TVService)
 }
 
 type SponsorPages interface {
@@ -238,6 +245,12 @@ func (p *IdlePages) Page() *shell.Page {
 					i.SetPhotoChange,
 					nil,
 				)))
+				rows = append(rows, menu.Row{
+					Label: say.T("idle.setting.photo_details"),
+					Kind:  menu.Toggle,
+					On:    c.PhotoDetails,
+				})
+				taps = append(taps, func(int) { i.SetPhotoDetails(!c.PhotoDetails) })
 			}
 			w := p.options.Preferences.IdleState().Weather
 			rows = append(rows,
@@ -474,6 +487,13 @@ func (p *IdlePages) weatherPage(at weatherSpot) *shell.Page {
 					Kind:  menu.Toggle,
 					On:    l.Themed,
 				},
+				SegmentRow(say.T("weather.backing"), config.Backings(), l.Backing),
+				{
+					Label: say.T("weather.level"),
+					Hint:  say.T("weather.level.hint"),
+					Kind:  menu.Toggle,
+					On:    l.Level,
+				},
 			}
 			taps := []func(int){
 				func(int) { at.show(!on) },
@@ -483,6 +503,8 @@ func (p *IdlePages) weatherPage(at weatherSpot) *shell.Page {
 				SegmentPick(config.RadarSources(), p.options.Weather.SetRadarSource),
 				func(level int) { p.options.Weather.SetRadarRange(ranges[steps.Index(level)]) },
 				func(int) { at.set.SetThemed(!l.Themed) },
+				SegmentPick(config.Backings(), at.set.SetBacking),
+				func(int) { at.set.SetLevel(!l.Level) },
 			}
 			placed, placing := Placing{
 				Positions: config.Positions(),

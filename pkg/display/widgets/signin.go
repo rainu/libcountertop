@@ -49,17 +49,27 @@ func (u *UI) SignIn(w *gogui.Window, s SignIn) gogui.View {
 		}))
 	}
 	if s.Code != "" {
+		spaced := strings.Join(strings.Split(s.Code, ""), " ")
+		room := float32(vw) - 4*gogui.PadLarge
+		if s.Link != "" {
+			side := float32(min(vw, vh)) * 0.32
+			qr = QR(s.Link, side, side)
+			if vw >= vh {
+				room -= side + t.SpacingLarge
+			}
+		}
+		code.Size = Shrink(code.Size, room, func(size float32) float32 {
+			st := code
+			st.Size = size
+			return w.TextWidth(spaced, st)
+		})
 		words = append(words,
 			gogui.Label(s.Go, quiet),
 			gogui.Label(s.Site, big),
 			gogui.Label(s.Enter, quiet),
-			gogui.Label(strings.Join(strings.Split(s.Code, ""), " "), code),
+			gogui.Label(spaced, code),
 			gogui.Label(s.Waiting, quiet),
 		)
-		if s.Link != "" {
-			side := float32(min(vw, vh)) * 0.32
-			qr = QR(s.Link, side, side)
-		}
 	}
 	for _, a := range s.Actions {
 		words = append(words, u.signInButton(a))

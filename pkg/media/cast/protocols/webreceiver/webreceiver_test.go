@@ -183,13 +183,17 @@ func TestThePageAndTheSendersTalkThroughTheBus(t *testing.T) {
 func TestThePageAsksWhatThePlayerPlays(t *testing.T) {
 	r := New(cast.Env{
 		Output: nopOutput{},
-		Video:  func() playback.Target { return playback.Target{Tallest: 720, Fastest: 30} },
+		Video: func() playback.Target {
+			return playback.Target{Tallest: 720, Fastest: 30, DecodeWidth: 1920, DecodeHeight: 1088}
+		},
 	}, Options{})
 	srv := httptest.NewServer(r.handler())
 	defer srv.Close()
 	for _, c := range []struct{ how, typ, want string }{
 		{"", `video/mp4; codecs="avc1.64001f"; width=1280; height=720; framerate=30`, "true"},
-		{"", `video/mp4; codecs="avc1.64001f"; width=1920; height=1080`, "false"},
+		{"", `video/mp4; codecs="avc1.640028"; width=1920; height=1080`, "true"},
+		{"", `video/mp4; codecs="avc1.640028"; width=1920; height=1080; framerate=9.9`, "true"},
+		{"", `video/mp4; codecs="avc1.640033"; width=3840; height=2160`, "false"},
 		{"", `video/webm; codecs="vp9"`, "false"},
 		{"", `audio/mp4; codecs="mp4a.40.2"`, "true"},
 		{"", `video/mp4; codecs="avc1.4d401e"; width=99999`, "false"},
@@ -197,7 +201,8 @@ func TestThePageAsksWhatThePlayerPlays(t *testing.T) {
 		{"", `video/mp4; codecs="hvc1.1.6.L93.B0"; width=1280; height=720`, "true"},
 		{"", `video/mp4; codecs="hvc1.2.4.L93.B0"; width=1280; height=720`, "false"},
 		{"&feed=1", `video/mp4; codecs="hvc1.1.6.L93.B0"; width=1280; height=720`, "true"},
-		{"&sealed=1", `video/mp4; codecs="hvc1.1.6.L93.B0"; width=1280; height=720`, "false"},
+		{"&sealed=1", `video/mp4; codecs="hvc1.1.6.L93.B0"; width=1280; height=720`, "true"},
+		{"&sealed=1", `video/mp4; codecs="hvc1.2.4.L93.B0"; width=1280; height=720`, "false"},
 		{"&sealed=1", `video/mp4; codecs="avc1.64001f"; width=1280; height=720`, "true"},
 	} {
 		typ, want := c.typ, c.want
@@ -360,7 +365,11 @@ func TestTheFirstSourceSettlesBeforeItPlays(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, o := range []string{`{"op":"seek","t":0.5}`, `{"op":"play"}`} {
+	for _, o := range []string{
+		`{"op":"rate","rate":1.5}`,
+		`{"op":"seek","t":0.5}`,
+		`{"op":"play"}`,
+	} {
 		if err := c.WriteMessage(websocket.TextMessage, []byte(o)); err != nil {
 			t.Fatal(err)
 		}
@@ -390,6 +399,68 @@ func TestTheFirstSourceSettlesBeforeItPlays(t *testing.T) {
 	}
 	if at := r.player.Begins(); at != 500*time.Millisecond {
 		t.Fatalf("the settled source began at %v, want where the page seeked", at)
+	}
+	paced := func(want float64) {
+		t.Helper()
+		deadline := time.Now().Add(time.Second)
+		for r.player.Rate() != want {
+			if time.Now().After(deadline) {
+				t.Fatalf("the player's speed is %v, want the page's %v", r.player.Rate(), want)
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	paced(1.5)
+	if err := c.WriteMessage(
+		websocket.TextMessage,
+		[]byte(`{"op":"rate","rate":0.75}`),
+	); err != nil {
+		t.Fatal(err)
+	}
+	paced(0.75)
+
+	line := func(want string) {
+		t.Helper()
+		deadline := time.Now().Add(time.Second)
+		for {
+			got, _, _ := r.player.Captions().Line("", 1500*time.Millisecond)
+			if got == want {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("the subtitle is %q, want %q", got, want)
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	for _, step := range []struct{ order, want string }{
+		{`{"op":"subtitles","cues":[{"start":1,"end":2,"text":"one"}]}`, "one"},
+		{`{"op":"subtitles","cues":[]}`, ""},
+	} {
+		if err := c.WriteMessage(websocket.TextMessage, []byte(step.order)); err != nil {
+			t.Fatal(err)
+		}
+		line(step.want)
+	}
+
+	r.media.mu.Lock()
+	feed := r.media.feed
+	r.media.mu.Unlock()
+	if len(feed.Trim(0)) != 2 {
+		t.Fatal("the feed lost its lanes while it played")
+	}
+	r.media.forget()
+	if held := feed.Trim(0); len(held) != 0 {
+		t.Errorf("the feed still holds %v after its cast ended", held)
+	}
+}
+
+func TestAnAppWithNoPageEnds(t *testing.T) {
+	ended := 0
+	r := New(cast.Env{End: func() { ended++ }}, Options{})
+	r.launch(cast.App{ID: "NOPAGE00"})
+	if ended != 1 {
+		t.Fatalf("the app was ended %d times, want once", ended)
 	}
 }
 

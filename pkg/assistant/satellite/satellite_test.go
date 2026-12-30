@@ -6,6 +6,7 @@ import (
 
 	esphome "github.com/ygelfand/go-esphome-device"
 
+	"github.com/ygelfand/libcountertop/pkg/assistant/activity"
 	"github.com/ygelfand/libcountertop/pkg/assistant/turn"
 )
 
@@ -167,6 +168,28 @@ func TestTheStopWordNeedsSomethingToStop(t *testing.T) {
 	}
 }
 
+func TestTheStopWordTellsHomeAssistantWhetherItStoppedAnything(t *testing.T) {
+	s, _, tm, _, pl, _ := fixture()
+	var got []string
+	s.log = activity.New(activity.Options{
+		StopWord: func(fields map[string]string) { got = append(got, fields["handled"]) },
+	})
+
+	s.StopWord()
+	pl.playing = true
+	s.StopWord()
+	tm.ringing = true
+	s.StopWord()
+	s.Interrupt()
+
+	if want := []string{"false", "true", "true"}; !slices.Equal(got, want) {
+		t.Errorf("told %v, want %v", got, want)
+	}
+	if !pl.paused || !tm.stopped {
+		t.Errorf("player paused %v, timer stopped %v", pl.paused, tm.stopped)
+	}
+}
+
 func TestASelectionIsSavedSlotBySlot(t *testing.T) {
 	s, vs, _, _, _, saved := fixture("A", "")
 	var told bool
@@ -183,5 +206,35 @@ func TestASelectionIsSavedSlotBySlot(t *testing.T) {
 	}
 	if !told {
 		t.Error("the selection callback did not run")
+	}
+}
+
+func TestAgainReappliesTheSelectionAndSaysWhetherItChanged(t *testing.T) {
+	s, vs, _, _, _, saved := fixture("A", "")
+	downloaded := false
+	again := s.OnWakeWord(func(ids []string) []string {
+		if ids[0] == "B" && !downloaded {
+			return []string{"B", ""}
+		}
+		if ids[0] == "B" {
+			return []string{"A", ""}
+		}
+		return ids
+	}, nil)
+
+	vs.OnSetActiveWakeWords([]string{"B"})
+	if !slices.Equal(s.Slots(), []string{"B", ""}) || saved[0] != "B" {
+		t.Fatalf("slots %v saved %v while B downloads", s.Slots(), saved)
+	}
+
+	downloaded = true
+	if !again() {
+		t.Fatal("again said nothing changed after B failed")
+	}
+	if !slices.Equal(s.Slots(), []string{"A", ""}) || saved[0] != "A" {
+		t.Errorf("slots %v saved %v after B failed", s.Slots(), saved)
+	}
+	if again() {
+		t.Error("again said something changed when nothing did")
 	}
 }

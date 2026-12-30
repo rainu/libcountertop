@@ -2,7 +2,6 @@ package playout
 
 import (
 	"context"
-	"image"
 	"time"
 
 	"github.com/ygelfand/libcountertop/pkg/media/nowplaying"
@@ -34,9 +33,10 @@ type Pages interface {
 
 type Notes interface {
 	Say(note string)
+	Loading(on bool)
 	Fail(note string)
 	Logo(raw []byte, id uint64)
-	Backdrop(img *image.RGBA)
+	Backdrop(src string, width, height int)
 	Standby(c Controls, note string, raw []byte, id uint64)
 }
 

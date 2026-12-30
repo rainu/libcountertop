@@ -68,6 +68,8 @@ func (v *View) Layer(
 	l schema.WeatherLayout,
 	vw, vh int,
 	top float32,
+	clock ui.Rect,
+	behind func(*gogui.ContainerCfg),
 	ink theme.Theme,
 ) gogui.View {
 	size := style.Reach() * float32(0.5+l.Size.Share()*1.4)
@@ -78,6 +80,20 @@ func (v *View) Layer(
 	} else {
 		r.Phase = v.phase(w, l)
 		shown = v.look(l.Look)(w, size, r, ink, l)
+		if behind != nil && l.Look != schema.WeatherCard {
+			cfg := gogui.ContainerCfg{Padding: gogui.NoPadding, Content: []gogui.View{shown}}
+			behind(&cfg)
+			shown = gogui.Column(cfg)
+		}
+	}
+	if row, ok := Beside(clock, l.Align, vw); ok && l.Level {
+		return widgets.Placed(row, gogui.Column(gogui.ContainerCfg{
+			Sizing:  gogui.FillFill,
+			Padding: gogui.NewPadding(0, margin, 0, margin),
+			HAlign:  widgets.HAligned(l.Align),
+			VAlign:  gogui.VAlignMiddle,
+			Content: []gogui.View{shown},
+		}))
 	}
 	return widgets.Placed(ui.Rect{W: vw, H: vh}, gogui.Column(widgets.Aligned(l.Placement,
 		gogui.ContainerCfg{
@@ -85,6 +101,21 @@ func (v *View) Layer(
 			Padding: gogui.NewPadding(top+margin, margin, margin, margin),
 			Content: []gogui.View{shown},
 		})))
+}
+
+// Beside is the clock's row across the screen, unless the clock is on that side of it.
+func Beside(clock ui.Rect, at schema.Align, vw int) (row ui.Rect, ok bool) {
+	return ui.Rect{Y: clock.Y, W: vw, H: clock.H}, clock.H > 0 && side(clock, vw) != at
+}
+
+func side(box ui.Rect, vw int) schema.Align {
+	switch left, right := box.X, vw-box.X-box.W; {
+	case left < right-1:
+		return schema.AlignLeft
+	case right < left-1:
+		return schema.AlignRight
+	}
+	return schema.AlignCenter
 }
 
 func (v *View) Sample(
@@ -142,6 +173,20 @@ func line(gap float32, content ...gogui.View) gogui.View {
 	)
 }
 
+func lettering(
+	weight glyph.Typeface,
+	size float32,
+	c theme.Color,
+	ink theme.Theme,
+	l schema.WeatherLayout,
+) gogui.TextStyle {
+	st := clockview.Lettering(weight, size, c)
+	if *l.Behind() != schema.BackingNone {
+		return st
+	}
+	return clockview.Outlined(st, ink)
+}
+
 func (v *View) compact(
 	_ *gogui.Window,
 	size float32,
@@ -149,7 +194,7 @@ func (v *View) compact(
 	ink theme.Theme,
 	l schema.WeatherLayout,
 ) gogui.View {
-	big := clockview.Lettering(glyph.TypefaceBold, size, ink.Text)
+	big := lettering(glyph.TypefaceBold, size, ink.Text, ink, l)
 	return line(
 		size*0.2,
 		icon(r.Condition, r.Phase, size*1.1, ink, l),
@@ -164,8 +209,8 @@ func (v *View) stack(
 	ink theme.Theme,
 	l schema.WeatherLayout,
 ) gogui.View {
-	big := clockview.Lettering(glyph.TypefaceBold, size*1.3, ink.Text)
-	small := clockview.Lettering(glyph.TypefaceRegular, size*0.4, ink.Muted)
+	big := lettering(glyph.TypefaceBold, size*1.3, ink.Text, ink, l)
+	small := lettering(glyph.TypefaceRegular, size*0.4, ink.Muted, ink, l)
 	return stacked(l, []gogui.View{
 		gogui.Label(degrees(r), big),
 		line(
@@ -183,7 +228,7 @@ func (v *View) iconLook(
 	ink theme.Theme,
 	l schema.WeatherLayout,
 ) gogui.View {
-	st := clockview.Lettering(glyph.TypefaceBold, size*0.7, ink.Text)
+	st := lettering(glyph.TypefaceBold, size*0.7, ink.Text, ink, l)
 	return stacked(l,
 		[]gogui.View{
 			icon(r.Condition, r.Phase, size*1.8, ink, l),
@@ -197,11 +242,11 @@ func (v *View) words(
 	size float32,
 	r weather.Reading,
 	ink theme.Theme,
-	_ schema.WeatherLayout,
+	l schema.WeatherLayout,
 ) gogui.View {
 	return gogui.Label(
 		condition(r)+", "+degrees(r),
-		clockview.Lettering(glyph.TypefaceRegular, size*0.6, ink.Text),
+		lettering(glyph.TypefaceRegular, size*0.6, ink.Text, ink, l),
 	)
 }
 
@@ -242,8 +287,8 @@ func (v *View) detail(
 	ink theme.Theme,
 	l schema.WeatherLayout,
 ) gogui.View {
-	big := clockview.Lettering(glyph.TypefaceBold, size, ink.Text)
-	small := clockview.Lettering(glyph.TypefaceRegular, size*0.33, ink.Muted)
+	big := lettering(glyph.TypefaceBold, size, ink.Text, ink, l)
+	small := lettering(glyph.TypefaceRegular, size*0.33, ink.Muted, ink, l)
 	lines := []gogui.View{
 		line(
 			size*0.2,

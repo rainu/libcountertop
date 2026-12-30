@@ -23,12 +23,16 @@ func TestAnOwnerTakesTheWholeTransportOfAnAppWithoutAProtocol(t *testing.T) {
 	r := NewReceiver("Kitchen")
 	r.Register(o)
 
-	out := answered(
-		t,
-		r,
+	out, err := r.Receive(
 		from(SenderID, NSReceiver, `{"type":"LAUNCH","requestId":1,"appId":"9AC194DC"}`),
 	)
-	transport := status(t, out.Payload).Applications[0].TransportID
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 || out[0].Destination != Broadcast {
+		t.Fatalf("the launch gave %+v before the app was ready, want only the broadcast", out)
+	}
+	transport := status(t, out[0].Payload).Applications[0].TransportID
 
 	for _, m := range []Message{
 		toApp(SenderID, transport, NSConnection, `{"type":"CONNECT"}`),
@@ -50,13 +54,43 @@ func TestAnOwnerTakesTheWholeTransportOfAnAppWithoutAProtocol(t *testing.T) {
 	}
 
 	sent := r.Advertise("9AC194DC", "Plex", []string{NSMedia, "urn:x-cast:com.plexapp.plexcast"})
-	if len(sent) != 1 {
-		t.Fatalf("advertising sent %d messages, want one status", len(sent))
+	if len(sent) != 2 || sent[0].Destination != SenderID || sent[1].Destination != Broadcast {
+		t.Fatalf("advertising sent %+v, want the launch's answer and the broadcast", sent)
 	}
-	app := status(t, sent[0].Payload).Applications[0]
-	if app.DisplayName != "Plex" || len(app.Namespaces) != 2 ||
-		app.Namespaces[1].Name != "urn:x-cast:com.plexapp.plexcast" {
-		t.Errorf("after advertising, the app is %+v", app)
+	if h, _ := Kind(sent[0].Payload); h.RequestID != 1 {
+		t.Errorf("the launch was answered as request %d", h.RequestID)
+	}
+	for _, m := range sent {
+		app := status(t, m.Payload).Applications[0]
+		if app.DisplayName != "Plex" || len(app.Namespaces) != 2 ||
+			app.Namespaces[1].Name != "urn:x-cast:com.plexapp.plexcast" {
+			t.Errorf("after advertising, the app is %+v", app)
+		}
+	}
+	if again := r.Advertise("9AC194DC", "Plex", []string{NSMedia}); len(again) != 1 {
+		t.Errorf("advertising again sent %d messages, want only the broadcast", len(again))
+	}
+}
+
+func TestALaunchIsAnsweredWhenItsAppEndsBeforeItIsReady(t *testing.T) {
+	r := NewReceiver("Kitchen")
+	r.Register(&owner{})
+	if _, err := r.Receive(
+		from(SenderID, NSReceiver, `{"type":"LAUNCH","requestId":7,"appId":"9AC194DC"}`),
+	); err != nil {
+		t.Fatal(err)
+	}
+	var answers []Message
+	for _, m := range r.End() {
+		if m.Destination == SenderID {
+			answers = append(answers, m)
+		}
+	}
+	if len(answers) != 1 {
+		t.Fatalf("the launch got %d answers, want one", len(answers))
+	}
+	if h, _ := Kind(answers[0].Payload); h.RequestID != 7 || h.Type != TypeLaunchFail {
+		t.Errorf("the launch was answered with %s", answers[0].Payload)
 	}
 }
 

@@ -16,13 +16,18 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/voice"
 )
 
-const ActionName = "youtube_tv"
+const (
+	ActionName = "youtube_tv"
+	Ending     = "actions.youtube_tv.ending"
+)
 
-func (g *Guide) VoiceAction() actions.Action {
-	trigger := func(key, operation string) actions.Trigger {
+func (g *Guide) VoiceAction(plain func() bool, except ...string) actions.Action {
+	trigger := func(key, operation string, when func() bool, except []string) actions.Trigger {
 		return actions.Trigger{
-			Key:  "actions.youtube_tv.sentence." + key,
-			Args: map[string]string{"operation": operation},
+			Key:    "actions.youtube_tv.sentence." + key,
+			Args:   map[string]string{"operation": operation},
+			When:   when,
+			Except: except,
 		}
 	}
 	return actions.Action{
@@ -43,8 +48,9 @@ func (g *Guide) VoiceAction() actions.Action {
 			},
 		},
 		Triggers: []actions.Trigger{
-			trigger("watch_on", "watch"),
-			trigger("watch", "watch"),
+			trigger("watch_service", "watch", nil, nil),
+			trigger("watch_on", "watch", plain, append([]string{Ending}, except...)),
+			trigger("watch", "watch", plain, append([]string{Ending}, except...)),
 		},
 		Run: g.voice,
 	}
@@ -52,6 +58,7 @@ func (g *Guide) VoiceAction() actions.Action {
 
 func (g *Guide) voice(c esphome.Call) (string, error) {
 	said := strings.TrimSpace(c.String("channel"))
+	named := strings.TrimSpace(c.String("device"))
 	if said == "" {
 		return say.Speak("actions.youtube_tv.channel"), nil
 	}
@@ -62,23 +69,32 @@ func (g *Guide) voice(c esphome.Call) (string, error) {
 	}
 
 	now := time.Now()
-	named := strings.TrimSpace(c.String("device"))
 	if named == "" {
 		said, named = splitDevice(said, tvs)
+	}
+	var tv TV
+	if named != "" {
+		found, ok := findTV(tvs, named)
+		if !ok {
+			slog.Debug("youtube tv voice: not one of its tvs, passing", "device", named)
+			return "", nil
+		}
+		tv = found
 	}
 	channel, ok := findChannel(channels, said, now)
 	if !ok {
 		return say.SpeakF("actions.youtube_tv.unknown", map[string]any{"Channel": said}), nil
 	}
-
-	return g.watch(channel, tvs, named, now), nil
+	if named == "" {
+		var reply string
+		if tv, reply = g.target(tvs); reply != "" {
+			return reply, nil
+		}
+	}
+	return g.watch(channel, tv, now), nil
 }
 
-func (g *Guide) watch(channel Channel, tvs []TV, named string, now time.Time) string {
-	tv, reply := g.target(tvs, named)
-	if reply != "" {
-		return reply
-	}
+func (g *Guide) watch(channel Channel, tv TV, now time.Time) string {
 	safe.Go("youtube tv cast", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), askTime)
 		defer cancel()
@@ -105,13 +121,7 @@ func (g *Guide) watch(channel Channel, tvs []TV, named string, now time.Time) st
 	return say.SpeakF(key+".channel", data)
 }
 
-func (g *Guide) target(tvs []TV, named string) (TV, string) {
-	if named != "" {
-		if tv, ok := findTV(tvs, named); ok {
-			return tv, ""
-		}
-		return TV{}, say.SpeakF("actions.youtube_tv.device", map[string]any{"Device": named})
-	}
+func (g *Guide) target(tvs []TV) (TV, string) {
 	for _, tv := range tvs {
 		if g.Mine(tv) {
 			return tv, ""
@@ -150,7 +160,7 @@ func findChannel(channels []Channel, said string, now time.Time) (Channel, bool)
 	}
 	key, ok := match.Closest(said, candidates)
 	if !ok {
-		slog.Info("youtube tv voice: no channel or show matched", "said", said)
+		slog.Debug("youtube tv voice: no channel or show matched", "said", said)
 		return Channel{}, false
 	}
 	i := slices.IndexFunc(channels, func(c Channel) bool { return c.Key() == key })

@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -21,7 +22,6 @@ const (
 	stale     = 30 * time.Second
 	recheck   = 10 * time.Minute
 	pictured  = 12
-	keepArt   = 64
 	artLimit  = 4 << 20
 	firstWait = 5 * time.Second
 	lastWait  = 5 * time.Minute
@@ -49,13 +49,18 @@ type Queue struct {
 	asked  time.Time
 	fails  int
 	until  time.Time
-	art    map[string][]byte
+	art    map[string]cover
+}
+
+type cover struct {
+	raw []byte
+	id  uint64
 }
 
 type key struct{ title, artist, album string }
 
 func New(o Options) *Queue {
-	return &Queue{o: o, art: map[string][]byte{}}
+	return &Queue{o: o, art: map[string]cover{}}
 }
 
 func (q *Queue) Ahead(now nowplaying.Now) []nowplaying.Track {
@@ -66,7 +71,7 @@ func (q *Queue) Ahead(now nowplaying.Now) []nowplaying.Track {
 	t := time.Now()
 	q.mu.Lock()
 	if k != q.key {
-		q.key, q.tracks, q.asked, q.fails, q.until = k, nil, time.Time{}, 0, time.Time{}
+		q.key, q.asked, q.fails, q.until = k, time.Time{}, 0, time.Time{}
 	}
 	due := !q.asking && t.After(q.until) && t.Sub(q.asked) >= stale
 	if due {
@@ -87,8 +92,8 @@ func (q *Queue) shown() []nowplaying.Track {
 	out := make([]nowplaying.Track, 0, len(q.tracks))
 	for _, it := range q.tracks {
 		tr := nowplaying.Track{Title: it.Title, Artist: it.Artist, Length: it.Duration}
-		if raw := q.art[it.Image]; len(raw) > 0 {
-			tr.Art, tr.ArtID = raw, artID(raw)
+		if c := q.art[it.Image]; len(c.raw) > 0 {
+			tr.Art, tr.ArtID = c.raw, c.id
 		}
 		if id := it.ID; id != "" {
 			tr.Play = func() { safe.Go("music assistant play", func() { q.play(id) }) }
@@ -115,9 +120,12 @@ func (q *Queue) fetch(k key) {
 		q.mu.Unlock()
 		return
 	}
+	same := slices.Equal(q.tracks, tracks)
 	q.fails, q.until, q.tracks = 0, time.Time{}, tracks
 	q.mu.Unlock()
-	q.changed()
+	if !same {
+		q.changed()
+	}
 	q.picture(tracks)
 }
 
@@ -139,8 +147,18 @@ func (q *Queue) picture(tracks []homeassistant.QueuedTrack) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), askTime)
 	defer cancel()
+	ahead := tracks[:min(len(tracks), pictured)]
+	q.mu.Lock()
+	kept := make(map[string]cover, len(ahead))
+	for _, it := range ahead {
+		if c, ok := q.art[it.Image]; ok {
+			kept[it.Image] = c
+		}
+	}
+	q.art = kept
+	q.mu.Unlock()
 	drew := false
-	for _, it := range tracks[:min(len(tracks), pictured)] {
+	for _, it := range ahead {
 		if it.Image == "" {
 			continue
 		}
@@ -153,12 +171,10 @@ func (q *Queue) picture(tracks []homeassistant.QueuedTrack) {
 		raw, err := q.download(ctx, it.Image)
 		if err != nil {
 			slog.Debug("music assistant queue art", "url", it.Image, "err", err)
+			continue
 		}
 		q.mu.Lock()
-		if len(q.art) >= keepArt {
-			q.art = map[string][]byte{}
-		}
-		q.art[it.Image] = raw
+		q.art[it.Image] = cover{raw: raw, id: artID(raw)}
 		q.mu.Unlock()
 		drew = drew || len(raw) > 0
 	}

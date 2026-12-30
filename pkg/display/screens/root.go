@@ -12,6 +12,7 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/display/ui"
 	"github.com/ygelfand/libcountertop/pkg/display/widgets"
 	"github.com/ygelfand/libcountertop/pkg/settings/schema"
+	"github.com/ygelfand/libcountertop/pkg/tessera/firmwareview"
 )
 
 func (a *App) root(w *gogui.Window) gogui.View {
@@ -43,8 +44,12 @@ func (a *App) compose(w *gogui.Window) gogui.View {
 	}
 	layers := []gogui.View{a.transition(w, covering)}
 	a.seeThrough(covering != nil && covering.Clear || a.papering)
-	if shown, _ := a.o.Shell.Dock(); shown && a.o.Shell.Docked() && a.o.Offering() == "" {
-		layers = append(layers, widgets.Floating(0, a.rail(w, covering)))
+	if a.o.Shell.Docked() && a.o.Offering() == "" {
+		if shown, _ := a.o.Shell.Dock(); shown {
+			layers = append(layers, widgets.Floating(0, a.rail(w, covering)))
+		} else if covering == nil || !covering.Clear {
+			layers = append(layers, widgets.RailHint(w, a.o.Settings().Screen.Drawer))
+		}
 	}
 	for _, s := range above {
 		layers = append(layers, widgets.Floating(0, s.Build(w)))
@@ -152,7 +157,8 @@ func (a *App) dashboard(w *gogui.Window) gogui.View {
 		whole := ui.Rect{W: vw, H: vh}
 		layers = []gogui.View{widgets.Placed(whole, a.o.Firmware.Draw(whole))}
 	case a.o.Home != nil && a.o.Home.Tessera():
-		layers = a.tesseraDash(w, vw, vh, 0, margin)
+		whole := ui.Rect{W: vw, H: vh}
+		layers = []gogui.View{widgets.Placed(whole, firmwareview.Starting(whole))}
 	default:
 		tabs := a.o.Tabs.List()
 		strip := ui.Rect{X: margin, Y: margin, W: vw - 2*margin, H: int(reach() * 2)}
@@ -185,17 +191,6 @@ func (a *App) dashboard(w *gogui.Window) gogui.View {
 			Content: []gogui.View{dash},
 		},
 	)
-}
-
-func (a *App) tesseraDash(w *gogui.Window, vw, vh, top, margin int) []gogui.View {
-	if a.o.Tessera == nil {
-		return nil
-	}
-	inset := ui.Rect{X: margin, Y: top + margin, W: vw - 2*margin, H: vh - top - 2*margin}
-	if n := a.o.Tessera.Notice(inset); n != nil {
-		return []gogui.View{widgets.Placed(inset, n)}
-	}
-	return a.o.Tessera.Draw(w, ui.Rect{Y: top, W: vw, H: vh - top})
 }
 
 func (a *App) ringsClock(w *gogui.Window, at ui.Rect) gogui.View {
@@ -244,10 +239,14 @@ func (a *App) nativeDash(w *gogui.Window, vw, vh, top, margin int, pal theme.The
 	}
 	if r, ok := a.o.Forecast.Now(); (ok || a.weather.Alerting()) && cfg.Weather.Dashboard {
 		a.weatherDrawn = true
-		layers = append(
-			layers,
-			a.weather.Layer(w, r, cfg.Weather.WeatherLayout, vw, vh, float32(top), pal),
-		)
+		l := cfg.Weather.WeatherLayout
+		beside := box
+		if _, ok := clockview.Of(cfg.Clock.Face); !ok {
+			beside = ui.Rect{}
+		}
+		layers = append(layers, a.weather.Layer(
+			w, r, l, vw, vh, float32(top), beside, a.behind(l.Backing, box, pal), pal,
+		))
 	}
 	return layers
 }

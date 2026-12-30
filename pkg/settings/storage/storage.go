@@ -8,14 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 )
 
 type Store[T any] struct {
 	path     string
 	clone    func(T) T
 	writes   sync.Mutex
-	mu       sync.RWMutex
-	cfg      T
+	current  atomic.Pointer[T]
 	readable bool
 	syncDir  func(string) error
 }
@@ -32,10 +32,10 @@ func Load[T any](
 	s := &Store[T]{
 		path:     path,
 		clone:    clone,
-		cfg:      clone(defaults),
 		readable: true,
 		syncDir:  syncDirectory,
 	}
+	s.publish(clone(defaults))
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return s, nil
@@ -44,48 +44,46 @@ func Load[T any](
 		s.readable = false
 		return s, fmt.Errorf("config: %s: %w", path, err)
 	}
-	if err = json.Unmarshal(data, &s.cfg); err != nil {
+	cfg := clone(defaults)
+	if err = json.Unmarshal(data, &cfg); err != nil {
 		s.readable = false
-		s.cfg = clone(defaults)
 		return s, fmt.Errorf("config: %s: %w", path, err)
 	}
 	for _, migrate := range migrations {
-		if err := migrate(data, &s.cfg); err != nil {
+		if err := migrate(data, &cfg); err != nil {
 			s.readable = false
-			s.cfg = clone(defaults)
 			return s, fmt.Errorf("config: %s: %w", path, err)
 		}
 	}
+	s.publish(cfg)
 	return s, nil
 }
 
-func (s *Store[T]) Get() T { s.mu.RLock(); defer s.mu.RUnlock(); return s.clone(s.cfg) }
+// Get is the saved value, shared with every reader: its lists and maps are read-only.
+func (s *Store[T]) Get() T { return *s.current.Load() }
+
+func (s *Store[T]) publish(cfg T) { s.current.Store(&cfg) }
+
+func (s *Store[T]) changed(change func(*T)) T {
+	cfg := s.clone(s.Get())
+	change(&cfg)
+	return s.clone(cfg)
+}
 
 func (s *Store[T]) Runtime(change func(*T)) {
 	s.writes.Lock()
 	defer s.writes.Unlock()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	change(&s.cfg)
-	s.cfg = s.clone(s.cfg)
+	s.publish(s.changed(change))
 }
 
 func (s *Store[T]) Update(change func(*T)) error {
 	s.writes.Lock()
 	defer s.writes.Unlock()
-	s.mu.RLock()
-	cfg, readable := s.clone(s.cfg), s.readable
-	s.mu.RUnlock()
-	if !readable {
+	if !s.readable {
 		return fmt.Errorf("config: not writing over %s, which could not be read", s.path)
 	}
-	change(&cfg)
-	cfg = s.clone(cfg)
-	return s.write(cfg, func() {
-		s.mu.Lock()
-		s.cfg = s.clone(cfg)
-		s.mu.Unlock()
-	})
+	cfg := s.changed(change)
+	return s.write(cfg, func() { s.publish(cfg) })
 }
 
 func (s *Store[T]) write(cfg T, publish func()) error {

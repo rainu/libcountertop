@@ -480,9 +480,9 @@ func TestClosingTwiceIsQuiet(t *testing.T) {
 	}
 }
 
-func TestVersion6ReturnsPanelDimensions(t *testing.T) {
+func TestHelloReturnsPanelDimensions(t *testing.T) {
 	f, path := newFake(t)
-	f.ver = 6
+	f.ver = version
 	c, err := Dial(path)
 	if err != nil {
 		t.Fatal(err)
@@ -493,9 +493,9 @@ func TestVersion6ReturnsPanelDimensions(t *testing.T) {
 	}
 }
 
-func TestVersion6RefusesVersion5Helper(t *testing.T) {
+func TestHelloRefusesAnOlderHelper(t *testing.T) {
 	f, path := newFake(t)
-	f.ver = 5
+	f.ver = version - 1
 	c, err := Dial(path)
 	if c != nil {
 		_ = c.Close()

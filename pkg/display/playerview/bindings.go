@@ -43,6 +43,12 @@ type Dependencies struct {
 	Muted            func() bool
 	BluetoothSources func() shell.View
 	Mini             func() bool
+	PictureSize      func() int
+	PicturePlace     func() *schema.PicturePlace
+	PicturePlaced    func(schema.PicturePlace)
+	Caster           Caster
+	Channels         Channels
+	Music            func()
 	VideoLayers      []func(w *gogui.Window, vw, vh int, shown bool) gogui.View
 }
 type Renderer struct {
@@ -50,6 +56,13 @@ type Renderer struct {
 	kit     widgets.Toolkit
 	seeking scrub
 	pane    pane
+	more    bool
+	casting casting
+	nearby  nearby
+	guide   guiding
+	large   largeCover
+
+	captionTimer captionTimer
 }
 
 func New(o Dependencies) *Renderer { return &Renderer{options: o, kit: o.UI.Toolkit} }

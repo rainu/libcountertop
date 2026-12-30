@@ -10,12 +10,12 @@ import (
 	gogui "github.com/go-gui-org/go-gui/gui"
 	_ "golang.org/x/image/webp"
 
-	"github.com/ygelfand/libcountertop/pkg/display/picture"
 	"github.com/ygelfand/libcountertop/pkg/display/style"
 	"github.com/ygelfand/libcountertop/pkg/display/ui"
 	"github.com/ygelfand/libcountertop/pkg/display/widgets"
 	"github.com/ygelfand/libcountertop/pkg/hook"
 	"github.com/ygelfand/libcountertop/pkg/media/photos"
+	"github.com/ygelfand/libcountertop/pkg/media/picture"
 )
 
 const (
@@ -25,6 +25,7 @@ const (
 
 type Source interface {
 	Next() (photos.Picture, bool)
+	Empty() bool
 }
 
 type Frame struct {
@@ -40,6 +41,11 @@ type Frame struct {
 	shownAt time.Time
 	version int
 	most    int
+
+	staged   photos.Picture
+	onStage  int
+	lettered int
+	seen     float32
 }
 
 type Shot struct {
@@ -55,10 +61,14 @@ func New(name string, src Source) *Frame { return &Frame{name: name, src: src, a
 func (f *Frame) Due(now time.Time, every time.Duration) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.img == nil || every > 0 && now.Sub(f.shownAt) >= every
+	return f.img == nil || every > 0 && now.Sub(f.shownAt) >= every || f.src.Empty()
 }
 
 func (f *Frame) Next(now time.Time) bool {
+	if f.src.Empty() {
+		f.Drop()
+		return false
+	}
 	f.mu.Lock()
 	if f.at+1 < len(f.history) {
 		at := f.at + 1
@@ -115,14 +125,15 @@ func (f *Frame) Reset() {
 
 func (f *Frame) Drop() {
 	f.mu.Lock()
-	had := f.img != nil
-	f.img = nil
+	if f.img == nil {
+		f.mu.Unlock()
+		return
+	}
+	f.img, f.history, f.at = nil, nil, -1
 	f.version++
 	v := f.version
 	f.mu.Unlock()
-	if had {
-		f.Changed.Emit(v)
-	}
+	f.Changed.Emit(v)
 }
 
 func (f *Frame) Showing() (photos.Picture, bool) {
@@ -134,6 +145,22 @@ func (f *Frame) Showing() (photos.Picture, bool) {
 	pic := f.history[f.at]
 	pic.Data = nil
 	return pic, true
+}
+
+// land is the stage reporting the version it now draws.
+func (f *Frame) land(version int) {
+	f.mu.Lock()
+	if f.onStage == version || f.version != version {
+		f.mu.Unlock()
+		return
+	}
+	f.onStage, f.staged = version, photos.Picture{}
+	if f.img != nil && f.at >= 0 && f.at < len(f.history) {
+		f.staged = f.history[f.at]
+		f.staged.Data = nil
+	}
+	f.mu.Unlock()
+	f.Changed.Emit(version)
 }
 
 func (f *Frame) Current() (Shot, bool) {

@@ -41,7 +41,7 @@ func Segments(w *gogui.Window, box ui.Rect, r Reading, ink theme.Theme) gogui.Vi
 	if box.H > box.W {
 		rows = []string{hour, minute}
 	}
-	tag := Lettering(glyph.TypefaceBold, 100, ink.Text)
+	tag := r.lettering(glyph.TypefaceBold, 100, ink.Text, ink)
 	tagUnits := float32(0)
 	if r.Suffix != "" {
 		tagUnits = w.TextWidth(r.Suffix, tag)/100*segTag + segSpace

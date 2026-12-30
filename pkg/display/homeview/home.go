@@ -234,18 +234,18 @@ func Column(views []gogui.View) gogui.View {
 
 func (view *Renderer) Picker(p *homecontrol.Picker) gogui.View {
 	s := p.Snapshot()
-	search := view.options.UI.Input(gogui.InputCfg{
-		ID:            "home-search",
-		Text:          s.Query,
-		Placeholder:   say.T("home.search"),
-		Sizing:        gogui.FillFit,
-		OnTextChanged: func(q string, _ gogui.EventCtx) { p.SetQuery(q) },
-	}, nil)
+	searched := func(rows ...gogui.View) gogui.View {
+		return view.options.UI.SearchList(widgets.SearchList{
+			ID:          "home-search",
+			Placeholder: say.T("home.search"),
+			Query:       s.Query,
+			SetQuery:    p.SetQuery,
+		}, rows...)
+	}
 
-	var body []gogui.View
 	switch {
 	case s.Err != nil:
-		body = []gogui.View{
+		return searched(
 			view.options.UI.Row(
 				"failed",
 				"picker",
@@ -260,20 +260,16 @@ func (view *Renderer) Picker(p *homecontrol.Picker) gogui.View {
 				func(int) { p.Retry() },
 				true,
 			),
-		}
-		return Column(append([]gogui.View{search}, body...))
+		)
 	case s.Loading:
-		return Column(
-			[]gogui.View{
-				search,
-				view.options.UI.Row(
-					"loading",
-					"picker",
-					menu.Row{Label: say.T("home.loading")},
-					nil,
-					false,
-				),
-			},
+		return searched(
+			view.options.UI.Row(
+				"loading",
+				"picker",
+				menu.Row{Label: say.T("home.loading")},
+				nil,
+				false,
+			),
 		)
 	}
 
@@ -290,7 +286,7 @@ func (view *Renderer) Picker(p *homecontrol.Picker) gogui.View {
 		Chosen: string(s.Tab),
 		Pick:   func(key string) { p.SetTab(homecontrol.Tab(key)) },
 	})
-	return Column([]gogui.View{search, tabs, shown})
+	return searched(tabs, shown)
 }
 
 func (view *Renderer) failure(err error) string {
@@ -358,11 +354,7 @@ func (view *Renderer) manualTab(p *homecontrol.Picker, s homecontrol.Snapshot) g
 			row := view.options.UI.Row(fmt.Sprintf("entity-%d-%d", i, j), "manual", menu.Row{
 				Label: name, Kind: menu.Toggle, On: e.On, Chosen: e.Included, Dim: !e.Available(),
 			}, func(int) { p.ToggleEntity(e.ID) }, false)
-			views = append(views, gogui.Row(gogui.ContainerCfg{
-				Sizing:  gogui.FillFit,
-				Padding: gogui.NewPadding(0, 0, 0, reach()),
-				Content: []gogui.View{row},
-			}))
+			views = append(views, widgets.Indented(row, 1))
 		}
 	}
 	return Column(views)
@@ -374,60 +366,9 @@ func (view *Renderer) areaHeader(
 	i int,
 	a homecontrol.AreaRow,
 ) gogui.View {
-	t := gogui.CurrentTheme().Cfg
 	name := a.Name
 	if a.ID == "" {
 		name = say.T("home.noarea")
-	}
-	glyph := gogui.IconArrowRight
-	if a.Open {
-		glyph = gogui.IconArrowDown
-	}
-	id := fmt.Sprintf("area-%d", i)
-	opener := view.options.UI.Toolkit.Pressable(gogui.Row, gogui.ContainerCfg{
-		ID:      id + "-open",
-		Sizing:  gogui.FillFit,
-		VAlign:  gogui.VAlignMiddle,
-		Padding: gogui.NoPadding,
-		Spacing: gogui.SpacingMedium,
-		Content: []gogui.View{
-			icon(glyph, t.ColorTextSecondary),
-			gogui.Column(
-				gogui.ContainerCfg{
-					Sizing:  gogui.FillFit,
-					Padding: gogui.NoPadding,
-					Content: []gogui.View{
-						gogui.Label(name, gogui.TextStyle{}),
-						gogui.Label(
-							say.F(
-								"home.area.count",
-								map[string]any{"N": a.Included, "Of": len(a.Entities)},
-							),
-							widgets.Secondary(),
-						),
-					},
-				},
-			),
-		},
-	}, func(gogui.EventCtx) { p.Expand(a.ID) })
-
-	content := []gogui.View{opener}
-	if a.ID != "" {
-		content = append(content, view.options.UI.Toolkit.Pressable(gogui.Row, gogui.ContainerCfg{
-			ID:      id + "-switch",
-			Padding: gogui.NoPadding,
-			VAlign:  gogui.VAlignMiddle,
-			Content: []gogui.View{view.options.UI.Toolkit.Kit().Toggle(id+"-sw", a.On)},
-		}, func(gogui.EventCtx) { p.ToggleArea(a.ID) }))
-	}
-	cfg := gogui.ContainerCfg{
-		ID:      id,
-		Sizing:  gogui.FillFit,
-		VAlign:  gogui.VAlignMiddle,
-		Padding: gogui.PaddingMedium,
-		Spacing: gogui.SpacingMedium,
-		Radius:  gogui.RadiusMedium,
-		Content: content,
 	}
 	state := style.Rest
 	switch {
@@ -436,8 +377,17 @@ func (view *Renderer) areaHeader(
 	case a.Included > 0:
 		state = style.Partial
 	}
-	view.options.UI.Toolkit.ListRow(&cfg, state)
-	return gogui.Row(cfg)
+	return view.options.UI.PickSection(widgets.PickSection{
+		ID:     fmt.Sprintf("area-%d", i),
+		Name:   name,
+		Count:  say.F("home.area.count", map[string]any{"N": a.Included, "Of": len(a.Entities)}),
+		Open:   a.Open,
+		Expand: func() { p.Expand(a.ID) },
+		Switch: a.ID != "",
+		On:     a.On,
+		Toggle: func() { p.ToggleArea(a.ID) },
+		State:  state,
+	})
 }
 
 type Client interface {
@@ -481,14 +431,8 @@ type Visuals interface {
 	WeatherRow() (menu.Row, func(int))
 }
 
-type Listener interface {
-	Hint() (title, body string)
-	Turns() bool
-}
-
 type Renderer struct {
 	options Dependencies
-	tessera Listener
 	grid    gridDraft
 }
 
@@ -536,8 +480,6 @@ func (d *gridDraft) shown(saved schema.TesseraGrid) schema.TesseraGrid {
 	return d.held.Or(saved)
 }
 
-func (view *Renderer) Listen(l Listener) { view.tessera = l }
-
 func New(o Dependencies) *Renderer {
 	view := &Renderer{options: o}
 	o.Engine.Page().Menu = &shell.Page{Title: say.T("home.title"), Build: view.homeRows}
@@ -547,7 +489,6 @@ func New(o Dependencies) *Renderer {
 	}
 	return view
 }
-func reach() float32 { return style.Reach() }
 func icon(glyph string, c gogui.Color) gogui.View {
 	st := gogui.CurrentTheme().TextStyleIconMedium
 	st.Color = c
@@ -754,12 +695,6 @@ func (view *Renderer) tesseraRows() ([]menu.Row, []func(int)) {
 		rows []menu.Row
 		taps []func(int)
 	)
-	if t := view.tessera; t != nil && !engine.Firmware() {
-		if title, body := t.Hint(); title != "" {
-			rows = append(rows, menu.Row{Label: title, Hint: body})
-			taps = append(taps, nil)
-		}
-	}
 	g := view.grid.shown(engine.Grid())
 	back := engine.ReturnHome()
 	rows = append(rows,
@@ -781,27 +716,6 @@ func (view *Renderer) tesseraRows() ([]menu.Row, []func(int)) {
 		nil,
 		func(int) { engine.SetReturnHome(!back) },
 	)
-	if t := view.tessera; t != nil && t.Turns() && !engine.Firmware() {
-		wide, tall := engine.Landscape(), engine.Portrait()
-		rows = append(rows,
-			menu.Row{
-				Glyph: gogui.IconDesktop,
-				Label: say.T("home.tessera.landscape"),
-				Kind:  menu.Toggle,
-				On:    wide,
-			},
-			menu.Row{
-				Glyph: gogui.IconMobile,
-				Label: say.T("home.tessera.portrait"),
-				Kind:  menu.Toggle,
-				On:    tall,
-			},
-		)
-		taps = append(taps,
-			func(int) { engine.SetLandscape(!wide) },
-			func(int) { engine.SetPortrait(!tall) },
-		)
-	}
 	if engine.Firmware() {
 		r, t := view.embeddedRows()
 		rows, taps = append(rows, r...), append(taps, t...)

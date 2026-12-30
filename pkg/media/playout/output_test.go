@@ -41,19 +41,26 @@ func (e *ending) Previous()                 {}
 type fakeQueue struct {
 	mu      sync.Mutex
 	samples []int16
-	times   int
-	duck    float32
+	times   float64
+	pulled  uint64
+	heard   uint64
 }
 
-func (h *fakeQueue) Duck(gain float32) {
+func (h *fakeQueue) Pulled() uint64 {
 	h.mu.Lock()
-	h.duck = gain
-	h.mu.Unlock()
+	defer h.mu.Unlock()
+	return h.pulled
 }
 
-func (h *fakeQueue) Speed(times int) {
+func (h *fakeQueue) Heard() uint64 {
 	h.mu.Lock()
-	h.times = times
+	defer h.mu.Unlock()
+	return h.heard
+}
+
+func (h *fakeQueue) Speed(speed float64) {
+	h.mu.Lock()
+	h.times = speed
 	h.mu.Unlock()
 }
 
@@ -64,8 +71,7 @@ func (h *fakeQueue) Play(
 	h.samples = append(h.samples, s...)
 	h.mu.Unlock()
 }
-func (h *fakeQueue) Drain()               { h.Take() }
-func (h *fakeQueue) Adjust(func([]int16)) {}
+func (h *fakeQueue) Drain() { h.Take() }
 
 func (h *fakeQueue) Take() []int16 {
 	h.mu.Lock()
@@ -222,20 +228,6 @@ func (b *broken) Read(ctx context.Context, pcm []int16) (int, error) {
 
 func (b *broken) Stop() { b.stops.Add(1) }
 
-func TestUnduckingRestoresTheQueueAtOnce(t *testing.T) {
-	o := newOutput()
-	q := &fakeQueue{}
-	o.q = q
-	o.Duck(true)
-	if q.duck >= 1 {
-		t.Fatalf("ducked queue gain %v", q.duck)
-	}
-	o.Duck(false)
-	if q.duck != 1 {
-		t.Errorf("unducked queue gain %v, want 1", q.duck)
-	}
-}
-
 func TestAReadThatFailsAfterAHandoffStopsNothing(t *testing.T) {
 	o := newOutput()
 	o.q = &fakeQueue{}
@@ -325,23 +317,23 @@ func TestAMetadataChangeLeavesAPauseAlone(t *testing.T) {
 }
 
 func TestPositionIsWhatHasBeenHeard(t *testing.T) {
-	q := &fakeQueue{}
+	q := &fakeQueue{pulled: 96000, heard: 90000}
 	o := newOutput()
 	o.q = q
 	src := &endless{ending{start: 30 * time.Second}}
 	o.Play(src)
 	t.Cleanup(func() { o.Stop(src) })
-	filled(t, q)
-
-	o.feed.Lock()
-	q.mu.Lock()
-	q.samples = q.samples[48000/2*2:]
-	q.mu.Unlock()
-	o.feed.Unlock()
 	o.Pause(src)
 
+	if at, _ := o.Position(src); at != 30*time.Second {
+		t.Errorf("position %v before the new track was heard, want 30s", at)
+	}
+
+	q.mu.Lock()
+	q.heard = 96000 + 24000
+	q.mu.Unlock()
 	if at, _ := o.Position(src); at != 30*time.Second+500*time.Millisecond {
-		t.Errorf("position %v after half a second played from 30s", at)
+		t.Errorf("position %v after half a second heard from 30s", at)
 	}
 }
 
@@ -401,9 +393,45 @@ func TestALiveStreamNeverPlaysFast(t *testing.T) {
 	}
 	c.Speed(2)
 	if q.times > 1 {
-		t.Errorf("a live stream played at speed %d", q.times)
+		t.Errorf("a live stream played at speed %v", q.times)
 	}
 	o.Stop(live)
+}
+
+type pacedSource struct {
+	fastSource
+	pace float64
+}
+
+func (p *pacedSource) Pace() float64 { return p.pace }
+
+func TestLettingGoOfFastForwardGoesBackToTheSourcesOwnSpeed(t *testing.T) {
+	q := &fakeQueue{}
+	o := newOutput()
+	o.q = q
+	src := &pacedSource{pace: 1.5}
+	o.Play(src)
+	if q.times != 1.5 {
+		t.Errorf("it started at %v, want 1.5", q.times)
+	}
+	c := o.cur.card
+	c.Speed(2)
+	if q.times != 2 {
+		t.Errorf("held down it plays at %v, want 2", q.times)
+	}
+	c.Speed(1)
+	if q.times != 1.5 {
+		t.Errorf("let go it plays at %v, want 1.5", q.times)
+	}
+	src.pace = 0.75
+	o.Repace(src)
+	if q.times != 0.75 {
+		t.Errorf("slowed down it plays at %v, want 0.75", q.times)
+	}
+	o.Stop(src)
+	if q.times != 1 {
+		t.Errorf("after the stop the speed is %v, want 1", q.times)
+	}
 }
 
 func TestOnlyAFastSourcePlaysFastAndAStopPutsTheSpeedBack(t *testing.T) {
@@ -418,7 +446,7 @@ func TestOnlyAFastSourcePlaysFastAndAStopPutsTheSpeedBack(t *testing.T) {
 	}
 	c.Speed(2)
 	if q.times > 1 {
-		t.Errorf("a source read in real time played at speed %d", q.times)
+		t.Errorf("a source read in real time played at speed %v", q.times)
 	}
 	o.Stop(slow)
 
@@ -430,11 +458,11 @@ func TestOnlyAFastSourcePlaysFastAndAStopPutsTheSpeedBack(t *testing.T) {
 	}
 	c.Speed(2)
 	if q.times != 2 {
-		t.Errorf("a fast source played at speed %d, want 2", q.times)
+		t.Errorf("a fast source played at speed %v, want 2", q.times)
 	}
 	o.Stop(quick)
 	if q.times != 1 {
-		t.Errorf("the speed stayed at %d after the stop, want 1", q.times)
+		t.Errorf("the speed stayed at %v after the stop, want 1", q.times)
 	}
 }
 

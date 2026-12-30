@@ -5,9 +5,12 @@ import "encoding/json"
 type Cast struct {
 	Receiver bool `json:"receiver"`
 
-	Oracle   string `json:"oracle,omitempty"`
-	Bundle   string `json:"bundle,omitempty"`
-	Forecast string `json:"forecast,omitempty"`
+	Oracle     string `json:"oracle,omitempty"`
+	Bundle     string `json:"bundle,omitempty"`
+	Forecast   string `json:"forecast,omitempty"`
+	ForecastID string `json:"forecastId,omitempty"`
+
+	Multizone bool `json:"multizone,omitempty"`
 
 	YouTube YouTube `json:"youtube,omitzero"`
 }
@@ -21,11 +24,17 @@ func DefaultCast() Cast {
 }
 
 type Lounge struct {
-	Device string `json:"device,omitempty"`
-	Music  string `json:"music,omitempty"`
-	Video  string `json:"video,omitempty"`
+	Device      string `json:"device,omitempty"`
+	Music       string `json:"music,omitempty"`
+	MusicSecret string `json:"music_secret,omitempty"`
+	Video       string `json:"video,omitempty"`
+	VideoSecret string `json:"video_secret,omitempty"`
 
 	OnDemand bool `json:"onDemand,omitempty"`
+}
+
+type LoungeScreen struct {
+	ID, Secret string
 }
 
 func MigrateLounge(data []byte, lounge *Lounge) error {

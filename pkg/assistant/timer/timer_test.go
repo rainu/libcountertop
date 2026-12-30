@@ -180,6 +180,35 @@ func TestAnUnnamedTimerStillHasSomethingToCallIt(t *testing.T) {
 	}
 }
 
+func TestTheStopActionSilencesARingingTimer(t *testing.T) {
+	ts := New(Options{})
+	t.Cleanup(func() { ts.Stop() })
+	ts.Event(started("kettle", 180))
+	ts.Event(esphome.TimerEvent{
+		Type:    api.VoiceAssistantTimerEvent_VOICE_ASSISTANT_TIMER_FINISHED,
+		TimerID: "kettle",
+		Name:    "kettle",
+	})
+
+	i := slices.IndexFunc(
+		ts.Actions(),
+		func(a *esphome.Action) bool { return a.Name == "timer_stop" },
+	)
+	if i < 0 {
+		t.Fatal("no timer_stop action")
+	}
+	if _, err := ts.Actions()[i].Run(esphome.Call{}); err != nil {
+		t.Fatal(err)
+	}
+	for range 100 {
+		if !ts.Ringing() {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Error("still ringing after timer_stop")
+}
+
 func TestStopSaysWhenThereWasNothingRinging(t *testing.T) {
 	ts := New(Options{})
 	ts.Event(started("kettle", 180))
@@ -428,7 +457,7 @@ func TestASilentRingShowsWithoutTheAlarm(t *testing.T) {
 	var sounded atomic.Bool
 	ts := New(Options{
 		Alarm: func() func() { sounded.Store(true); return func() {} },
-		Chime: func() { sounded.Store(true) },
+		Chime: func(context.Context) time.Duration { sounded.Store(true); return 0 },
 	})
 
 	ts.RingSilently()

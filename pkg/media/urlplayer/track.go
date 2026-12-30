@@ -4,8 +4,11 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
+	"net/url"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -13,6 +16,7 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/media/cast"
 	"github.com/ygelfand/libcountertop/pkg/media/cenc"
 	"github.com/ygelfand/libcountertop/pkg/media/playback"
+	"github.com/ygelfand/libcountertop/pkg/media/subtitles"
 	"github.com/ygelfand/libcountertop/pkg/runtime/safe"
 )
 
@@ -169,11 +173,19 @@ func (t *track) beginBuiltin(ctx context.Context) error {
 	format := sniff(head, contentType)
 	t.format = format
 	switch format {
+	case "":
+		return fmt.Errorf(
+			"%w: the server sent %s",
+			errUnplayable,
+			sent(contentType, s.size, len(head)),
+		)
 	case HLS:
 		s.body.Close()
 		return t.openHLS(ctx)
 	case MP4:
 		return t.openMP4(ctx, s)
+	case AVI:
+		return t.openAVI(ctx, s)
 	}
 	var tag, pace int64
 	if format == MP3 {
@@ -183,6 +195,13 @@ func (t *track) beginBuiltin(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	length := time.Duration(t.media.Duration * float64(time.Second))
+	if m, ok := dec.(*matroska); ok && m.demux.Duration() > 0 {
+		length = m.demux.Duration()
+		// Say how long a Matroska file is, as mp4, avi and HLS do, so it gets a seek bar.
+		t.length.Store(int64(length))
+	}
+	s.window(length)
 	if t.at > 0 {
 		dec, err = t.jump(format, s, br, dec, tag, pace)
 		if err != nil {
@@ -191,27 +210,18 @@ func (t *track) beginBuiltin(ctx context.Context) error {
 	}
 	if m, ok := dec.(*matroska); ok && t.screen {
 		if video, ok := m.demux.Paired(); ok {
+			slog.Debug("the url player found matroska video", "codec", video.Codec,
+				"width", video.Width, "height", video.Height, "private", len(video.Private))
 			pic, err := matroskaPicture(video.Codec, video.Private, video.Width, video.Height)
-			if err != nil && t.player.o.Native != nil {
-				// A usable audio decoder must not hide an unsupported video
-				// track from the optional native container/codec fallback.
+			if err != nil {
 				return err
 			}
-			if err == nil {
-				x := startMuxed(
-					ctx,
-					m.paired(video.Number),
-					m.frame,
-					m.hz,
-					time.Duration(m.from),
-					pic,
-				)
-				if first := x.begins(); !t.seekable && first > t.at+offsetStart {
-					t.at = first
-				}
-				dec = x
-				t.picture = pic.playback()
+			x := startMuxed(ctx, m.paired(video.Number), m.frame, m.hz, time.Duration(m.from), pic)
+			if first := x.begins(); !t.seekable && first > t.at+offsetStart {
+				t.at = first
 			}
+			dec = x
+			t.picture = pic.playback()
 		}
 	}
 	return t.use(dec)
@@ -256,10 +266,19 @@ func (t *track) jump(
 		if err := d.demux.Index(); err != nil {
 			return skip()
 		}
-		if off, _, ok := d.demux.Cue(int64(t.at)); ok {
-			s.ranged.From(off)
-			d.demux.Restart(s.ranged, off)
+		here := d.demux.Offset()
+		if at, ok := d.demux.CuesAt(); ok {
+			s.ranged.From(at)
+			if err := d.demux.ReadCues(s.ranged); err != nil {
+				slog.Debug("the url player found no matroska cues", "at", at, "err", err)
+			}
 		}
+		off, _, ok := d.demux.Cue(int64(t.at))
+		if !ok {
+			off = here
+		}
+		s.ranged.From(off)
+		d.demux.Restart(s.ranged, off)
 		return d, nil
 	}
 	off := int64(-1)
@@ -435,6 +454,8 @@ func (t *track) Showing() playback.Showing {
 	}
 	if followed {
 		s.Break = st.Break
+		_, queued := t.player.o.Remote.(Queue)
+		s.HasNext, s.HasPrevious = queued && st.HasNext, queued && st.HasPrevious
 	}
 	if len(md.Images) > 0 {
 		s.Art = md.Images[0].URL
@@ -454,6 +475,22 @@ func (t *track) Place() (time.Duration, bool) {
 }
 
 func (t *track) Label() string { return "" }
+
+func (t *track) Cast() (cast.Media, bool) {
+	if t.feed != nil {
+		return cast.Media{}, false
+	}
+	u, err := url.Parse(t.media.URL())
+	m := t.media
+	if md, ok := t.player.described(); ok {
+		m.Metadata = md
+	}
+	return m, err == nil && (u.Scheme == "http" || u.Scheme == "https")
+}
+
+func (t *track) Captions() (*subtitles.Captions, string) {
+	return &t.player.captions, t.media.URL()
+}
 
 func (t *track) Marks() []playback.Mark { return t.player.marked() }
 
@@ -496,10 +533,21 @@ func (t *track) Fail(err error) {
 	}
 }
 
-func (t *track) Next()     {}
-func (t *track) Previous() {}
+func (t *track) Next() {
+	if q, ok := t.player.o.Remote.(Queue); ok {
+		_ = q.Next()
+	}
+}
+
+func (t *track) Previous() {
+	if q, ok := t.player.o.Remote.(Queue); ok {
+		_ = q.Previous()
+	}
+}
 
 func (t *track) Fast() {}
+
+func (t *track) Pace() float64 { return t.player.Rate() }
 
 func (t *track) Seek(to time.Duration) {
 	if r := t.player.o.Remote; r != nil {

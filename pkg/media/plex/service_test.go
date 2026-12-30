@@ -1,6 +1,7 @@
 package plex
 
 import (
+	"context"
 	"errors"
 	"sync"
 	"testing"
@@ -67,5 +68,44 @@ func TestSigningInChoosingAProfileAndBrowsing(t *testing.T) {
 	hubs, _, err := s.Home()
 	if err != nil || len(hubs) == 0 || hubs[0].Items[0].RatingKey != "42" {
 		t.Errorf("home %+v, %v", hubs, err)
+	}
+}
+
+func TestAFailedLoadIsTriedAgain(t *testing.T) {
+	loaded := make(chan struct{}, 4)
+	s := New(Options{Redraw: func() { loaded <- struct{}{} }})
+	s.library = &Library{}
+	calls := 0
+	which := func() *shelf[Item] { return keyed(s.details, "305861") }
+	get := func(context.Context, *Library) ([]Item, int, error) {
+		calls++
+		return nil, 0, errors.New("server did not answer")
+	}
+
+	_, _, _ = load(s, which, get)
+	<-loaded
+	if _, done, err := load(s, which, get); !done || err == nil || calls != 1 {
+		t.Fatalf("right after a failure: loaded %v, err %v, calls %d", done, err, calls)
+	}
+
+	s.mu.Lock()
+	s.details["305861"].at = time.Now().Add(-retryAfter - time.Second)
+	s.mu.Unlock()
+	_, _, _ = load(s, which, get)
+	<-loaded
+	if calls != 2 {
+		t.Fatalf("a failure older than %v was not tried again: calls %d", retryAfter, calls)
+	}
+
+	s.mu.Lock()
+	s.connected = true
+	s.mu.Unlock()
+	s.Retry()
+	<-loaded
+	s.mu.Lock()
+	_, kept := s.details["305861"]
+	s.mu.Unlock()
+	if kept {
+		t.Error("Retry kept the failed item")
 	}
 }

@@ -64,7 +64,7 @@ func (v *View) Hide() {
 	v.typing(false)
 }
 
-func (v *View) current() *engine.Page {
+func (v *View) current() *engine.Hidable {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	return v.page

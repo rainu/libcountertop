@@ -1,6 +1,7 @@
 package alarm
 
 import (
+	"context"
 	"encoding/json"
 	"path/filepath"
 	"slices"
@@ -53,10 +54,11 @@ func (r *rig) build() *Alarms {
 	return New(Options{
 		Saved:   remember.NewSlot[[]Alarm](r.store, "alarms"),
 		Snoozes: remember.NewSlot[map[string]time.Time](r.store, "alarm_snoozes"),
-		Chime: func(_ schema.Chime, share float64) {
+		Chime: func(_ context.Context, _ schema.Chime, share float64) time.Duration {
 			r.mu.Lock()
 			r.chimes = append(r.chimes, share)
 			r.mu.Unlock()
+			return 0
 		},
 		Now:     func() time.Time { return r.now },
 		Trusted: func() bool { return r.now.After(monday.AddDate(-1, 0, 0)) },

@@ -47,13 +47,23 @@ extern int sf_client_check(const void *self) __asm__("_ZNK7android21SurfaceCompo
 extern void rb_incstrong(const void *self, const void *id) __asm__("_ZNK7android7RefBase9incStrongEPKv");
 extern void rb_decstrong(const void *self, const void *id) __asm__("_ZNK7android7RefBase9decStrongEPKv");
 extern void *s8_ctor(void *self, const char *s) __asm__("_ZN7android7String8C1EPKc");
+#if __ANDROID_API__ >= 28
 #if __ANDROID_API__ >= 29
-#error "Android 10 and later dropped these SurfaceControl setters for transactions"
-#elif __ANDROID_API__ >= 28
+extern void *layer_metadata(void *self) __asm__("_ZN7android13LayerMetadataC1Ev");
+extern void sf_create_(void **sret, void *client, const void *name, uint32_t w, uint32_t h, int32_t format,
+	uint32_t flags, void *parent, void *metadata)
+	__asm__("_ZN7android21SurfaceComposerClient13createSurfaceERKNS_7String8EjjijPNS_14SurfaceControlENS_13LayerMetadataE");
+static void sf_create(void **sret, void *client, const void *name, uint32_t w, uint32_t h, int32_t format, uint32_t flags) {
+	uint64_t metadata[8] = {0};
+	layer_metadata(metadata);
+	sf_create_(sret, client, name, w, h, format, flags, NULL, metadata);
+}
+#else
 extern void sf_create_(void **sret, void *client, const void *name, uint32_t w, uint32_t h, int32_t format,
 	uint32_t flags, void *parent, int32_t wtype, int32_t uid)
 	__asm__("_ZN7android21SurfaceComposerClient13createSurfaceERKNS_7String8EjjijPNS_14SurfaceControlEii");
 #define sf_create(sret, client, name, w, h, format, flags) sf_create_(sret, client, name, w, h, format, flags, NULL, 0, 0)
+#endif
 extern void *tx_copy(void *self, const void *from) __asm__("_ZN7android21SurfaceComposerClient11TransactionC1ERKS1_");
 extern int tx_apply(void *self, int sync) __asm__("_ZN7android21SurfaceComposerClient11Transaction5applyEb");
 extern void *tx_layer(void *self, void *const *sc, int32_t z)
@@ -72,10 +82,35 @@ extern int sf_info(void *const *display, void *info)
 	__asm__("_ZN7android21SurfaceComposerClient14getDisplayInfoERKNS_2spINS_7IBinderEEEPNS_11DisplayInfoE");
 extern void *tx_projection(void *self, void *const *display, uint32_t orientation, const int32_t *layers, const int32_t *frame)
 	__asm__("_ZN7android21SurfaceComposerClient11Transaction20setDisplayProjectionERKNS_2spINS_7IBinderEEEjRKNS_4RectES9_");
+#if __ANDROID_API__ >= 29
+typedef struct {
+	int32_t left, top, right, bottom;
+} rect;
+// ui::Dataspace::V0_SRGB and PIXEL_FORMAT_RGBA_8888.
+#define DATASPACE_SRGB 0x8810000
+#define FORMAT_RGBA_8888 1
+extern int ss_capture_(const void *display, int32_t dataspace, int32_t format, rect crop, uint32_t w, uint32_t h,
+	int identity, uint32_t rotation, void **out)
+	__asm__("_ZN7android16ScreenshotClient7captureERKNS_2spINS_7IBinderEEENS_8hardware8graphics6common4V1_29DataspaceENS9_11PixelFormatENS_4RectEjjbjPNS1_INS_13GraphicBufferEEE");
+static int ss_capture(const void *display, int32_t left, int32_t top, int32_t right, int32_t bottom, uint32_t w, uint32_t h,
+	int32_t min_z, int32_t max_z, int identity, uint32_t rotation, void **out) {
+	(void)min_z;
+	(void)max_z;
+	return ss_capture_(display, DATASPACE_SRGB, FORMAT_RGBA_8888, (rect){left, top, right, bottom}, w, h, identity,
+		rotation, out);
+}
+extern int gb_lock_(void *self, uint32_t usage, void **bits, int32_t *bpp, int32_t *bps)
+	__asm__("_ZN7android13GraphicBuffer4lockEjPPvPiS3_");
+static int gb_lock(void *self, uint32_t usage, void **bits) {
+	int32_t bpp = 0, bps = 0;
+	return gb_lock_(self, usage, bits, &bpp, &bps);
+}
+#else
 extern int ss_capture(const void *display, int32_t left, int32_t top, int32_t right, int32_t bottom, uint32_t w, uint32_t h,
 	int32_t min_z, int32_t max_z, int identity, uint32_t rotation, void **out)
 	__asm__("_ZN7android16ScreenshotClient7captureERKNS_2spINS_7IBinderEEENS_4RectEjjiibjPNS1_INS_13GraphicBufferEEE");
 extern int gb_lock(void *self, uint32_t usage, void **bits) __asm__("_ZN7android13GraphicBuffer4lockEjPPv");
+#endif
 extern int gb_unlock(void *self) __asm__("_ZN7android13GraphicBuffer6unlockEv");
 
 #define SW_READ_OFTEN 0x3
@@ -113,6 +148,11 @@ static void tx_init(void) {
 	const float one = 1.0f;
 	memcpy((char *)from + 0x14, &one, sizeof one);
 	from[0x28 / 4] = 0x40;
+#if __ANDROID_API__ >= 29
+	// Android 10: DisplayState is 0x3c bytes and mListenerCallbacks' max_load_factor sits at 0x3c.
+	from[0x28 / 4] = 0x3c;
+	memcpy((char *)from + 0x3c, &one, sizeof one);
+#endif
 	tx_copy(tx, from);
 }
 
@@ -174,9 +214,18 @@ extern void sf_create(void **sret, void *client, const void *name, uint32_t w, u
 	uint32_t flags) __asm__("_ZN7android21SurfaceComposerClient13createSurfaceERKNS_7String8Ejjij");
 extern int sc_layer(void *sc, uint32_t z) __asm__("_ZN7android14SurfaceControl8setLayerEj");
 #endif
+#if __ANDROID_API__ >= 29
+static void sc_clear(void *sc) { (void)sc; }
+extern void sf_internal(void **sret) __asm__("_ZN7android21SurfaceComposerClient23getInternalDisplayTokenEv");
+static void sf_display(void **sret, int id) {
+	(void)id;
+	sf_internal(sret);
+}
+#else
 extern void sc_clear(void *sc) __asm__("_ZN7android14SurfaceControl5clearEv");
-extern void sc_surface(void **sret, const void *sc) __asm__("_ZNK7android14SurfaceControl10getSurfaceEv");
 extern void sf_display(void **sret, int id) __asm__("_ZN7android21SurfaceComposerClient17getBuiltInDisplayEi");
+#endif
+extern void sc_surface(void **sret, const void *sc) __asm__("_ZNK7android14SurfaceControl10getSurfaceEv");
 #if __ANDROID_API__ < 28
 extern void sf_open(void) __asm__("_ZN7android21SurfaceComposerClient21openGlobalTransactionEv");
 extern void sf_close(int sync) __asm__("_ZN7android21SurfaceComposerClient22closeGlobalTransactionEb");
@@ -368,6 +417,39 @@ static int read_full(int fd, void *buf, size_t len) {
 		len -= r;
 	}
 	return 0;
+}
+
+static int read_head(int conn, uint32_t *hdr, int *fds, int *nfds) {
+	char ctl[CMSG_SPACE(GRAPHIC_FDS * sizeof(int))];
+	struct iovec iov = {hdr, 8};
+	struct msghdr msg;
+	memset(&msg, 0, sizeof msg);
+	msg.msg_iov = &iov;
+	msg.msg_iovlen = 1;
+	msg.msg_control = ctl;
+	msg.msg_controllen = sizeof ctl;
+	ssize_t r;
+	do r = recvmsg(conn, &msg, MSG_CMSG_CLOEXEC);
+	while (r < 0 && errno == EINTR);
+	*nfds = 0;
+	if (r <= 0) return -1;
+	for (struct cmsghdr *c = CMSG_FIRSTHDR(&msg); c; c = CMSG_NXTHDR(&msg, c)) {
+		if (c->cmsg_level != SOL_SOCKET || c->cmsg_type != SCM_RIGHTS) continue;
+		int n = (int)((c->cmsg_len - CMSG_LEN(0)) / sizeof(int));
+		for (int i = 0; i < n; i++) {
+			int fd;
+			memcpy(&fd, CMSG_DATA(c) + i * sizeof(int), sizeof fd);
+			if (*nfds < GRAPHIC_FDS) fds[(*nfds)++] = fd;
+			else close(fd);
+		}
+	}
+	if (r < 8) return read_full(conn, (char *)hdr + r, 8 - (size_t)r);
+	return 0;
+}
+
+static void close_fds(int *fds, int nfds) {
+	for (int i = 0; i < nfds; i++)
+		if (fds[i] >= 0) close(fds[i]);
 }
 
 static layer *free_slot(void) {
@@ -739,6 +821,30 @@ static int ui_tex(const uint32_t *a, uint32_t len) {
 	return 0;
 }
 
+static int ui_import(const uint32_t *a, uint32_t len, int *fds, int nfds) {
+	uint32_t id = a[0], tex = a[1], w = a[2], h = a[3], stride = a[4], nf = a[7], ni = a[8];
+	if (w == 0 || h == 0 || w > 4096 || h > 4096 || stride < w) return -1;
+	if (nf == 0 || nf > GRAPHIC_FDS || nf != (uint32_t)nfds || ni > GRAPHIC_INTS || 36 + ni * 4 != len) return -1;
+	layer *l = find(id);
+	if (!l || !l->is_ui) return 0;
+	graphic *g = malloc(sizeof(graphic) + (nf + ni) * sizeof(int));
+	if (!g) return 0;
+	g->w = (int)w;
+	g->h = (int)h;
+	g->stride = (int)stride;
+	g->format = (int)a[5];
+	g->usage = (int)a[6];
+	g->nfds = (int)nf;
+	g->nints = (int)ni;
+	for (uint32_t i = 0; i < nf; i++) {
+		g->data[i] = fds[i];
+		fds[i] = -1;
+	}
+	memcpy(g->data + nf, a + 9, ni * sizeof(int));
+	ui_graphic(&l->ui, tex, g);
+	return 0;
+}
+
 static int ui_draw(int conn, const uint32_t *a, uint32_t len) {
 	uint32_t id = a[0], rot = a[5], nquads = a[6], nruns = a[7];
 	last_rot = (int)(rot & 3);
@@ -928,8 +1034,11 @@ static void serve(int conn) {
 	int fresh = 1;
 	uint32_t *buf = NULL;
 	uint32_t cap = 0;
+	int fds[GRAPHIC_FDS], nfds = 0;
 	for (;;) {
-		if (read_full(conn, hdr, sizeof hdr) < 0) break;
+		close_fds(fds, nfds);
+		nfds = 0;
+		if (read_head(conn, hdr, fds, &nfds) < 0) break;
 		if (hdr[1] > 64 << 20) break;
 		if (hdr[1] > cap || (cap > 1 << 20 && hdr[1] <= 1 << 20)) {
 			cap = hdr[1] > 1 << 20 ? hdr[1] : 1 << 20;
@@ -940,6 +1049,14 @@ static void serve(int conn) {
 		if (hdr[1] && read_full(conn, buf, hdr[1]) < 0) break;
 		int err = 0;
 		switch (hdr[0]) {
+		case OP_UI_GRAPHIC:
+			err = hdr[1] >= 36 ? ui_import(buf, hdr[1], fds, nfds) : -1;
+			break;
+		case OP_UI_DROP: {
+			layer *l = hdr[1] == 8 ? find(buf[0]) : NULL;
+			if (l && l->is_ui) ui_drop(&l->ui, buf[1]);
+			break;
+		}
 		case OP_CREATE:
 			err = hdr[1] == 28 ? create(conn, buf) : -1;
 			break;
@@ -1076,6 +1193,7 @@ static void serve(int conn) {
 		}
 		if (err < 0) break;
 	}
+	close_fds(fds, nfds);
 	free(buf);
 }
 

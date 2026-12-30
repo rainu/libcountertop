@@ -232,12 +232,19 @@ func (a *App) trouble(text string) gogui.View {
 					"mdi:refresh",
 					say.T("common.actions.retry"),
 					true,
-					a.o.Plex.Open,
+					a.o.Plex.Retry,
 				),
 				a.chip("plex-signout", "mdi:logout", say.T("plex.signout"), false,
 					a.o.Plex.SignOut),
 			},
 		}),
+	)
+}
+
+func (a *App) unreachable() gogui.View {
+	return centered(
+		wrap(say.T("plex.unreachable"), widgets.Secondary()),
+		a.chip("plex-retry", "mdi:refresh", say.T("common.actions.retry"), true, a.o.Plex.Retry),
 	)
 }
 

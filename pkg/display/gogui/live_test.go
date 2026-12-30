@@ -3,6 +3,7 @@ package gogui
 import (
 	"bytes"
 	"image"
+	"slices"
 	"testing"
 
 	"github.com/go-gui-org/go-gui/gui"
@@ -48,12 +49,15 @@ func TestALivePictureUploadsWholeOnceThenOnlyWhatChanged(t *testing.T) {
 	render()
 	changed := image.Rect(3, 2, 7, 5)
 	l.Write(16, 8, changed, make([]byte, changed.Dx()*changed.Dy()*4))
+	corner := image.Rect(14, 6, 16, 8)
+	l.Write(16, 8, corner, make([]byte, corner.Dx()*corner.Dy()*4))
 	render()
 
 	got := s.uploads[base:]
 	want := []upload{
 		{image.Rect(0, 0, 16, 8), 16 * 8 * 4},
 		{changed, changed.Dx() * changed.Dy() * 4},
+		{corner, corner.Dx() * corner.Dy() * 4},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("uploads %v, want %v", got, want)
@@ -84,15 +88,33 @@ func TestWriteBGRAConvertsIntoPlace(t *testing.T) {
 	if !bytes.Equal(l.pix, want) {
 		t.Errorf("pixels\n got %v\nwant %v", l.pix, want)
 	}
-	if l.dirty != image.Rect(1, 0, 3, 2) {
+	if !slices.Equal(l.dirty, []image.Rectangle{image.Rect(1, 0, 3, 2)}) {
 		t.Errorf("dirty %v", l.dirty)
+	}
+}
+
+func TestAPictureNobodyDrawsKeepsAShortListOfChanges(t *testing.T) {
+	l := NewLive("test-unseen")
+	const w, h = 200, 2
+	for x := range w {
+		l.Write(w, h, image.Rect(x, 0, x+1, 1), make([]byte, 4))
+	}
+	if len(l.dirty) > maxDirty {
+		t.Errorf("%d changes listed, want at most %d", len(l.dirty), maxDirty)
+	}
+	var all image.Rectangle
+	for _, r := range l.dirty {
+		all = all.Union(r)
+	}
+	if all != image.Rect(0, 0, w, 1) {
+		t.Errorf("changes cover %v", all)
 	}
 }
 
 func TestWriteBGRAIgnoresAShortFrame(t *testing.T) {
 	l := NewLive("test-bgra-short")
 	l.WriteBGRA(4, 4, image.Rect(0, 0, 4, 4), make([]byte, 8), 16)
-	if !l.dirty.Empty() {
+	if len(l.dirty) != 0 {
 		t.Errorf("a short frame marked %v dirty", l.dirty)
 	}
 }

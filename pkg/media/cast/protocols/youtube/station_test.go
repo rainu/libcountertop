@@ -14,6 +14,7 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/media/cast"
 	"github.com/ygelfand/libcountertop/pkg/media/cast/preferences"
 	"github.com/ygelfand/libcountertop/pkg/media/playback"
+	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 )
 
 func TestLoungeValuesReadAsStrings(t *testing.T) {
@@ -81,7 +82,10 @@ func TestAPlayOrPauseWhileOpeningIsKeptForTheNextTrack(t *testing.T) {
 }
 
 func TestOnlyYouTubeAndYouTubeMusicGetAScreen(t *testing.T) {
-	k := &screens{id: preferences.YouTube{Video: "v", Music: "m"}}
+	k := &screens{id: preferences.YouTube{
+		Video: schema.LoungeScreen{ID: "v", Secret: "vs"},
+		Music: schema.LoungeScreen{ID: "m", Secret: "ms"},
+	}}
 	if _, _, ok := k.screen("32EAB1DF"); ok {
 		t.Error("YouTube TV was offered a screen")
 	}

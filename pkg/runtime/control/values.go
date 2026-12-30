@@ -1,9 +1,7 @@
 package control
 
 import (
-	"context"
 	"fmt"
-	"log/slog"
 	"strconv"
 	"strings"
 )
@@ -86,14 +84,16 @@ func Number(lo, hi int, use func(int)) func(string) error {
 	}
 }
 
-func LogLevel(threshold *slog.LevelVar, args []string) (string, error) {
+type Levels interface {
+	LevelName() string
+	SetLevelName(string) error
+}
+
+func LogLevel(levels Levels, args []string) (string, error) {
 	if len(args) == 1 {
-		var l slog.Level
-		if err := l.UnmarshalText([]byte(args[0])); err != nil {
+		if err := levels.SetLevelName(args[0]); err != nil {
 			return "", err
 		}
-		threshold.Set(l)
-		slog.Log(context.Background(), max(l, slog.LevelInfo), "log level", "level", l)
 	}
-	return strings.ToLower(threshold.Level().String()), nil
+	return levels.LevelName(), nil
 }

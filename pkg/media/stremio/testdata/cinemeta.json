@@ -1,0 +1,9 @@
+{"id":"com.linvo.cinemeta","version":"3.0.13","name":"Cinemeta","description":"The official addon for movie and series catalogs",
+ "resources":["catalog","meta","addon_catalog"],"types":["movie","series"],"idPrefixes":["tt"],
+ "catalogs":[
+  {"type":"movie","id":"top","name":"Popular","extra":[{"name":"genre","options":["Action","Drama"]},{"name":"search"},{"name":"skip"}]},
+  {"type":"series","id":"top","name":"Popular","extra":[{"name":"genre"},{"name":"search"},{"name":"skip"}]},
+  {"type":"movie","id":"year","name":"New","extra":[{"name":"genre","isRequired":true,"options":["2026","2025"]}]},
+  {"type":"movie","id":"imdbRating","name":"Featured","extra":[{"name":"genre"},{"name":"skip"}]}
+ ],
+ "behaviorHints":{"newEpisodeNotifications":true}}

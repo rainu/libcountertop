@@ -1,0 +1,2 @@
+{"id":"org.example.streams","version":"1.0.0","name":"Example streams","description":"test",
+ "resources":[{"name":"stream","types":["movie","series"],"idPrefixes":["tt"]}],"types":["movie","series"],"catalogs":[]}

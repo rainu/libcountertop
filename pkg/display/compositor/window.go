@@ -2,13 +2,12 @@ package compositor
 
 import (
 	"image"
-	"math"
 	"sync"
 	"time"
 
-	"github.com/ygelfand/libcountertop/pkg/display/compositor/internal/wayland"
 	"github.com/ygelfand/libcountertop/pkg/display/compositor/internal/wire"
 	"github.com/ygelfand/libcountertop/pkg/display/compositor/internal/xdg"
+	"github.com/ygelfand/libcountertop/pkg/display/graphicbuffer"
 	"github.com/ygelfand/libcountertop/pkg/hook"
 )
 
@@ -16,6 +15,7 @@ import (
 type Frame struct {
 	Pixels        []byte
 	Stride        int
+	Graphic       *graphicbuffer.Buffer
 	Width, Height int
 	Damage        []image.Rectangle
 }
@@ -29,9 +29,6 @@ type Window struct {
 	mu            sync.Mutex
 	title         string
 	width, height int
-	scale         uint32
-	suspended     bool
-	held          []*wayland.Callback
 
 	Frames hook.Hook[Frame]
 	Titled hook.Hook[string]
@@ -55,56 +52,6 @@ func (w *Window) Resize(width, height int) {
 	w.width, w.height = width, height
 	w.mu.Unlock()
 	w.configure()
-}
-
-func (w *Window) SetScale(scale float64) {
-	n := uint32(math.Round(scale * fractionDenominator))
-	w.mu.Lock()
-	changed := n != w.scale
-	w.scale = n
-	w.mu.Unlock()
-	if changed {
-		w.sendScale()
-	}
-}
-
-func (w *Window) sendScale() {
-	w.mu.Lock()
-	n := w.scale
-	w.mu.Unlock()
-	if n == 0 {
-		return
-	}
-	w.cl.mu.Lock()
-	f := w.surface.fraction
-	w.cl.mu.Unlock()
-	if f != nil {
-		f.PreferredScale(n)
-	}
-}
-
-func (w *Window) Suspend() {
-	w.mu.Lock()
-	w.suspended = true
-	w.mu.Unlock()
-}
-
-func (w *Window) Resume() {
-	w.mu.Lock()
-	held := w.held
-	w.suspended, w.held = false, nil
-	w.mu.Unlock()
-	w.cl.answer(held)
-}
-
-func (w *Window) hold(frames []*wayland.Callback) bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if !w.suspended {
-		return false
-	}
-	w.held = append(w.held, frames...)
-	return true
 }
 
 func (w *Window) TouchDown(id int, x, y float64) {
@@ -152,8 +99,6 @@ func states(s ...xdg.ToplevelState) []byte {
 	}
 	return out
 }
-
-const fractionDenominator = 120
 
 var epoch = time.Now()
 

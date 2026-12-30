@@ -231,6 +231,10 @@ func (w *Weather) SetAnimate(on bool) { w.save("animate", w.set().Animate(on)) }
 
 func (w *Weather) SetThemed(on bool) { w.save("themed", w.set().Themed(on)) }
 
+func (w *Weather) SetBacking(v schema.Backing) { w.save("backing", w.set().Backing(v)) }
+
+func (w *Weather) SetLevel(on bool) { w.save("level", w.set().Level(on)) }
+
 func (w *Weather) SetPosition(v schema.Position) { w.save("position", w.set().Position(v)) }
 
 func (w *Weather) SetAlign(v schema.Align) { w.save("align", w.set().Align(v)) }
@@ -255,6 +259,14 @@ func (s Saver) SetAnimate(on bool) {
 
 func (s Saver) SetThemed(on bool) {
 	s.change("themed", func(l *schema.WeatherLayout) { l.Themed = on })
+}
+
+func (s Saver) SetBacking(v schema.Backing) {
+	s.change("backing", func(l *schema.WeatherLayout) { l.Backing = v })
+}
+
+func (s Saver) SetLevel(on bool) {
+	s.change("level", func(l *schema.WeatherLayout) { l.Level = on })
 }
 
 func (s Saver) SetPosition(v schema.Position) {

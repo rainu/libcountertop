@@ -53,6 +53,8 @@ func (l actionLine) send(_ context.Context, _ string, m envelope) (int, error) {
 	return http.StatusOK, nil
 }
 
+func (actionLine) stun(context.Context) []string { return nil }
+
 func TestHangupCallHandlesEveryActiveState(t *testing.T) {
 	for _, tc := range []struct {
 		state  State

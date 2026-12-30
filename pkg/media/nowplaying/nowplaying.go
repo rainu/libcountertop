@@ -35,6 +35,8 @@ type Now struct {
 
 	Queue []Track
 
+	Waveform []float32
+
 	Shuffle bool
 	Repeat  Repeat
 	Liked   bool

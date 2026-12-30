@@ -16,6 +16,7 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/media/cast"
 	"github.com/ygelfand/libcountertop/pkg/media/nowplaying"
 	"github.com/ygelfand/libcountertop/pkg/media/playback"
+	"github.com/ygelfand/libcountertop/pkg/media/subtitles"
 	"github.com/ygelfand/libcountertop/pkg/runtime/safe"
 )
 
@@ -59,15 +60,25 @@ type Player struct {
 	status   *followed
 	live     *window
 	program  *programmed
+
+	captions subtitles.Captions
+	rate     float64
 }
 
 type Status struct {
-	At      time.Duration
-	Playing bool
-	Length  time.Duration
-	Live    bool
-	Break   *nowplaying.Break
-	Breaks  []time.Duration
+	At          time.Duration
+	Playing     bool
+	Length      time.Duration
+	Live        bool
+	Break       *nowplaying.Break
+	Breaks      []time.Duration
+	HasNext     bool
+	HasPrevious bool
+}
+
+type Queue interface {
+	Next() error
+	Previous() error
 }
 
 type followed struct {
@@ -97,7 +108,16 @@ func New(o Options) *Player {
 	if o.HTTP == nil {
 		o.HTTP = fetch.Client(0)
 	}
-	return &Player{o: o}
+	p := &Player{o: o}
+	p.captions.Changed = func() {
+		p.mu.Lock()
+		shown := p.shown
+		p.mu.Unlock()
+		if shown != nil && p.o.Output != nil {
+			p.o.Output.Changed(shown)
+		}
+	}
+	return p
 }
 
 func (p *Player) Load(m cast.Media, at time.Duration, play bool) error {
@@ -129,6 +149,7 @@ func (p *Player) fresh() {
 	p.scope = &playbackScope{}
 	p.failed = false
 	p.failure = ""
+	p.rate = 0
 	p.live = nil
 	p.program = nil
 	slog.Debug("the url player forgot the live window")
@@ -331,16 +352,15 @@ func (p *Player) stop(only *track, give func(playback.Source)) bool {
 
 func (p *Player) stopScoped(only *track, scope *playbackScope, give func(playback.Source)) bool {
 	p.mu.Lock()
-	t := p.cur
+	t, shown := p.cur, p.shown
 	if scope != nil && p.scope != scope {
 		p.mu.Unlock()
 		return false
 	}
-	if only != nil && only != t {
+	if only != nil && only != t && only != shown {
 		p.mu.Unlock()
 		return true
 	}
-	shown := p.shown
 	p.cur, p.shown = nil, nil
 	p.mu.Unlock()
 	if shown != nil {
@@ -389,10 +409,42 @@ func (p *Player) seek(only *track, to time.Duration) error {
 	if t.scope != nil {
 		t.scope.ended.Store(false)
 	}
+	if h, ok := p.o.Output.(seekHolder); ok && p.showing() == t {
+		h.Seek(t, max(to, 0))
+	}
 	next := p.track(t.media, t.feed, max(to, 0))
 	next.scope = t.scope
 	p.swapCurrent(t, next, paused)
 	return nil
+}
+
+// SetRate plays what is loaded at another speed, until something else is loaded.
+func (p *Player) SetRate(rate float64) error {
+	p.mu.Lock()
+	t, shown := p.cur, p.shown
+	if t == nil {
+		p.mu.Unlock()
+		return errIdle
+	}
+	p.rate = rate
+	p.mu.Unlock()
+	if o, ok := p.o.Output.(playback.Repacer); ok && shown != nil {
+		o.Repace(shown)
+	}
+	return nil
+}
+
+func (p *Player) Rate() float64 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.rate == 0 {
+		return 1
+	}
+	return p.rate
+}
+
+type seekHolder interface {
+	Seek(src playback.Source, to time.Duration)
 }
 
 func (p *Player) Elapsed() time.Duration {
@@ -404,6 +456,16 @@ func (p *Player) Elapsed() time.Duration {
 	}
 	at, _ := p.o.Output.Position(t)
 	return at
+}
+
+func (p *Player) Behind() time.Duration {
+	p.mu.Lock()
+	t := p.cur
+	p.mu.Unlock()
+	if t == nil {
+		return 0
+	}
+	return p.o.Output.Behind(t)
 }
 
 type Shown struct {

@@ -121,6 +121,11 @@ func (p *BasicPages) Display() *shell.Page {
 				func(int) { p.options.Privacy.SetMarks(!cfg.Screen.Marks) },
 				nil,
 			}
+			if p.options.Dock != nil {
+				extra, taps := p.options.Dock().Build()
+				rows = slices.Insert(rows, dockShared, extra...)
+				acts = slices.Insert(acts, dockShared, taps...)
+			}
 			return rows, acts
 		},
 	}
@@ -131,3 +136,5 @@ func (p *BasicPages) setVideoSetting(name, value string) {
 		slog.Error("saving a setting failed", "setting", name, "err", err)
 	}
 }
+
+const dockShared = 9

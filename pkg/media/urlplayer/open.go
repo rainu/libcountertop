@@ -4,17 +4,22 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
+	neturl "net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ygelfand/libcountertop/pkg/fetch"
 	"github.com/ygelfand/libcountertop/pkg/media/smburl"
 )
 
 const (
-	chunk = 256 << 10
-	ahead = 4
+	chunk     = 4 << 20
+	ahead     = 4
+	mostAhead = 64 << 20
+	leadTime  = 30 * time.Second
 )
 
 type stream struct {
@@ -32,7 +37,7 @@ func open(ctx context.Context, client *http.Client, url string, from int64) (str
 	req.Header.Set("Range", "bytes="+strconv.FormatInt(from, 10)+"-")
 	resp, err := client.Do(req)
 	if err != nil {
-		return stream{}, fmt.Errorf("urlplayer: fetching %s: %w", url, err)
+		return stream{}, fmt.Errorf("urlplayer: fetching from %s: %w", host(url), fetch.Bare(err))
 	}
 	contentType := resp.Header.Get("Content-Type")
 	switch resp.StatusCode {
@@ -57,12 +62,22 @@ func open(ctx context.Context, client *http.Client, url string, from int64) (str
 	case http.StatusOK:
 		if from > 0 {
 			resp.Body.Close()
-			return stream{}, fmt.Errorf("urlplayer: %s cannot start at byte %d", url, from)
+			return stream{}, fmt.Errorf("urlplayer: %s cannot start at byte %d", host(url), from)
 		}
 		return stream{body: resp.Body, contentType: contentType, size: resp.ContentLength}, nil
 	}
 	resp.Body.Close()
-	return stream{}, fmt.Errorf("urlplayer: fetching %s: %s", url, resp.Status)
+	return stream{}, fmt.Errorf("urlplayer: fetching from %s: %s", host(url), resp.Status)
+}
+
+func (s stream) window(length time.Duration) {
+	if s.ranged == nil || s.size <= 0 || length <= 0 {
+		return
+	}
+	rate := float64(s.size) / length.Seconds()
+	bytes := min(max(int64(rate*leadTime.Seconds()), ahead*chunk), mostAhead)
+	s.ranged.SetWindow(bytes)
+	slog.Debug("the url player reads ahead", "bytes", bytes, "rate", int64(rate), "length", length)
 }
 
 func total(contentRange string) int64 {
@@ -72,4 +87,12 @@ func total(contentRange string) int64 {
 	}
 	n, _ := strconv.ParseInt(after, 10, 64)
 	return n
+}
+
+// A stream's address can carry an account key.
+func host(address string) string {
+	if u, err := neturl.Parse(address); err == nil && u.Host != "" {
+		return u.Host
+	}
+	return "the stream's address"
 }

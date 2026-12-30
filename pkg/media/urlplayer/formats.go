@@ -81,8 +81,12 @@ func (p *Player) Plays(mimeType string, width, height, rate int) bool {
 		return true
 	}
 	limits := p.o.Target()
-	if limits.Tallest > 0 && (height > limits.Tallest || width > limits.Tallest*16/9) {
-		return false
+	if limits.DecodeWidth > 0 && limits.DecodeHeight > 0 {
+		long, short := max(width, height), min(width, height)
+		if long > max(limits.DecodeWidth, limits.DecodeHeight) ||
+			short > min(limits.DecodeWidth, limits.DecodeHeight) {
+			return false
+		}
 	}
 	return limits.Fastest <= 0 || rate <= limits.Fastest
 }

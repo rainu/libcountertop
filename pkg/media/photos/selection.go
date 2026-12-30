@@ -77,3 +77,24 @@ func (s *Selection) Next() (Picture, bool) {
 	}
 	return s.library.Next()
 }
+
+// Empty describes the selected collection, not an ordered feed's current cursor.
+func (s *Selection) Empty() bool {
+	cfg := s.library.o.Settings.Read()
+	mode := cfg.AppSource
+	switch s.consumer {
+	case "wallpaper":
+		mode = cfg.WallpaperSource
+	case "saver":
+		mode = cfg.SaverSource
+	}
+	if !cfg.Feed.Enabled || mode == schema.SourceExisting || mode == "" {
+		return s.library.Empty()
+	}
+	child := s.library.feedSurfaces[s.consumer]
+	feedEmpty := child == nil || child.Empty()
+	if mode == schema.SourceFeed {
+		return feedEmpty
+	}
+	return s.library.Empty() && feedEmpty
+}

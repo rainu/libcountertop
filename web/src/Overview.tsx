@@ -150,7 +150,7 @@ export function Overview({ device, entities, states, adopted }: Props) {
             </Text>
           </Stack>
           {adopted === false && (
-            <Paper withBorder p="md" radius="md">
+            <Paper withBorder p="md" radius="md" id="b-not-in-home-assistant">
               <Group justify="space-between" wrap="wrap" gap="sm">
                 <Text fw={600}>Not in Home Assistant yet</Text>
                 <Button

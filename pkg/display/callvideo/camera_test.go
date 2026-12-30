@@ -97,14 +97,19 @@ func TestTheCallAdvertisesTheBoardsProfile(t *testing.T) {
 
 func TestCallCameraSelectsAvailableStreams(t *testing.T) {
 	main, sub := Size{Width: 1280, Height: 720}, Size{Width: 640, Height: 360}
+	large := Size{Width: 1920, Height: 1080}
 	for _, tc := range []struct {
 		name   string
 		sizes  []Size
 		stream schema.CallStream
+		most   Size
 		at     int
 		size   Size
 		ok     bool
 	}{
+		{name: "main fits", sizes: []Size{main, sub}, stream: schema.CallMain, most: main, size: main, ok: true},
+		{name: "main too large", sizes: []Size{large, sub}, stream: schema.CallMain, most: main, at: 1, size: sub, ok: true},
+		{name: "too large with no other", sizes: []Size{large}, stream: schema.CallMain, most: main, size: large, ok: true},
 		{name: "no camera", stream: schema.CallMain},
 		{name: "main", sizes: []Size{main, sub}, stream: schema.CallMain, size: main, ok: true},
 		{name: "sub", sizes: []Size{main, sub}, stream: schema.CallSub, at: 1, size: sub, ok: true},
@@ -123,7 +128,7 @@ func TestCallCameraSelectsAvailableStreams(t *testing.T) {
 			}})
 			t.Cleanup(hub.Close)
 			c := NewCamera(hub, h264.High)
-			at, size, ok := c.Select(tc.stream)
+			at, size, ok := c.Select(tc.stream, tc.most)
 			if at != tc.at || size != tc.size || ok != tc.ok {
 				t.Fatalf("Select = %d, %+v, %v", at, size, ok)
 			}

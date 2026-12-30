@@ -306,7 +306,7 @@ func (c *Conversation) handle(e event) {
 
 	case evHeard:
 		if e.text != "" {
-			slog.Info("heard", "slot", c.slot+1, "text", e.text)
+			slog.Debug("heard", "slot", c.slot+1, "text", e.text)
 			c.log.Heard(e.text)
 			c.said = e.text
 			c.show()
@@ -317,7 +317,7 @@ func (c *Conversation) handle(e event) {
 		}
 
 	case evReplyText:
-		slog.Info("replying", "slot", c.slot+1, "text", e.text)
+		slog.Debug("replying", "slot", c.slot+1, "text", e.text)
 		c.log.Replied(e.text)
 		c.answer = e.text
 		c.show()
@@ -553,14 +553,24 @@ func (c *Conversation) recognizes(n nextTurn) bool {
 
 func (c *Conversation) accept() {
 	c.present()
+	if c.followUp && !c.options.Words.FollowUpChime(c.slot) {
+		return
+	}
 	c.options.Words.Chime(c.slot)
 	if c.options.Words.Tones(c.slot) {
 		c.quietUntil.Store(
 			time.Now().
-				Add(c.options.Words.ChimeLength(c.slot) + c.options.HardwareTail).
+				Add(c.options.Words.ChimeLength(c.slot) + c.latency()).
 				UnixNano(),
 		)
 	}
+}
+
+func (c *Conversation) latency() time.Duration {
+	if c.options.Latency == nil {
+		return 0
+	}
+	return c.options.Latency()
 }
 
 func (c *Conversation) reached() bool { return c.gate == nil || c.gate.opened() }

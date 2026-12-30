@@ -2,7 +2,6 @@ package playback
 
 import (
 	"context"
-	"image"
 	"io"
 	"time"
 
@@ -15,6 +14,8 @@ const (
 	H264 uint32 = 'H' | '2'<<8 | '6'<<16 | '4'<<24
 	HEVC uint32 = 'H' | 'E'<<8 | 'V'<<16 | 'C'<<24
 	VP9  uint32 = 'V' | 'P'<<8 | '9'<<16 | '0'<<24
+
+	MPEG4 uint32 = 'M' | 'P'<<8 | '4'<<16 | 'V'<<24
 )
 
 type Branded interface {
@@ -33,19 +34,32 @@ type Fast interface {
 	Fast()
 }
 
+// Paced is a source with a speed of its own; 1 is normal.
+type Paced interface {
+	Pace() float64
+}
+
+// Repacer is an output that plays a source again at its Pace after that changed.
+type Repacer interface {
+	Repace(src Source)
+}
+
 type Placer interface {
 	Place() (at time.Duration, ok bool)
 }
 
 // Completer is notified only after natural EOF has drained, never on Stop or failure.
 type Completer interface{ Completed() }
+type Artwork interface {
+	Artwork() []byte
+}
 
 type Failer interface {
 	Fail(err error)
 }
 
 type Backdrop interface {
-	Backdrop(img *image.RGBA)
+	Backdrop(src string, width, height int)
 }
 
 type Mark struct {
@@ -61,6 +75,8 @@ type Target struct {
 	Width, Height int
 	Tallest       int
 	Fastest       int
+
+	DecodeWidth, DecodeHeight int
 }
 
 type Waiter interface {

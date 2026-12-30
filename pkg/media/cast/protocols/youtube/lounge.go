@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 )
 
 const Base = "https://www.youtube.com/api/lounge"
@@ -36,11 +38,14 @@ var ErrExpired = errors.New("lounge: the session has expired")
 
 var ErrQuiet = errors.New("lounge: the long poll went quiet")
 
+var ErrRefused = errors.New("lounge: refused")
+
 // closure-library's BrowserChannel expects server data within 45s.
 var Quiet = 45 * time.Second
 
 type Screen struct {
 	ID     string
+	Secret string
 	Device string
 	Name   string
 	Theme  string
@@ -54,25 +59,31 @@ type Token struct {
 	Expires time.Time
 }
 
-func NewScreenID(ctx context.Context, c *http.Client) (string, error) {
+func NewScreenID(ctx context.Context, c *http.Client) (schema.LoungeScreen, error) {
 	req, err := http.NewRequestWithContext(
 		ctx,
 		http.MethodGet,
-		Base+"/pairing/generate_screen_id",
+		Base+"/pairing/generate_screen_id?enable_screen_id_secret_generation=true",
 		nil,
 	)
 	if err != nil {
-		return "", err
+		return schema.LoungeScreen{}, err
 	}
 	body, err := do(c, req)
 	if err != nil {
-		return "", err
+		return schema.LoungeScreen{}, err
 	}
-	id := strings.TrimSpace(string(body))
-	if id == "" {
-		return "", fmt.Errorf("lounge: an empty screen id")
+	var got struct {
+		ScreenID       string `json:"screenId"`
+		ScreenIDSecret string `json:"screenIdSecret"`
 	}
-	return id, nil
+	if err := json.Unmarshal(body, &got); err != nil {
+		return schema.LoungeScreen{}, fmt.Errorf("lounge: the screen id answer: %w", err)
+	}
+	if got.ScreenID == "" || got.ScreenIDSecret == "" {
+		return schema.LoungeScreen{}, fmt.Errorf("lounge: a screen id without its secret")
+	}
+	return schema.LoungeScreen{ID: got.ScreenID, Secret: got.ScreenIDSecret}, nil
 }
 
 func LoungeToken(ctx context.Context, c *http.Client, screen string) (Token, error) {
@@ -115,12 +126,15 @@ func LoungeToken(ctx context.Context, c *http.Client, screen string) (Token, err
 
 func RegisterPairingCode(ctx context.Context, c *http.Client, screen Screen, code string) error {
 	form := url.Values{
-		"access_type":  {"permanent"},
-		"app":          {ScreenApp},
-		"pairing_code": {code},
-		"screen_id":    {screen.ID},
-		"screen_name":  {screen.Name},
-		"device_id":    {screen.Device},
+		"access_type":                         {"permanent"},
+		"app":                                 {ScreenApp},
+		"pairing_code":                        {code},
+		"screen_id":                           {screen.ID},
+		"screen_name":                         {screen.Name},
+		"device_id":                           {screen.Device},
+		"screenId":                            {screen.ID},
+		"screenIdSecret":                      {screen.Secret},
+		"enforce_screen_id_secret_validation": {"true"},
 	}
 	req, err := http.NewRequestWithContext(
 		ctx,
@@ -287,20 +301,22 @@ func (s *Session) common() url.Values {
 	zx := make([]byte, 6)
 	rand.Read(zx)
 	return url.Values{
-		"device":           {"LOUNGE_SCREEN"},
-		"id":               {s.screen.Device},
-		"obfuscatedGaiaId": {""},
-		"name":             {s.screen.Name},
-		"app":              {ScreenApp},
-		"theme":            {s.screen.Theme},
-		"capabilities":     {ScreenCapabilities},
-		"cst":              {"m"},
-		"mdxVersion":       {"2"},
-		"loungeIdToken":    {s.token.Token},
-		"VER":              {"8"},
-		"v":                {"2"},
-		"zx":               {hex.EncodeToString(zx)},
-		"t":                {"1"},
+		"device":                              {"LOUNGE_SCREEN"},
+		"id":                                  {s.screen.Device},
+		"obfuscatedGaiaId":                    {""},
+		"name":                                {s.screen.Name},
+		"app":                                 {ScreenApp},
+		"theme":                               {s.screen.Theme},
+		"capabilities":                        {ScreenCapabilities},
+		"cst":                                 {"m"},
+		"mdxVersion":                          {"2"},
+		"loungeIdToken":                       {s.token.Token},
+		"VER":                                 {"8"},
+		"v":                                   {"2"},
+		"zx":                                  {hex.EncodeToString(zx)},
+		"t":                                   {"1"},
+		"screenIdSecret":                      {s.screen.Secret},
+		"enforce_screen_id_secret_validation": {"true"},
 	}
 }
 
@@ -337,6 +353,8 @@ func status(resp *http.Response) error {
 		return nil
 	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusNotFound, http.StatusGone:
 		return fmt.Errorf("%w: %s", ErrExpired, resp.Status)
+	case http.StatusForbidden:
+		return fmt.Errorf("%w: %s", ErrRefused, resp.Status)
 	default:
 		return fmt.Errorf("lounge: %s", resp.Status)
 	}

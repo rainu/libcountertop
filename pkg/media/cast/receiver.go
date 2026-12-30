@@ -64,6 +64,12 @@ type Receiver struct {
 	Identity func() Device
 
 	Eureka func() Eureka
+	Sign   func(*Eureka) error
+
+	AppDevice func(app string) (AppDevice, error)
+
+	JoinGroup  func(MultizoneGroup) error
+	LeaveGroup func(uuid string) error
 
 	Setup func(kind string, data json.RawMessage)
 
@@ -79,6 +85,8 @@ type Receiver struct {
 	session int
 
 	senders map[string]bool
+
+	launches []launching
 
 	sessions int
 
@@ -211,6 +219,8 @@ func (r *Receiver) Receive(m Message) ([]Message, error) {
 		return r.setup(m)
 	case NSDiscovery:
 		return r.discovery(m)
+	case NSMultizone:
+		return r.zone(m)
 	}
 
 	if p := r.protocol(m.Namespace); p != nil {
@@ -351,12 +361,44 @@ func (r *Receiver) launch(m Message, h Header) ([]Message, error) {
 		return []Message{reply(m, NSReceiver, LaunchError(h.RequestID, ReasonUnknownAppID))}, nil
 	}
 
+	var out []Message
+	loading := len(r.launches) > 0
 	if r.app == nil || r.app.AppID != req.AppID {
 		r.release(IdleInterrupted)
 		r.start(req.AppID)
+		out, loading = r.unlaunched(), r.owner() != nil
+	}
+	if loading {
+		r.launches = append(r.launches, launching{ask: m, request: h.RequestID})
+		return append(out, r.broadcast()), nil
 	}
 
-	return r.announce(m, h.RequestID), nil
+	return append(out, r.announce(m, h.RequestID)...), nil
+}
+
+// launching is a LAUNCH not answered yet: senders read an app's namespaces from the answer.
+type launching struct {
+	ask     Message
+	request int
+}
+
+// launched answers every LAUNCH still waiting: its app is ready.
+func (r *Receiver) launched() []Message {
+	return r.settle(func(request int) string { return Status(request, r.Status()) })
+}
+
+// unlaunched answers every LAUNCH still waiting: its app ended before it was ready.
+func (r *Receiver) unlaunched() []Message {
+	return r.settle(func(request int) string { return LaunchError(request, ReasonNotSupported) })
+}
+
+func (r *Receiver) settle(answer func(request int) string) []Message {
+	var out []Message
+	for _, l := range r.launches {
+		out = append(out, reply(l.ask, NSReceiver, answer(l.request)))
+	}
+	r.launches = nil
+	return out
 }
 
 func sessionID() string {
@@ -410,6 +452,7 @@ func (r *Receiver) stop(m Message, h Header) ([]Message, error) {
 
 	out := r.cancelled()
 	r.release(IdleCancelled)
+	out = append(out, r.unlaunched()...)
 	return append(out, r.announce(m, h.RequestID)...), nil
 }
 
@@ -419,6 +462,7 @@ func (r *Receiver) End() []Message {
 	}
 	out := r.cancelled()
 	r.release(IdleCancelled)
+	out = append(out, r.unlaunched()...)
 	return append(out, r.broadcast())
 }
 
@@ -722,5 +766,6 @@ func (r *Receiver) Done() []Message {
 func (r *Receiver) Forget() {
 	r.release(IdleCancelled)
 	clear(r.senders)
+	r.launches = nil
 	r.idle = ""
 }

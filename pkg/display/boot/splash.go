@@ -108,7 +108,14 @@ func (s Splash) Play(ctx context.Context, w, h int) bool {
 		}
 	}()
 
-	fresh := true
+	if layer != nil {
+		if err := s.Reveal.Shade(layer, true, w, h, startup.Moment{}); err != nil {
+			slog.Error("the boot animation could not start", "err", err)
+			_ = layer.Close()
+			layer = nil
+		}
+	}
+
 	completed := startup.Run(ctx, startup.Hooks{
 		Progress: s.Progress,
 		Ready:    s.Ready, Skipped: skipped.Load, OfferSkip: offering.Store,
@@ -127,13 +134,12 @@ func (s Splash) Play(ctx context.Context, w, h int) bool {
 			if layer == nil {
 				return false
 			}
-			if err := s.Reveal.Shade(layer, fresh, w, h, m); err != nil {
+			if err := s.Reveal.Shade(layer, false, w, h, m); err != nil {
 				slog.Error("the boot animation stopped", "err", err)
 				_ = layer.Close()
 				layer = nil
 				return false
 			}
-			fresh = false
 			return true
 		},
 	})

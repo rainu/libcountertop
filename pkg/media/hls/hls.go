@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,14 +21,15 @@ import (
 	"github.com/asticode/go-astits"
 	"github.com/bluenviron/gohlslib/v2/pkg/playlist"
 	"github.com/bluenviron/mediacommon/v2/pkg/codecs/h264"
+	"github.com/bluenviron/mediacommon/v2/pkg/codecs/mpeg1audio"
 	"github.com/bluenviron/mediacommon/v2/pkg/codecs/mpeg4audio"
 	"github.com/bluenviron/mediacommon/v2/pkg/formats/fmp4"
 	mp4codecs "github.com/bluenviron/mediacommon/v2/pkg/formats/mp4/codecs"
 	"github.com/bluenviron/mediacommon/v2/pkg/formats/mpegts"
 	tscodecs "github.com/bluenviron/mediacommon/v2/pkg/formats/mpegts/codecs"
-	"github.com/tphakala/go-aac/pcm"
 
 	"github.com/ygelfand/libcountertop/pkg/fetch"
+	mediacodec "github.com/ygelfand/libcountertop/pkg/media/codec"
 )
 
 type Options struct {
@@ -44,8 +46,9 @@ type Options struct {
 }
 
 type Frame struct {
-	Data []byte
-	At   time.Duration
+	Data  []byte
+	Units [][]byte
+	At    time.Duration
 }
 
 type Stream struct {
@@ -70,10 +73,10 @@ type Stream struct {
 	oldest, edge, seen time.Time
 
 	wall     time.Time
-	dec      *pcm.FrameDecoder
-	channels int
+	life     context.Context
+	voice    *mediacodec.Sound
+	rate     int
 	resample func([]int16) []int16
-	decoded  []byte
 
 	ended  bool
 	start  time.Duration
@@ -141,6 +144,7 @@ func Open(ctx context.Context, master string, o Options) (*Stream, error) {
 	run, cancel := context.WithCancel(context.Background())
 	s := &Stream{
 		o:        o,
+		life:     run,
 		cancel:   cancel,
 		done:     make(chan struct{}),
 		sized:    make(chan struct{}),
@@ -172,7 +176,11 @@ func Open(ctx context.Context, master string, o Options) (*Stream, error) {
 		return s, nil
 	case <-s.done:
 		s.Close()
-		return nil, s.failure()
+		err := s.failure()
+		if refused, ok := errors.AsType[UnplayableVideo](err); ok {
+			return nil, refused
+		}
+		return nil, err
 	case <-ctx.Done():
 		s.Close()
 		return nil, ctx.Err()
@@ -743,7 +751,7 @@ func (s *Stream) media(ctx context.Context, u string) (*playlist.Media, string, 
 	if s.o.Rewrite != nil {
 		body = s.o.Rewrite(ctx, final, body)
 	}
-	pl, err := playlist.Unmarshal(body)
+	pl, err := playlist.Unmarshal(lenient(body))
 	if err != nil {
 		return nil, "", fmt.Errorf("hls: playlist: %w", err)
 	}
@@ -797,6 +805,26 @@ func resolve(base, ref string) (string, error) {
 	return r.String(), nil
 }
 
+// UnplayableVideo is the codec of a stream whose only picture is not H.264.
+type UnplayableVideo string
+
+func (v UnplayableVideo) Error() string {
+	return fmt.Sprintf("This stream's video is %s, which can't play here", string(v))
+}
+
+func codecName(c any) string {
+	name := fmt.Sprintf("%T", c)
+	return name[strings.LastIndex(name, ".")+1:]
+}
+
+func (s *Stream) unpictured(unseen []string) error {
+	if s.Width == 0 && len(unseen) > 0 {
+		return UnplayableVideo(strings.Join(unseen, ", "))
+	}
+	s.measured()
+	return nil
+}
+
 func (s *Stream) segment(data []byte, video, audio bool, wall time.Time, in *fmp4Init) error {
 	if audio {
 		s.wall = wall
@@ -822,7 +850,8 @@ func (s *Stream) transport(data []byte, video, audio bool) error {
 		return err
 	}
 	r.OnDecodeError(func(err error) { slog.Debug("hls ts", "err", err) })
-	pictured := false
+	pictured, heard := false, false
+	var unheard, unseen []string
 	var cut *pictureCutter
 	for _, t := range r.Tracks() {
 		switch c := t.Codec.(type) {
@@ -836,6 +865,7 @@ func (s *Stream) transport(data []byte, video, audio bool) error {
 				})
 			}
 		case *tscodecs.MPEG4Audio:
+			heard = true
 			if audio {
 				cfg := c.Config
 				r.OnDataMPEG4Audio(
@@ -843,10 +873,49 @@ func (s *Stream) transport(data []byte, video, audio bool) error {
 					func(pts int64, aus [][]byte) error { return s.aac(cfg, ticks(pts), aus) },
 				)
 			}
+		case *tscodecs.AC3:
+			heard = true
+			if audio {
+				r.OnDataAC32(t, func(pts int64, frames [][]byte) error {
+					return s.hear(mediacodec.AC3, nil, ticks(pts), frames)
+				})
+			}
+		case *tscodecs.EAC3:
+			heard = true
+			if audio {
+				r.OnDataEAC32(t, func(pts int64, frames [][]byte) error {
+					return s.hear(mediacodec.EAC3, nil, ticks(pts), frames)
+				})
+			}
+		case *tscodecs.MPEG1Audio:
+			heard = true
+			if audio {
+				r.OnDataMPEG1Audio(t, func(pts int64, frames [][]byte) error {
+					return s.hear(mediacodec.MP3, nil, ticks(pts), frames)
+				})
+			}
+		case *tscodecs.Opus:
+			heard = true
+			if audio {
+				r.OnDataOpus(t, func(pts int64, packets [][]byte) error {
+					return s.hear(mediacodec.Opus, nil, ticks(pts), packets)
+				})
+			}
+		default:
+			if c.IsVideo() {
+				unseen = append(unseen, codecName(c))
+			} else {
+				unheard = append(unheard, codecName(c))
+			}
 		}
 	}
 	if video && !pictured {
-		s.measured()
+		if err := s.unpictured(unseen); err != nil {
+			return err
+		}
+	}
+	if audio && !heard && len(unheard) > 0 {
+		return fmt.Errorf("audio: %s in TS is not a format this plays", strings.Join(unheard, ", "))
 	}
 	for {
 		err := r.Read()
@@ -931,6 +1000,11 @@ func (s *Stream) fragment(data []byte, video, audio bool, in *fmp4Init) error {
 		return err
 	}
 	samples, pictured := fragmentSamples(parts, in)
+	if video && !pictured {
+		if err := s.unpictured(unseenTracks(in.init.Tracks)); err != nil {
+			return err
+		}
+	}
 	for _, sm := range samples {
 		switch {
 		case sm.picture && video:
@@ -944,10 +1018,20 @@ func (s *Stream) fragment(data []byte, video, audio bool, in *fmp4Init) error {
 			}
 		}
 	}
-	if video && !pictured {
-		s.measured()
-	}
 	return nil
+}
+
+func unseenTracks(tracks []*fmp4.InitTrack) []string {
+	var unseen []string
+	for _, t := range tracks {
+		if _, ok := t.Codec.(*mp4codecs.H264); ok {
+			return nil
+		}
+		if t.Codec.IsVideo() {
+			unseen = append(unseen, codecName(t.Codec))
+		}
+	}
+	return unseen
 }
 
 func fragmentSamples(parts fmp4.Parts, in *fmp4Init) ([]fragmentSample, bool) {
@@ -1118,59 +1202,75 @@ func syncsafe(b []byte) int {
 }
 
 func (s *Stream) aac(cfg mpeg4audio.AudioSpecificConfig, at time.Duration, aus [][]byte) error {
-	if s.dec == nil {
-		asc, err := cfg.Marshal()
-		if err != nil {
-			return err
-		}
-		dec, err := pcm.NewRawDecoder(asc)
-		if err != nil {
-			return fmt.Errorf("audio: %w", err)
-		}
-		s.dec, s.channels = dec, dec.Channels()
-		s.resample = func(p []int16) []int16 { return p }
-		if s.o.Resample != nil && dec.SampleRate() != outRate {
-			s.resample = s.o.Resample(dec.SampleRate())
-		}
-		slog.Debug("hls audio", "rate", dec.SampleRate(), "channels", s.channels)
-		s.anchor.Do(func() {
-			s.origin = at
-			s.mu.Lock()
-			s.began = s.wall
-			s.mu.Unlock()
-			close(s.anchored)
-		})
+	asc, err := cfg.Marshal()
+	if err != nil {
+		return err
 	}
-	for _, au := range aus {
-		out, _, err := s.dec.DecodeFrame(s.decoded[:0], au)
-		if err != nil {
-			continue
-		}
-		s.decoded = out
-		s.sound(s.resample(stereo(out, s.channels)))
+	return s.hear(mediacodec.AAC, asc, at, aus)
+}
+
+func layerThree(frame []byte) error {
+	var h mpeg1audio.FrameHeader
+	if err := h.Unmarshal(frame); err != nil {
+		return fmt.Errorf("MPEG audio header: %w", err)
+	}
+	if h.Layer != 3 {
+		return fmt.Errorf("%w: MPEG audio Layer %d", mediacodec.ErrUnplayable, h.Layer)
 	}
 	return nil
 }
 
-func ticks(pts int64) time.Duration {
-	return time.Duration(pts) * time.Second / tsClock
+func (s *Stream) hear(name string, private []byte, at time.Duration, frames [][]byte) error {
+	if s.voice == nil {
+		if name == mediacodec.MP3 && len(frames) > 0 {
+			if err := layerThree(frames[0]); err != nil {
+				return fmt.Errorf("audio: %w", err)
+			}
+		}
+		v, err := mediacodec.Audio(s.life, name, private, 0)
+		if err != nil {
+			return fmt.Errorf("audio: %w", err)
+		}
+		s.voice = v
+		slog.Debug("hls audio", "codec", name)
+	}
+	for _, f := range frames {
+		out, err := s.voice.Decode(f)
+		if errors.Is(err, mediacodec.ErrUnplayable) {
+			return fmt.Errorf("audio: %w", err)
+		}
+		if len(out) == 0 {
+			continue
+		}
+		if r := s.voice.Rate(); r != s.rate {
+			s.tune(r)
+		}
+		s.begin(at)
+		s.sound(s.resample(out))
+	}
+	return nil
 }
 
-func stereo(b []byte, channels int) []int16 {
-	n := len(b) / 2
-	if channels == 1 {
-		out := make([]int16, 2*n)
-		for i := range n {
-			v := int16(binary.LittleEndian.Uint16(b[2*i:]))
-			out[2*i], out[2*i+1] = v, v
-		}
-		return out
+func (s *Stream) begin(at time.Duration) {
+	s.anchor.Do(func() {
+		s.origin = at
+		s.mu.Lock()
+		s.began = s.wall
+		s.mu.Unlock()
+		close(s.anchored)
+	})
+}
+
+func (s *Stream) tune(rate int) {
+	s.rate = rate
+	s.resample = func(p []int16) []int16 { return p }
+	if s.o.Resample != nil && rate != outRate {
+		s.resample = s.o.Resample(rate)
 	}
-	out := make([]int16, n)
-	for i := range n {
-		out[i] = int16(binary.LittleEndian.Uint16(b[2*i:]))
-	}
-	return out
+}
+
+func ticks(pts int64) time.Duration {
+	return time.Duration(pts) * time.Second / tsClock
 }
 
 func (s *Stream) sound(p []int16) {
@@ -1221,7 +1321,7 @@ func (s *Stream) picture(at time.Duration, au [][]byte) {
 		return
 	}
 	select {
-	case s.frames <- Frame{Data: data, At: at}:
+	case s.frames <- Frame{Data: data, Units: au, At: at}:
 		s.keyed = true
 	case <-s.done:
 	}
@@ -1273,11 +1373,38 @@ func fetchPlaylist(ctx context.Context, master string, o Options) (playlist.Play
 	if err != nil {
 		return nil, err
 	}
-	pl, err := playlist.Unmarshal(body)
+	pl, err := playlist.Unmarshal(lenient(body))
 	if err != nil {
 		return nil, fmt.Errorf("hls: %w", err)
 	}
 	return pl, nil
+}
+
+// Twitch writes TIME-OFFSET=0 into a playlist that opens with an ad, and gohlslib refuses it as missing.
+func lenient(body []byte) []byte {
+	if !bytes.Contains(body, []byte("#EXT-X-START:")) {
+		return body
+	}
+	var out [][]byte
+	for _, line := range bytes.Split(body, []byte("\n")) {
+		t := bytes.TrimSpace(line)
+		if bytes.HasPrefix(t, []byte("#EXT-X-START:")) && !startOffset(t) {
+			continue
+		}
+		out = append(out, line)
+	}
+	return bytes.Join(out, []byte("\n"))
+}
+
+var startAt = regexp.MustCompile(`TIME-OFFSET=(-?[\d.]+)`)
+
+func startOffset(tag []byte) bool {
+	m := startAt.FindSubmatch(tag)
+	if m == nil {
+		return false
+	}
+	f, err := strconv.ParseFloat(string(m[1]), 64)
+	return err == nil && f != 0
 }
 
 func client(o Options) *http.Client {

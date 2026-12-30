@@ -4,6 +4,7 @@ import (
 	gogui "github.com/go-gui-org/go-gui/gui"
 
 	"github.com/ygelfand/libcountertop/pkg/display/idleview"
+	"github.com/ygelfand/libcountertop/pkg/display/timerapp"
 	"github.com/ygelfand/libcountertop/pkg/display/timerview"
 	"github.com/ygelfand/libcountertop/pkg/display/videopage"
 	"github.com/ygelfand/libcountertop/pkg/settings/schema"
@@ -12,6 +13,9 @@ import (
 func (a *App) timer(w *gogui.Window) gogui.View {
 	c := a.o.Timers.Now()
 	style := a.o.Settings().Screen.Timer
+	if a.timersPage() && !c.Ringing {
+		return nil
+	}
 	if !c.Showing && !a.timers.Covers(c, style, a.overVideo()) {
 		return nil
 	}
@@ -19,8 +23,20 @@ func (a *App) timer(w *gogui.Window) gogui.View {
 }
 
 func (a *App) timerCovers() bool {
-	video := a.overVideo()
-	return a.timers.Covers(a.o.Timers.Now(), a.o.Settings().Screen.Timer, video) && !video
+	c, video := a.o.Timers.Now(), a.overVideo()
+	if a.timersPage() && !c.Ringing {
+		return false
+	}
+	return a.timers.Covers(c, a.o.Settings().Screen.Timer, video) && !video
+}
+
+func (a *App) timersPage() bool {
+	covering, _ := a.nav.Showing(a.o.Shell.Views())
+	if covering == nil {
+		return false
+	}
+	_, timers := covering.View.(*timerapp.Home)
+	return timers
 }
 
 func (a *App) overVideo() bool {

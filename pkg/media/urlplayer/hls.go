@@ -6,6 +6,7 @@ import (
 
 	"github.com/ygelfand/libcountertop/pkg/media/hls"
 	"github.com/ygelfand/libcountertop/pkg/media/playback"
+	"github.com/ygelfand/libcountertop/pkg/media/subtitles"
 )
 
 const HLS = "hls"
@@ -58,10 +59,16 @@ func (t *track) openHLS(ctx context.Context) error {
 	t.convert = func(p []int16) []int16 { return p }
 	if t.screen && s.Width > 0 {
 		start := t.at
+		key := t.media.URL()
+		t.player.captions.Start(key)
+		cc := &subtitles.Broadcast{Heard: func(c subtitles.Cue) { t.player.captions.Heard(key, c) }}
 		t.picture = playback.Picture{
 			Codec: playback.H264, Width: s.Width, Height: s.Height, Played: t.player.o.Played,
 			Next: func(ctx context.Context) ([]byte, time.Duration, error) {
 				f, err := s.Next(ctx)
+				if err == nil {
+					cc.Frame(f.At+start, f.Units)
+				}
 				return f.Data, f.At + start, err
 			},
 		}

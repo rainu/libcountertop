@@ -22,6 +22,7 @@ type Settings interface {
 
 type Peers interface {
 	Self() peer.Peer
+	Peers() []peer.Peer
 	Find(string) (peer.Peer, bool)
 	Touch(string)
 }
@@ -35,6 +36,8 @@ type Media interface{ Pause() }
 
 type Home interface {
 	Call(ctx context.Context, action string, data map[string]string) error
+	Allowed(ctx context.Context) bool
+	StunServers(ctx context.Context) ([]string, error)
 }
 
 type Messages interface {
@@ -52,9 +55,11 @@ type Video interface {
 
 type Feed struct {
 	Stream schema.CallStream
-	Shown  Shown
-	Key    func()
-	Sized  func(Size)
+	// Most is the largest picture to send when a smaller stream exists; zero is any.
+	Most  Size
+	Shown Shown
+	Key   func()
+	Sized func(Size)
 }
 
 type Shown struct {
@@ -81,6 +86,7 @@ type LayerStats struct {
 type Sound interface {
 	rtc.Audio
 	Queued() int
+	Lead() time.Duration
 	Claim(string, func(context.Context) error)
 	Duck() (release func())
 	Tone(schema.Stream, float64, tone.Sound)
@@ -105,4 +111,5 @@ type Dependencies struct {
 	Video    Video
 	Messages Messages
 	Home     Home
+	Exchange Exchange
 }

@@ -205,10 +205,10 @@ func (f *face) meridiem() string {
 	if f.v.o.Clock24 != nil && f.v.o.Clock24() {
 		return ""
 	}
-	return f.now.Format("PM")
+	return say.Meridiem(f.now)
 }
 
-func (f *face) date() string { return f.now.Format("Monday, January 2") }
+func (f *face) date() string { return say.Date(f.now, say.LongDate) }
 
 func (sk skin) onKey() gogui.Color {
 	if sk.keyInk.IsSet() {

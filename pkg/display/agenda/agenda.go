@@ -294,16 +294,16 @@ func (a *Agenda) showsToday(v schema.CalendarView, at time.Time) bool {
 func (a *Agenda) heading(v schema.CalendarView, at time.Time) string {
 	switch v {
 	case schema.CalendarDay:
-		return at.Format("Monday, January 2")
+		return say.Date(at, say.LongDate)
 	case schema.CalendarWeek:
 		from := weekOf(at, a.first())
 		to := addDays(from, 6)
 		if from.Month() == to.Month() {
-			return from.Format("January 2") + " – " + strconv.Itoa(to.Day())
+			return say.Date(from, say.MonthDay) + " – " + strconv.Itoa(to.Day())
 		}
-		return from.Format("Jan 2") + " – " + to.Format("Jan 2")
+		return say.Date(from, say.ShortDate) + " – " + say.Date(to, say.ShortDate)
 	}
-	return at.Format("January 2006")
+	return say.Date(at, say.MonthYear)
 }
 
 func (a *Agenda) suggest(v schema.CalendarView, at time.Time) time.Time {
@@ -414,10 +414,7 @@ func (a *Agenda) clock(t time.Time) string {
 	if a.o.TwentyFour != nil && a.o.TwentyFour() {
 		return t.Format("15:04")
 	}
-	if t.Minute() == 0 {
-		return t.Format("3pm")
-	}
-	return t.Format("3:04pm")
+	return say.ShortTime(t)
 }
 
 func icon(name string, color gogui.Color, size float32) gogui.View {

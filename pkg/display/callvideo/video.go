@@ -331,7 +331,7 @@ func (v *Video) Start(f call.Feed) (call.Picture, rtc.Camera) {
 	ctx, cancel := context.WithCancel(context.Background())
 	p.stop = cancel
 	var sending rtc.Camera
-	if at, own, ok := v.o.Camera.Select(f.Stream); ok {
+	if at, own, ok := v.o.Camera.Select(f.Stream, f.Most); ok {
 		f.Sized(own)
 		p.mu.Lock()
 		p.shown.Own = own

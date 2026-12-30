@@ -2,7 +2,7 @@ about:
   built: Erstellt
   commit: Commit
   name: Name
-  title: Über
+  title: Info
   version: Version
 access:
   group:
@@ -23,20 +23,20 @@ access:
 actions:
   alarm:
     _: Wecker verwalten
-    ambiguous: Mehrere Wecker passen. Sag den Namen des Weckers
+    ambiguous: Mehr als ein Wecker passt; nenne seinen Namen
     daily: jeden Tag
     delete: '{{.Alarm}} gelöscht'
     disable: '{{.Alarm}} deaktiviert'
     empty: Du hast keine gespeicherten Wecker
     enable: '{{.Alarm}} aktiviert'
-    exists: '{{.Alarm}} ist bereits vorhanden'
-    missing: Kein gespeicherter Wecker passt zu diesem Namen oder dieser Uhrzeit
+    exists: '{{.Alarm}} gibt es schon'
+    missing: Kein gespeicherter Wecker passt zu diesem Namen oder dieser Zeit
     named: '{{.Name}} um {{.Clock}}'
     next: Dein nächster Wecker ist {{.Alarm}}, {{.When}}
-    none: Es steht kein Wecker an
+    none: Du hast keinen anstehenden Wecker
     not_ringing: Kein Wecker klingelt
-    not_snoozed: Ein klingelnder Wecker kann nicht weitergeschlummert werden
-    "off": '{{.Alarm}} ist ausgeschaltet'
+    not_snoozed: Kein klingelnder Wecker kann pausiert werden
+    'off': '{{.Alarm}}, deaktiviert'
     once: einmalig
     sentence:
       delete: (lösche|entferne) [den|meinen] Wecker {target}
@@ -50,25 +50,26 @@ actions:
       snooze: (schlummer|schlummern) [den] Wecker
       snooze_bare: schlummern
       stop: (stopp|stoppe|beende) [den] Wecker
-    set: '{{.Alarm}} eingestellt'
-    snoozed: Wecker schlummert
+    set: '{{.Alarm}} gestellt'
+    snoozed: Wecker pausiert
     stopped: Wecker gestoppt
-    target: Sag den Namen oder die Uhrzeit des Weckers oder frage nach dem nächsten Wecker
-    time: Sag eine Uhrzeit wie sieben Uhr dreißig, optional gefolgt von „an jedem Wochentag“, „jedes Wochenende“, „jeden Tag“ oder benannten Wochentagen
+    target: Nenne den Namen des Weckers, die Zeit oder nächster Wecker
+    time: Nenne eine Zeit wie sieben Uhr dreißig, optional gefolgt von werktags, am Wochenende, jeden Tag oder Wochentagen
     weekdays: werktags
     weekends: am Wochenende
     when: '{{.Day}} um {{.Clock}}'
   broadcast:
-    _: Nachricht durchsagen
+    _: Durchsage senden
     ask: Sprich nach dem Ton
     sentence:
       ask: (durchsagen|mach eine Durchsage)
       message: durchsagen {message}
       send: sende eine Durchsage
-    text: Für eine getippte Durchsage ist die Home-Assistant-Integration erforderlich
+    text: Getippten Text durchzusagen erfordert die Home-Assistant-Integration
   call:
-    _: Gerät anrufen
-    busy: Du bist bereits in einem Anruf
+    _: Ein Gerät anrufen
+    busy: Bereits in einem Anruf
+    blocked: 'Ich kann {{.Peer}} nicht anrufen: {{.Why}}'
     foreign: '{{.Peer}} gehört nicht zu diesem Zuhause'
     sentence:
       call: (ruf|rufe) {peer} an
@@ -91,6 +92,28 @@ actions:
       bare: auflegen
       call: (beende den Anruf|leg den Anruf auf)
       end: (lehne|weise) [den] Anruf ab
+  iptv:
+    _: IPTV schauen
+    account: Richte IPTV zuerst auf diesem Gerät ein
+    channel: Nenne einen Sender
+    ending: auf iptv
+    failed: Der IPTV-Server ist nicht erreichbar
+    playing: '{{.Channel}} läuft'
+    sentence:
+      watch: (schaue|zeige|spiele) {channel}
+      watch_service: (schaue|zeige|spiele) {channel} auf iptv
+    unknown: Ich habe {{.Channel}} bei IPTV nicht gefunden
+  stremio:
+    _: 'Stremio-Titel öffnen'
+    ending: 'auf stremio'
+    failed: 'Die Stremio-Addons sind nicht erreichbar'
+    noaddons: 'Füge zuerst Stremio-Addons auf diesem Gerät hinzu'
+    opening: 'Öffne {{.Title}}'
+    sentence:
+      open: '(öffne|zeige|suche) [den|die] (film|serie) {title}'
+      open_service: '(öffne|zeige|suche) {title} auf stremio'
+    unknown: 'Ich habe {{.Title}} bei Stremio nicht gefunden'
+    which: 'Nenne einen Titel'
   personal:
     _: Persönliche Anfragen
     reply:
@@ -109,7 +132,7 @@ actions:
       no_phone: '{{.Name}}, für dich ist kein Handy eingerichtet.'
       remind:
         not_caught: Entschuldigung, ich habe nicht verstanden, wann.
-        set: Ich schicke dir in {{if .Hours}}{{.Hours}} Stunde{{if ne .Hours 1}}n{{end}}{{else}}{{.Minutes}} Minute{{if ne .Minutes 1}}n{{end}}{{end}} eine Erinnerung aufs Handy.
+        set: 'Ich schicke dir in {{if .Hours}}{{.Hours}} Stunde{{if ne .Hours 1}}n{{end}}{{else}}{{.Minutes}} Minute{{if ne .Minutes 1}}n{{end}}{{end}} eine Erinnerung aufs Handy.'
       unlinked: '{{.Name}}, deine Stimme ist noch mit keiner Person verknüpft.'
       unrecognized: Entschuldigung, ich habe deine Stimme nicht erkannt.
     sentence:
@@ -149,72 +172,75 @@ actions:
     unset: Richte zuerst Mealie in der Rezepte-App ein
     which: Welches Rezept?
   youtube_tv:
-    _: YouTube TV ansehen
-    channel: Sag einen Sender oder eine Sendung
-    device: Es gibt kein Gerät namens {{.Device}}
+    _: YouTube TV schauen
+    channel: Nenne einen Sender oder eine Sendung
+    ending: auf youtube tv
     here:
-      _: '{{.Show}} läuft auf {{.Channel}}'
-      channel: '{{.Channel}} läuft'
-    nowhere: Wähle in der TV-App einen Standardfernseher aus
+      _: '{{.Show}} auf {{.Channel}} wird abgespielt'
+      channel: '{{.Channel}} wird abgespielt'
+    nowhere: Wähle in der TV-App einen Standardfernseher
     sentence:
       watch: (schaue|zeige|spiele) {channel}
       watch_on: (schaue|zeige|spiele) {channel} auf [dem] {device}
-    unknown: Ich habe {{.Channel}} auf YouTube TV gesucht, aber der Inhalt ist gerade nicht verfügbar oder kann nicht abgespielt werden
+      watch_service: (schaue|zeige|spiele) {channel} auf youtube tv
+    unknown: Ich habe {{.Channel}} auf YouTube TV gesucht, aber es ist nicht verfügbar oder kann gerade nicht abgespielt werden
     watching:
-      _: '{{.Show}} läuft auf {{.Channel}} auf {{.Device}}'
-      channel: '{{.Channel}} läuft auf {{.Device}}'
+      _: '{{.Show}} auf {{.Channel}} wird auf {{.Device}} abgespielt'
+      channel: '{{.Channel}} wird auf {{.Device}} abgespielt'
+    device: Es gibt kein Gerät namens {{.Device}}
 airplay:
   code: Gib diesen Code auf {{.Client}} ein
 alarm:
   add: Wecker hinzufügen
   app: Wecker
-  daily: Täglich
+  daily: Jeden Tag
   delete: Wecker löschen
   edit: Wecker
   hour: Stunde
-  light: Licht zum Aufwachen
+  light: Lichtwecker
   minute: Minute
   minutes: '{{.N}} Min.'
+  more: "Weitere Optionen"
   name: Name
-  "on": Wecker ein
-  once: Einmal
+  'on': Wecker an
+  once: Einmalig
   ramp: Sanfter Start
   repeat: Wiederholen
   seconds: '{{.N}} s'
   snooze: Schlummern
   snooze_for: '{{.N}} Min. schlummern'
-  snoozed: Schlummert bis {{.T}}
+  snoozed: Pausiert bis {{.T}}
   sound: Ton
   stop: Stopp
   volume:
     _: Lautstärke
     gentle: Sanft
-    silent: Stumm
-    static: Konstant
-  weekdays: Wochentage
+    silent: Lautlos
+    static: Gleichbleibend
+  weekdays: Werktags
   weekends: Wochenenden
 alerts:
   group:
-    alerts: Hinweise und Wecker
-  page: Hinweise und Wecker
+    alerts: Hinweise & Wecker
+  page: Hinweise & Wecker
   setting:
     alert:
-      _: Hinweiston
+      _: Alarmton
       help: Ton für Alarmmeldungen, alle 2 Sekunden wiederholt, bis die Klingelzeit abgelaufen ist
     info:
-      _: Informationston
+      _: Infoton
       help: Ton, der bei einer Infomeldung abgespielt wird
     ring_for:
-      _: Timer klingelt für
+      _: Klingeldauer
       help: 'Wie lange Timer, Wecker und Alarmmeldungen klingeln: 1, 5, 15 oder 30 Minuten'
     success:
       _: Erfolgston
       help: Ton, der bei einer Erfolgsmeldung abgespielt wird
     timer:
-      _: Timer-Ton
+      _: Timerton
       help: Ton, der beim Klingeln eines Timers abgespielt wird
     wake:
-      _: Licht zum Aufwachen
+      _: Lichtwecker
       help: 'Bildschirmdarstellung des Lichts, das vor einem Wecker aufgeht: Sonnenaufgang, Weiß oder Glut'
     warning:
       _: Warnton
@@ -224,23 +250,43 @@ alertstyle:
   banner: Banner
   card: Karte
   full: Vollbild
-  none: Keiner
-  screen: Wie auf dem Bildschirm
+  none: Keine
+  screen: Wie Bildschirm
   toast: Toast
 align:
-  center: Mittig
+  center: Mitte
   left: Links
   random: Zufällig
   right: Rechts
+appsections:
+  group: "Gruppen"
+  title: "Dock und App-Launcher"
 apps:
   empty: Keine Apps
   group:
     apps: Apps
-  hint: Tippe auf den Stern, um eine App im Dock zu behalten. Halte eine Kachel gedrückt und ziehe sie an die gewünschte Stelle.
+  hint: Tippe auf den Stern, um eine App im Dock zu behalten. Halte eine Kachel gedrückt und ziehe sie zum Verschieben.
+  icons:
+    large: "Groß"
+    medium: "Mittel"
+    small: "Klein"
+  section:
+    home: "Zuhause"
+    everyday: "Alltag"
+    listen: "Hören"
+    watch: "Ansehen"
+    talk: "Sprechen"
+    more: "Mehr"
   setting:
+    icons:
+      _: "Symbolgröße"
+      help: "Wie groß der App-Bildschirm Symbole zeigt"
     dock:
       _: Apps im Dock
       help: Kommagetrennte App-IDs im Dock, in App-Reihenfolge
+    hidden:
+      _: Ausgeblendete Apps
+      help: Kommagetrennte App-IDs, die in der App-Liste und im Dock fehlen
     order:
       _: App-Reihenfolge
       help: Kommagetrennte App-IDs, die zuerst in dieser Reihenfolge stehen; nicht aufgeführte folgen
@@ -250,7 +296,7 @@ assistants:
     offset: '{{.N}} dB'
     value: '{{.N}} ms'
   group:
-    arbitration: Sprachquellen-Abstimmung
+    arbitration: Arbitrierung
     gemini: Gemini
     pryon: Pryon
     stopword: Stoppwort
@@ -260,10 +306,10 @@ assistants:
   reply: Antwortwiedergabe
   setting:
     arbitration_offset:
-      _: Abstimmungsversatz
+      _: Arbitrierungsversatz
       help: Dezibel, die zur Aktivierungswertung dieses Geräts addiert werden, wenn Geräte in der Nähe um die Antwort konkurrieren, ±20
     arbitration_wait:
-      _: Wartezeit für die Abstimmung
+      _: Arbitrierungswartezeit
       help: Millisekunden Wartezeit auf andere Geräte, die dasselbe Aktivierungswort gehört haben, bis 500; 0 antwortet sofort
     buffer:
       _: Antwortpuffer
@@ -272,11 +318,14 @@ assistants:
       _: Antwortwiedergabe
       help: Spielt die Antwort ab, wenn sie vollständig ist, oder streamt sie, während das Audio ankommt
     follow_up:
-      _: Zeit für Rückfragen
+      _: Nachfragezeit
       help: Sekunden, die nach einer Antwort ohne Aktivierungswort erneut zugehört wird; 0 schaltet es aus
     gemini:
       _: Gemini-Aktivierungswort
       help: Bietet Googles Aktivierungswort „Hey Google“ an und lädt das Modell bei Auswahl herunter
+    follow_up_chime:
+      _: Ton bei Nachfrage
+      help: Spielt den Aktivierungston, wenn nach einer Antwort erneut zugehört wird
     known_voices:
       _: Nur erkannte Stimmen
       help: Startet eine Anfrage nur, wenn das Aktivierungswort zu einem eingelernten Stimmprofil passt
@@ -294,7 +343,7 @@ assistants:
         _: Visualisierung beim Warten
         help: Visualisierung während auf die Antwort gewartet wird, gesteuert von Mikrofon und Lautsprecher; Standard behält die eingebaute Darstellung
     max_listen:
-      _: Maximale Hörzeit
+      _: Maximale Zuhörzeit
       help: Sekunden, die der Assistent auf eine Anfrage hört, bevor er aufgibt, 5 bis 60
     max_think:
       _: Maximale Denkzeit
@@ -309,7 +358,7 @@ assistants:
       _: Aufbewahrte Aufnahmen
       help: Wie viele der letzten Anfragen dieser Assistent als Audio auf dem Gerät behält, bis 10; 0 behält keine
     stop_sensitivity:
-      _: Empfindlichkeit des Stoppworts
+      _: Stoppwort-Empfindlichkeit
       help: Erkennungsschwelle für das Stoppwort, das eine Antwort unterbricht, 50 bis 100 %; 100 % schaltet es aus
     threshold:
       _: Empfindlichkeit des Aktivierungsworts
@@ -318,7 +367,7 @@ assistants:
       _: Aktivierungston
       help: Ton, der beim Erkennen des Aktivierungsworts abgespielt wird
     wake_screen:
-      _: Bildschirm bei Aktivierung einschalten
+      _: Bildschirm aufwecken
       help: Schaltet den Bildschirm ein, wenn dieses Aktivierungswort gehört wird
   slot: Assistent {{.N}}
   talk:
@@ -326,19 +375,48 @@ assistants:
     hint: Ohne Aktivierungswort
   threshold:
     _: Empfindlichkeit des Aktivierungsworts
-    hint: Ein höherer Wert erleichtert die Aktivierung
+    hint: Höher reagiert leichter
   title: Sprachassistenten
   tone: Aktivierungston
   unset: Lege das Aktivierungswort in Home Assistant fest
   waiting: Warte auf das Modell
   word:
     _: Aktivierungswort
-    ha: Aktiviere Aktionen oder wähle ein Wort in Home Assistant
+    ha: Aktionen aktivieren oder in Home Assistant wählen
 bluetooth:
   connected_sources: Verbundene Geräte
   group:
     bluetooth: Bluetooth
+  out:
+    also_here: Auch hier abspielen
+    autoconnect: Automatisch verbinden
+    connect: Verbinden
+    connected: Verbunden
+    connecting: Verbindet
+    decibels: '{{.N}} dB'
+    delay: Verzögerung
+    disconnect: Trennen
+    in_room: In diesem Raum
+    offset: Verzögerungsausgleich
+    media_only: Nur Medien
+    milliseconds: '{{.N}} ms'
+    unreported: Nicht gemeldet
+    forget: Entfernen
+    level: Pegel
+    off: Nicht verbunden
+    failed: Suche fehlgeschlagen
+    nearby: In der Nähe
+    none: Keine Kopfhörer oder Lautsprecher gefunden
+    playing: Spielt
+    scan: Erneut suchen
+    scanning: Suche nach Kopfhörern und Lautsprechern…
   setting:
+    also_here:
+      _: Auch hier abspielen
+      help: Spielt auch auf diesem Gerät, während Bluetooth-Lautsprecher oder Kopfhörer spielen
+    media_only:
+      _: Bluetooth nur Medien
+      help: Sendet nur Musik und Video an Bluetooth-Lautsprecher; Hinweise und Sprache bleiben auf diesem Gerät
     proxy:
       _: Bluetooth-Proxy
       help: Leitet Bluetooth-Geräte in der Nähe als ESPHome-Bluetooth-Proxy an Home Assistant weiter
@@ -348,28 +426,37 @@ bluetooth:
     speaker:
       _: Bluetooth-Lautsprecher
       help: Lässt Telefone über Bluetooth (A2DP) Audio auf diesem Gerät abspielen
-  source_auto: Automatische Quellenwahl
+  source_auto: Automatischer Quellenwechsel
   source_empty: Keine Bluetooth-Geräte verbunden
-  source_selected: Ausgewählte Quelle
+  source_selected: Gewählte Quelle
 boot:
-  leaving: Neustart läuft
+  leaving: Neustart
   skip: Überspringen
-  stranded: Verbindung zum Display verloren
+  stranded: Verbindung zum Bildschirm verloren
 broadcast:
+  all: Durchsage an alle
+  away: 'Nicht verfügbar: {{.Names}}'
+  connecting: Verbinden…
+  done: Fertig
   from: Von {{.Peer}}
+  heard: 'Zu hören auf: {{.Names}}'
+  hold: Zum Sprechen halten
+  muted: Mikrofon ist stumm
+  nobody: Kein Gerät kann das hören
+  talking: Zum Beenden loslassen
   title: Durchsage
 buttons:
-  dynamic: Aktuelle Wiedergabe
+  dynamic: Was gerade spielt
   static: Hauptlautstärke
 calendar:
   add: Neuer Termin
   allday: Ganztägig
   app: Kalender
-  chosen: '{{.N}} calendar{{if ne .N 1}}s{{end}}'
+  chosen: '{{.N}} Kalender'
   count: '{{.N}} Tag{{if ne .N 1}}e{{end}}'
   date: Datum
   days: Tage
-  empty: Keine anstehenden Termine
+  empty: Nichts anstehend
   failed: Termin konnte nicht hinzugefügt werden
   free: Nichts geplant
   group:
@@ -392,16 +479,16 @@ calendar:
     last: Zuletzt verwendet
     month: Monat
     week: Woche
-  pick: Kalender auswählen
+  pick: Kalender wählen
   setting:
     colors:
       _: Kalenderfarben
-      example: calendar.family=#e8a33d, calendar.work=#3a7bd5
       help: Kommagetrennte Paare entity=#rrggbb; Kalender ohne Eintrag nehmen die nächste Palettenfarbe
+      example: calendar.family=#e8a33d, calendar.work=#3a7bd5
     entities:
       _: Kalender
-      example: calendar.family, calendar.work
       help: Kommagetrennte Home-Assistant-Kalenderentitäten, deren Termine angezeigt werden; leer zeigt keine
+      example: calendar.family, calendar.work
     opening:
       _: Öffnet mit
       help: 'Ansicht, mit der der Kalender öffnet: Tag, Woche, Monat oder die zuletzt verwendete'
@@ -430,36 +517,48 @@ call:
     everyone: Alle
     from: Annehmen von
     peers: Displays
-    selected: Ausgewählt
+    selected: Ausgewählte
     users: Benutzer
   auto:
     _: Automatisch annehmen
     hint: Nimmt sofort an
-  autovideo: Mit eingeschalteter Kamera automatisch annehmen
+  autovideo: Automatisch mit Kamera annehmen
   busy: Besetzt
-  calling: Anruf läuft …
+  calling: Ruft an…
   camera:
-    "off": Kamera aus
-    "on": Kamera ein
-  caps: Verfügbare Funktionen
+    'off': Kamera aus
+    'on': Kamera an
+  caps: Kann
   declined: Abgelehnt
   dropped: Anruf abgebrochen
-  empty: Keine weiteren Geräte gefunden
+  empty: Keine anderen Geräte gefunden
   failed: Anruf fehlgeschlagen
   gone: Nicht mehr im Netzwerk
   group:
-    calls: Gegensprechanlage
+    calls: Gegensprechen
   incoming:
     _: Eingehender Anruf
     allow: Eingehende Anrufe
     video: Eingehender Videoanruf
+  kiosk:
+    _: Kiosk Satellite
+    empty: Keine Kioske gefunden
+    hint: Anrufe mit Kiosk-Satellite-Geräten
+    short_key: Mindestens 16 Zeichen eingeben
+    status:
+      checking: Wird geprüft…
+      different_key: Anderer Schlüssel
+      do_not_disturb: Nicht stören
+      'off': Sprechanlage aus
+      ready: Bereit
+      unreachable: Antwortet nicht
   model: Modell
-  mute: Stummschalten
-  "no": Nein
+  mute: Stumm
+  'no': Nein
   pausewake: Aktivierungswort während Anrufen pausieren
-  reconnecting: Verbindung wird wiederhergestellt …
-  ring: Klingeln
-  ringback: Freizeichen
+  reconnecting: Verbindet erneut…
+  ring: Klingelton
+  ringback: Freiton
   seen: Zuletzt gesehen
   setting:
     answer_api:
@@ -469,16 +568,16 @@ call:
       _: Automatisch annehmen von
       help: Nimmt Anrufe von allen oder nur von ausgewählten Displays, Benutzern und der API automatisch an
     answer_peers:
-      _: Anrufe von Displays automatisch annehmen
+      _: Displays automatisch annehmen
       help: Leerzeichengetrennte Geräte-IDs, deren Anrufe bei Beschränkung auf ausgewählte Anrufer automatisch angenommen werden
     answer_users:
-      _: Anrufe von Benutzern automatisch annehmen
+      _: Benutzer automatisch annehmen
       help: Leerzeichengetrennte Home-Assistant-Benutzer-IDs, deren Anrufe bei Beschränkung auf ausgewählte Anrufer automatisch angenommen werden
     auto_answer:
       _: Anrufe automatisch annehmen
       help: Nimmt eingehende Anrufe ohne Klingeln nach einem kurzen Ton an
     auto_video:
-      _: Mit eingeschalteter Kamera automatisch annehmen
+      _: Automatisch mit Kamera annehmen
       help: Lässt die Kamera bei automatisch angenommenen Videoanrufen an; aus startet sie mit ausgeschalteter Kamera
     broadcasts:
       _: Durchsagen empfangen
@@ -486,6 +585,12 @@ call:
     incoming:
       _: Eingehende Anrufe
       help: Nimmt eingehende Anrufe entgegen; aus lehnt jeden Anruf ab
+    kiosk_key:
+      _: Intercom-Schlüssel
+      help: Muss mit dem Schlüssel unter Settings > Intercom auf den Kiosk-Satellite-Geräten übereinstimmen
+    kiosks:
+      _: Kiosk-Satellite-Anrufe
+      help: Meldet dieses Gerät bei Kiosk-Satellite-Geräten im Netzwerk an und ruft die mit demselben Intercom-Schlüssel an
     pause_wake:
       _: Aktivierungswort während Anrufen pausieren
       help: Stoppt die Erkennung des Aktivierungsworts während eines Anrufs
@@ -493,27 +598,27 @@ call:
       _: Klingelton
       help: Ton bei einem eingehenden Audioanruf
     ringback:
-      _: Freizeichen
+      _: Freiton
       help: Ton, während ein ausgehender Anruf auf Annahme wartet
     stream:
-      _: Anruf-Videostream
+      _: Video-Stream für Anrufe
       help: 'Kamera-Stream bei Videoanrufen: Haupt-Stream oder der zweite (Sub-)Stream der Kamera, falls vorhanden'
     video_ring:
       _: Video-Klingelton
       help: Ton bei einem eingehenden Videoanruf
   settings:
-    _: Gegensprechanlage
+    _: Gegensprechen
     hint: Eingehende Anrufe und automatische Annahme
   standing: Zuhause
   stream:
-    _: Videostream
-    hint: Der Substream benötigt weniger Bandbreite. Ist er deaktiviert, wird der Hauptstream verwendet.
-    main: Hauptstream
-    sub: Substream
-  tab: Gegensprechanlage
-  unanswered: Unbeantwortet
-  unavailable: Nimmt keine Anrufe entgegen
-  unmute: Stummschaltung aufheben
+    _: Video-Stream
+    hint: Sub braucht weniger Bandbreite; fällt auf Haupt zurück, wenn der Sub-Stream aus ist
+    main: Haupt
+    sub: Sub
+  tab: Gegensprechen
+  unanswered: Keine Antwort
+  unavailable: Nimmt keine Anrufe an
+  unmute: Stumm aus
   unreachable: Nicht erreichbar
   users:
     empty: Keine Home-Assistant-Benutzer gefunden
@@ -524,15 +629,15 @@ camera:
   group:
     exposure: Belichtung
     picture: Bild
-    streams: Videostreams
+    streams: Streams
     whitebalance: Weißabgleich
   muted: Mikrofone sind stummgeschaltet
   option:
     banding:
       50hz: 50 Hz
       60hz: 60 Hz
-      auto: Automatisch
-      "off": Aus
+      auto: Auto
+      'off': Aus
     brightness:
       high: Hoch
       low: Niedrig
@@ -544,9 +649,9 @@ camera:
     effect:
       aqua: Aqua
       blackboard: Tafel
-      mono: Monochrom
+      mono: Mono
       negative: Negativ
-      none: Kein
+      none: Keiner
       posterize: Posterisieren
       sepia: Sepia
       solarize: Solarisieren
@@ -559,7 +664,7 @@ camera:
       fast: Schnell
       high_quality: Hohe Qualität
       minimal: Minimal
-      "off": Aus
+      'off': Aus
     quality:
       high: Hoch
       low: Niedrig
@@ -569,8 +674,8 @@ camera:
       low: Niedrig
       middle: Mittel
     scene:
-      action: Aktion
-      auto: Automatisch
+      action: Action
+      auto: Auto
       beach: Strand
       candlelight: Kerzenlicht
       fireworks: Feuerwerk
@@ -582,7 +687,7 @@ camera:
       portrait: Porträt
       snow: Schnee
       sports: Sport
-      steadyphoto: Bildstabilisierung
+      steadyphoto: Ruhiges Foto
       sunset: Sonnenuntergang
       theatre: Theater
     sharpness:
@@ -590,20 +695,20 @@ camera:
       low: Niedrig
       middle: Mittel
     whitebalance:
-      auto: Automatisch
+      auto: Auto
       cloudy-daylight: Bewölkt
       daylight: Tageslicht
-      fluorescent: Leuchtstofflampe
+      fluorescent: Leuchtstoff
       incandescent: Glühlampe
       shade: Schatten
       twilight: Dämmerung
-      warm-fluorescent: Warmweiß
+      warm-fluorescent: Warmes Leuchtstofflicht
   reset:
-    _: Auf Standardwerte zurücksetzen
+    _: Auf Standard zurücksetzen
     confirm: Zum Zurücksetzen erneut tippen
   setting:
     banding:
-      _: Flimmerreduzierung
+      _: Anti-Flimmern
       help: 'Flimmerfilter für Netzbeleuchtung: Auto, aus, 50 Hz oder 60 Hz'
     brightness:
       _: Helligkeit
@@ -633,7 +738,7 @@ camera:
       _: Keyframe-Intervall
       help: Sekunden zwischen H.264-Keyframes, 1 bis 10; Standbilder können unter API 25 so lange warten
     main_on:
-      _: Hauptstream
+      _: Haupt-Stream
       help: Stellt den H.264-Haupt-Stream über RTSP und ONVIF bereit
     main_size:
       _: Hauptauflösung
@@ -654,10 +759,10 @@ camera:
       _: Schärfe
       help: 'Kantenschärfung für die Kamera-HAL: niedrig/mittel/hoch oder 0 bis 6, je nach Hersteller'
     sub_on:
-      _: Substream
+      _: Sub-Stream
       help: Kodiert einen zweiten, kleineren H.264-Stream und stellt ihn über RTSP und ONVIF bereit
     sub_size:
-      _: Substream-Auflösung
+      _: Sub-Auflösung
       help: Breite des Sub-Streams in Pixeln; die Höhe folgt dem Format des Haupt-Streams
     whitebalance:
       _: Weißabgleich
@@ -666,12 +771,12 @@ camera:
   starting: Kamera wird gestartet
 cameras:
   app: Kameras
-  failed: Kameras konnten in Home Assistant nicht aufgelistet werden
+  failed: Kameras in Home Assistant konnten nicht aufgelistet werden
   group:
     cameras: Kameras
   loading: Kameras werden geladen
-  none: Keine Kamera ausgewählt
-  nosite: Die Home-Assistant-Adresse ist nicht bekannt. Lege die Home-Assistant-URL unter Einstellungen → Haussteuerung → Kameras fest
+  none: Keine Kameras ausgewählt
+  nosite: Die Adresse von Home Assistant ist unbekannt. Lege die Home-Assistant-URL unter Einstellungen → Hausteuerung → Kameras fest
   pick: Auswählen
   seconds: '{{.N}} s'
   setting:
@@ -679,24 +784,24 @@ cameras:
       _: Aktualisieren
       help: Sekunden zwischen Aktualisierungen der Kamerabilder im Raster; 0 schaltet sie aus
     rotate:
-      _: Automatisch weiterblättern
+      _: Automatisch blättern
       help: Sekunden zwischen automatischem Blättern im Kameraraster; 0 schaltet es aus
     scale:
-      _: Miniaturgröße
+      _: Vorschaugröße
       help: Höhe der Kamerakacheln, 1 bis 5, von einem Fünftel der Breite bis zur vollen Breite
     tab:
-      _: Dashboard-Ansicht
+      _: Dashboard-Tab
       help: Fügt dem Dashboard einen Kameras-Tab hinzu, wenn Kameras ausgewählt sind
     url:
       _: Home-Assistant-URL
-      example: http://homeassistant.local:8123
       help: Home-Assistant-Adresse für Kamerabilder und Streams; leer sucht sie per mDNS
+      example: http://homeassistant.local:8123
   why:
     display: Live-Video wird auf diesem Display nicht unterstützt
     failed: Live-Video nicht verfügbar
     format: Videoformat nicht unterstützt
-    lost: Verbindung unterbrochen
-    nopicture: Kein Kamerabild
+    lost: Verbindung verloren
+    nopicture: Kein Video von der Kamera
     pictures: Kein Live-Stream in Home Assistant
     refused: 'Home Assistant: {{.Message}}'
     slow: Zeitüberschreitung bei Home Assistant
@@ -707,20 +812,39 @@ card:
     hue: Farbe
     warmth: Farbtemperatur
   lock:
-    lock: Sperren
+    lock: Verriegeln
     open: Öffnen
-    unlock: Entsperren
+    unlock: Entriegeln
 cast:
   entity:
     bundle: Cast-Bundle
     forecast: Cast-Forecast
+    forecast_id: Cast-Forecast-Identität
+    multizone: Cast-Lautsprechergruppen
     oracle: Cast-Oracle
-    receiver: Cast-Empfänger
+    receiver: Cast-Receiver
     youtube:
       skip: YouTube-SponsorBlock-Kategorien
   group:
     cast: Cast
-  refused: 'Chromecast: {{.Name}} kann auf diesem Gerät nicht wiedergegeben werden'
+  groups:
+    google_home: Google Home
+    led_by: Geleitet von {{.Name}}
+    link:
+      changed: Verknüpft, Netzwerk geändert
+      linked: Verknüpft
+      not_linked: Nicht verknüpft
+      "off": Aus
+    none: Keine Lautsprechergruppen gefunden
+    role:
+      leader: Leiter
+      member: Mitglied
+      none: Kein Mitglied
+    state:
+      looking: Suche nach der Gruppe
+      playing: Spielt
+      ready: Bereit
+  refused: 'Chromecast: {{.Name}} kann auf diesem Gerät nicht abgespielt werden'
   setting:
     bundle:
       _: Bundle
@@ -728,105 +852,63 @@ cast:
     forecast:
       _: Forecast
       help: URL eines Forecast-Signierdienstes, genutzt wenn Bundle nichts liefert und Oracle leer ist
+    forecast_id:
+      _: Forecast-Identität
+      help: Identitäts-MAC; leer nutzt den Standard
+    multizone:
+      _: Lautsprechergruppen
+      help: Google-Home-Lautsprechergruppen beitreten und mit einem Zuhause verknüpfen; braucht Forecast
     oracle:
       _: Oracle
       help: URL eines Cast-Oracles für Zugangsdaten, wenn Bundle nichts liefert; leer und ohne Forecast stellt das Gerät sie selbst aus
     receiver:
-      _: Empfänger
+      _: Receiver
       help: Betreibt den Google-Cast-Receiver auf dem Gerät
     youtube:
       skip:
         _: SponsorBlock-Kategorien
-        example: sponsor, selfpromo, intro
         help: SponsorBlock-Segmentkategorien, die in YouTube-Videos übersprungen werden, kommagetrennt
-  starting: '{{.Name}} wird gestartet …'
+        example: sponsor, selfpromo, intro
+  starting: '{{.Name}} wird gestartet…'
 certs:
   entity:
-    cert: Cert-Warden-Zertifikatsname
-    cert_api_key: Cert-Warden-Zertifikat-API-Schlüssel
-    key_api_key: Cert-Warden-Schlüssel-API-Schlüssel
+    cert: Cert-Warden-Zertifikatname
+    cert_api_key: Cert-Warden-API-Schlüssel des Zertifikats
+    key_api_key: Cert-Warden-API-Schlüssel des Schlüssels
     server: Cert-Warden-Server
   group:
     certificate: Zertifikat
   setting:
     cert:
-      _: Zertifikatsname
-      example: kitchen-display
+      _: Zertifikatname
       help: Name der privaten Cert-Warden-Zertifikatskette, die das Gerät herunterlädt
+      example: kitchen-display
     cert_api_key:
-      _: Zertifikat-API-Schlüssel
+      _: API-Schlüssel des Zertifikats
       help: Cert-Warden-API-Schlüssel für das Zertifikat
     key_api_key:
-      _: Schlüssel-API-Schlüssel
+      _: API-Schlüssel des Schlüssels
       help: Cert-Warden-API-Schlüssel für den privaten Schlüssel
     server:
       _: Cert-Warden-Server
-      example: https://certs.example.com
       help: Adresse des Cert-Warden-Servers; ohne Schema wird https angenommen
+      example: https://certs.example.com
   status:
     expired: Abgelaufen
-    fetching: Wird abgerufen …
+    fetching: Wird abgerufen
     refused: Falscher API-Schlüssel
     unreachable: Cert Warden nicht erreichbar
     unset: Selbstsigniert
     valid: '{{.Name}}, gültig bis {{.Date}}'
 chime:
-  chirp: Zwitschern
+  chirp: Zirpen
   ding: Ding
   none: Keiner
-  ring: Klingelton
-  ringback: Freizeichen
-  rise: Ansteigend
+  ring: Klingeln
+  ringback: Freiton
+  rise: Anstieg
   timer: Timer
-  trouble: Fehler
-clawtalk:
-  agent: Agent
-  agent_number: Agent {{.N}}
-  caption_assistant: Assistenz
-  caption_empty: Noch keine Sprache erkannt
-  caption_hint: Neueste zuerst · erkannter Text, keine Tonaufnahme
-  caption_user: Du
-  configure_target: Wähle OpenClaw als Sprachziel in den Einstellungen dieses Assistenten.
-  context: Gesprächskontext
-  context_number: Gespräch {{.N}}
-  default_tone: Standard
-  delete_all: Alle Verläufe löschen
-  delete_hint: Entfernt nur die Texte auf diesem Echo. Gespräche im Gateway bleiben erhalten. Ein gelöschter laufender Verlauf bleibt bis zur nächsten Aktivierung ausgeblendet.
-  delete_one: Diesen Verlauf löschen
-  device_context: Gespräch auf diesem Echo
-  end: Gespräch beenden
-  end_hint: Sage „Gespräch beenden“ oder nutze die Schaltfläche unten.
-  end_tone: Endton
-  gateway_default: Gateway-Standard
-  history: Gesprächsverlauf
-  history_local: Lokaler Anzeigeverlauf
-  loading: Wird geladen…
-  mic_live: 'Mikrofon: Audiodaten werden erfasst'
-  mic_off: 'Mikrofon: keine Aufnahme'
-  mic_wait: 'Mikrofon: wartet auf Audiodaten'
-  model: Sprachmodell
-  model_hint: Gateway-Standard verwenden oder ein natives Live-Modell aus dem aktuellen Katalog wählen.
-  new_context: Neues Gespräch bei der nächsten Aktivierung
-  new_each: Bei jeder Aktivierung wird ein neuer Kontext angelegt.
-  resume: Gespräch fortsetzen
-  resume_hint: Den gewählten Kontext bei erneuter Aktivierung beibehalten. Ausgeschaltet beginnt jedes Mal ein neues Gespräch.
-  seconds: '{{.N}} Sekunden'
-  select_agent: Agenten auswählen
-  start_tone: Startton
-  state:
-    connecting: Verbindung wird hergestellt…
-    ended: Gespräch beendet
-    error: OpenClaw-Gespräch fehlgeschlagen. Keine Umleitung zu Home Assistant.
-    listening: Ich höre zu
-    muted: Mikrofon stumm — Gespräch beendet
-    speaking: Ich spreche
-    thinking: Ich denke nach…
-  target: Sprachziel
-  timeout: Inaktivitätszeit
-  tone_preview: Probehören
-  tone_preview_hint: Probehören speichert nichts und startet kein Gespräch. Nur außerhalb laufender Gespräche verfügbar; „Keiner“ bleibt stumm.
-  tone_use: Diesen Ton übernehmen
-  unavailable: OpenClaw ist nicht verfügbar. Verbindung und Talk-Berechtigung prüfen.
+  trouble: Störung
 clock:
   backing:
     _: Hintergrund
@@ -837,6 +919,39 @@ clock:
     _: Farbe
     title: Uhrfarbe
   date: Datum anzeigen
+  face: Zifferblatt
+  group:
+    clock: Uhr
+  hours: 24-Stunden-Format
+  setting:
+    align:
+      _: Horizontale Position der Uhr
+      help: Platziert die Dashboard-Uhr links, mittig oder rechts
+    backing:
+      _: Uhrhintergrund
+      help: Zeichnet nichts, einen weichen Schatten oder eine Karte hinter die Dashboard-Uhr
+    color:
+      _: Uhrfarbe
+      help: 'Farbe der Dashboard-Uhr: die des Designs oder eine feste Farbe'
+    date:
+      _: Datum zur Uhr
+      help: Zeigt das Datum mit der Dashboard-Uhr
+    face:
+      _: Zifferblatt
+      help: Uhrendesign auf dem Dashboard, etwa schlicht, Klapp, analog oder Nixie
+    hours:
+      _: Uhrzeitformat
+      help: Zeigt Uhrzeiten im 24- oder 12-Stunden-Format
+    position:
+      _: Vertikale Position der Uhr
+      help: Platziert die Dashboard-Uhr oben, mittig oder unten
+    size:
+      _: Uhrgröße
+      help: Größe der Dashboard-Uhr, von Nano bis Groß, als Anteil ihrer Fläche
+    date_format: Datumsformat
+    date_pattern: Eigenes Datumsmuster
+  title: Uhr
+  zone: Zeitzone
   date_format:
     _: Datumsformat
     custom: Benutzerdefiniert
@@ -846,44 +961,17 @@ clock:
     hint: 'Beispiel: dd.MM.yyyy'
   example:
     date_pattern: dd.MM.yyyy
-  face: Zifferblatt
-  group:
-    clock: Uhr
-  hours: 24-Stunden-Format verwenden
-  setting:
-    align:
-      _: Horizontale Uhrposition
-      help: Platziert die Dashboard-Uhr links, mittig oder rechts
-    backing:
-      _: Uhrhintergrund
-      help: Zeichnet nichts, einen weichen Schatten oder eine Karte hinter die Dashboard-Uhr
-    color:
-      _: Uhrfarbe
-      help: 'Farbe der Dashboard-Uhr: die des Designs oder eine feste Farbe'
-    date:
-      _: Datum der Uhr
-      help: Zeigt das Datum mit der Dashboard-Uhr
-    date_format: Datumsformat
-    date_pattern: Eigenes Datumsmuster
-    face:
-      _: Zifferblatt
-      help: Uhrendesign auf dem Dashboard, etwa schlicht, Klapp, analog oder Nixie
-    hours:
-      _: Uhrzeitformat
-      help: Zeigt Uhrzeiten im 24- oder 12-Stunden-Format
-    position:
-      _: Vertikale Uhrposition
-      help: Platziert die Dashboard-Uhr oben, mittig oder unten
-    size:
-      _: Uhrgröße
-      help: Größe der Dashboard-Uhr, von Nano bis Groß, als Anteil ihrer Fläche
-  title: Uhr
-  zone: Zeitzone
 common:
   actions:
     cancel: Abbrechen
     retry: Erneut versuchen
     save: Speichern
+  date:
+    long: '{{.Weekday}}, {{.Day}}. {{.Month}}'
+    month_day: '{{.Day}}. {{.Month}}'
+    month_year: '{{.Month}} {{.Year}}'
+    short: '{{.Day}}. {{.ShortMonth}}'
+    short_weekday: '{{.ShortWeekday}}, {{.Day}}. {{.ShortMonth}}'
   day:
     fri: Freitag
     mon: Montag
@@ -892,106 +980,144 @@ common:
     thu: Donnerstag
     tue: Dienstag
     wed: Mittwoch
+  day_short:
+    fri: Fr
+    mon: Mo
+    sat: Sa
+    sun: So
+    thu: Do
+    tue: Di
+    wed: Mi
+  meridiem:
+    am: AM
+    pm: PM
+  month:
+    apr: April
+    aug: August
+    dec: Dezember
+    feb: Februar
+    jan: Januar
+    jul: Juli
+    jun: Juni
+    mar: März
+    may: Mai
+    nov: November
+    oct: Oktober
+    sep: September
+  month_short:
+    apr: Apr.
+    aug: Aug.
+    dec: Dez.
+    feb: Feb.
+    jan: Jan.
+    jul: Juli
+    jun: Juni
+    mar: März
+    may: Mai
+    nov: Nov.
+    oct: Okt.
+    sep: Sept.
   states:
     connected: Verbunden
     connecting: Verbindet…
-    "off": Aus
-    "on": An
+    'off': Aus
+    'on': An
     unavailable: Nicht verfügbar
     unset: Nicht eingerichtet
     waiting: Warten
+  time:
+    am: '{{.Hour}} AM'
+    am_minute: '{{.Hour}}:{{.Minute}} AM'
+    pm: '{{.Hour}} PM'
+    pm_minute: '{{.Hour}}:{{.Minute}} PM'
 controls:
   dock:
     _: Dock-Position
     hide: Dock ausblenden nach
-  volume: Position des Lautstärkefelds
+  volume: Position der Lautstärkeleiste
+customdashboards:
+  group:
+    dashboard: Dashboard {{.N}}
+  on_screen: '{{.Page}} ({{.Screen}})'
+  option:
+    dashboard:
+      none: Keins
+      tessera: Tessera
+    icon:
+      default: Standard
+    view:
+      first: Erste Ansicht
+  page: Seite {{.N}}
+  screen:
+    dashboard: Dashboard
+    landscape: Querformat
+    portrait: Hochformat
+  setting:
+    app:
+      _: App-ID
+      help: ID für die Aktion „App öffnen“, Kleinbuchstaben, Ziffern, - und _; leer verwendet {{.ID}}
+    dashboard:
+      _: Dashboard
+      help: Home-Assistant-Dashboard oder Tessera, das die App öffnet; Keins entfernt die App
+    icon:
+      _: Symbol
+      help: Symbol in Apps und im Dock; Standard verwendet {{.Icon}}
+    kept:
+      _: Geladen lassen
+      help: Das Dashboard bleibt nach dem Verlassen im Hintergrund geöffnet; öffnet schneller, braucht mehr Speicher
+    name:
+      _: Name
+      help: Name der App in Apps und im Dock
+    tessera:
+      _: Tessera-Seiten ohne ausgewähltes Tessera-Dashboard unterstützen
+    view:
+      _: Ansicht
+      help: Ansicht des Dashboards oder Seite von Tessera, die geöffnet wird; leer öffnet die erste
+  tessera_page: Tessera-Seite
+  title: Eigene Dashboards
 dashboard:
   title: Dashboard
-date:
-  layout: Monday, 2. January
-  month:
-    april: April
-    august: August
-    december: Dezember
-    february: Februar
-    january: Januar
-    july: Juli
-    june: Juni
-    march: März
-    may: Mai
-    november: November
-    october: Oktober
-    september: September
-  month_short:
-    april: Apr.
-    august: Aug.
-    december: Dez.
-    february: Feb.
-    january: Jan.
-    july: Juli
-    june: Juni
-    march: März
-    may: Mai
-    november: Nov.
-    october: Okt.
-    september: Sept.
-  weekday:
-    friday: Freitag
-    monday: Montag
-    saturday: Samstag
-    sunday: Sonntag
-    thursday: Donnerstag
-    tuesday: Dienstag
-    wednesday: Mittwoch
-  weekday_short:
-    friday: Fr.
-    monday: Mo.
-    saturday: Sa.
-    sunday: So.
-    thursday: Do.
-    tuesday: Di.
-    wednesday: Mi.
 datetime:
-  title: Datum und Uhrzeit
+  title: Datum & Uhrzeit
 debug:
   clocks: Uhren
   fps:
-    _: Bildratenbegrenzung für Visualisierungen
+    _: Bildratenlimit für Visualisierungen
     value: '{{.N}} fps'
   page_memory:
     value: '{{.N}} MB'
   seed:
-    _: Startwert der Visualisierung
+    _: Visualisierungs-Seed
     random: Zufällig
     value: '#{{.N}}'
   title: Entwickleroptionen
   touches:
-    _: 'Berührungen: {{.N}}'
+    _: 'Finger auf dem Display: {{.N}}'
     gesture: 'Letzte Geste: {{.Name}}'
   visuals: Visualisierungen
 delay:
-  1m: 1 Minute
-  2m: 2 Minuten
-  3m: 3 Minuten
-  5m: 5 Minuten
-  5s: 5 Sekunden
   10m: 10 Minuten
   10s: 10 Sekunden
   15m: 15 Minuten
   15s: 15 Sekunden
+  1m: 1 Minute
+  2m: 2 Minuten
   30m: 30 Minuten
   30s: 30 Sekunden
+  3m: 3 Minuten
   45s: 45 Sekunden
+  5m: 5 Minuten
+  5s: 5 Sekunden
   never: Nie
 delivery:
-  stream: Stream
+  stream: Streamen
   whole: Erst herunterladen
 diag:
   group:
     diagnostics: Diagnose
   option:
     page_memory:
-      none: Unbegrenzt
+      none: Kein Limit
   setting:
     interval:
       _: Messintervall
@@ -1000,10 +1126,10 @@ diag:
       _: Speichersparmodus
       help: Betreibt die Cast-Engine im Low-End-Gerätemodus von Chromium; eine Änderung startet die Engine neu
     min_cores:
-      _: Mindestanzahl CPU-Kerne
+      _: Minimale CPU-Kerne
       help: Mindestzahl an CPU-Kernen, die der MediaTek-Hotplug-Treiber online hält
     page_memory:
-      _: Speicherlimit für Seiten
+      _: Speicherlimit pro Seite
       help: JavaScript-Heap-Limit für Seiten der Cast-Engine in MB; Kein Limit behält den Chromium-Standard
 dial:
   group:
@@ -1022,7 +1148,7 @@ display:
   clock: Uhr
   font: Schriftart
   idle: Bildschirmschoner
-  marks: Datenschutzhinweise
+  marks: Datenschutzanzeigen
   poster: Hintergrundbild
   presence: Sensoren
   size: Größe
@@ -1030,6 +1156,13 @@ display:
   theme: Design
   timer: Timerstil
   title: Display
+dock:
+  group:
+    dock: Ladestation
+  setting:
+    flash:
+      _: Nachtlicht bei Alarmen blinken
+      help: Das Nachtlicht der Ladestation blinkt, während ein Wecker oder Timer klingelt
 doorbell:
   add: Türklingel hinzufügen
   added: Hinzugefügt
@@ -1042,39 +1175,40 @@ doorbell:
   camera:
     pictures:
       _: Ereignisbilder von
-      hint: Eine Home-Assistant-Kamera, die den Bereich vor dieser Tür zeigt
+      hint: Eine Home-Assistant-Kamera, die diese Tür zeigt
     title: Home-Assistant-Kamera
   cameras: '{{.N}} Kameras'
   channel: Kanal {{.N}}
-  checking: Wird geprüft …
+  checking: Wird geprüft…
   connect: Verbinden
   entity:
     answer_sound: Ton beim Annehmen der Türklingel
     chime: Klingelton der Türklingel
     door:
-      events: Ereignisquelle der Türklingel {{.N}}
-      name: Name der Türklingel {{.N}}
-      talk: Gegensprechquelle der Türklingel {{.N}}
-      video: Videoquelle der Türklingel {{.N}}
-    live_for: Livebild der Türklingel geöffnet lassen für
+      events: Ereignisquelle Türklingel {{.N}}
+      full_duplex: Vollduplex-Audio Türklingel {{.N}}
+      name: Name Türklingel {{.N}}
+      talk: Gegensprechquelle Türklingel {{.N}}
+      video: Videoquelle Türklingel {{.N}}
+    live_for: Live-Ansicht der Türklingel offen für
     notify: Benachrichtigungston der Türklingel
-    ring_for: Klingeln für
+    ring_for: Klingeldauer der Türklingel
     style: Benachrichtigungsstil der Türklingel
-    tab: Dashboard-Ansicht der Türklingel
-    visitor: Klingelstil
+    tab: Türklingel-Tab im Dashboard
+    visitor: Klingelstil der Türklingel
   event:
-    dog_cat: Tier an der {{.Door}}
-    motion: Bewegung an der {{.Door}}
-    package: Paket an der {{.Door}}
-    people: Person an der {{.Door}}
-    vehicle: Fahrzeug bei der {{.Door}}
-    visitor: Jemand steht an der {{.Door}}
+    dog_cat: '{{.Door}}: Tier erkannt'
+    motion: '{{.Door}}: Bewegung erkannt'
+    package: '{{.Door}}: Paket erkannt'
+    people: '{{.Door}}: Person erkannt'
+    vehicle: '{{.Door}}: Fahrzeug erkannt'
+    visitor: 'Es klingelt: {{.Door}}'
   events:
     via: '{{.State}} über {{.Source}}'
-  fellback: '{{.Line}} (Reolink nicht verfügbar)'
+  fellback: '{{.Line}} (Reolink fehlgeschlagen)'
   field:
     host: IP-Adresse oder Hostname
-    host_port: Hänge :port an, um die Erkennung zu überspringen
+    host_port: :port anhängen, um die Suche zu überspringen
     name: Name
     password: Passwort
     rtsp: RTSP-URL
@@ -1087,7 +1221,7 @@ doorbell:
   lock:
     _: Schloss
     confirm: Zum Entriegeln erneut tippen
-  looking: Suche in Home Assistant …
+  looking: Suche in Home Assistant…
   manual: Manuell
   needs:
     _: Gib eine UID, IP-Adresse oder einen Hostnamen ein
@@ -1116,6 +1250,9 @@ doorbell:
       events:
         _: Ereignisse
         help: 'Woher die Ereignisse der Türklingel kommen: Reolink, ONVIF, Home Assistant oder automatisch'
+      full_duplex:
+        _: Vollduplex-Audio
+        help: Den Besucher auch beim Sprechen hören. Dabei kann ein Echo entstehen.
       name:
         _: Name
         help: Türname als Titel der Türklingel-Hinweise und der Live-Ansicht
@@ -1126,19 +1263,19 @@ doorbell:
         _: Video
         help: 'Woher das Live-Video der Türklingel kommt: Reolink, ONVIF, RTSP oder Home Assistant'
     live_for:
-      _: Livebild geöffnet lassen
+      _: Live-Ansicht offen lassen
       help: Wie lange die Live-Ansicht der Türklingel offen bleibt, 1 bis 10 Minuten
     notify:
       _: Benachrichtigungston
       help: Ton bei Erkennungen der Türklingel außer dem Klingeln eines Besuchers
     ring_for:
-      _: Klingeln für
+      _: Klingeldauer
       help: Wie lange das Klingeln eines Besuchers seinen Ton wiederholt und den Hinweis zeigt
     style:
       _: Benachrichtigungsstil
       help: 'Wie Erkennungen außer dem Klingeln angezeigt werden: wie Bildschirm, keine, Banner, Karte, Vollbild oder Toast'
     tab:
-      _: Dashboard-Ansicht
+      _: Dashboard-Tab
       help: Fügt dem Dashboard einen Türklingel-Tab hinzu, wenn eine Tür eingerichtet ist
     visitor:
       _: Klingelstil
@@ -1154,33 +1291,33 @@ doorbell:
     rtsp: RTSP
   status:
     events: Ereignisse
-    login: Benutzername oder Passwort falsch
+    login: Falscher Benutzer oder falsches Passwort
     none: Keine Türklingeln in Home Assistant
     ready: '{{.Count}} verbunden'
     unreachable: Türklingeln nicht erreichbar
-    unsupported: Über diese Quelle nicht verfügbar
+    unsupported: Von dieser Quelle nicht verfügbar
     video: Video
   stream:
-    main: Hauptstream
-    sub: Substream
+    main: Haupt
+    sub: Sub
   tried: '{{.Source}} fehlgeschlagen: {{.Why}}'
   video:
-    connecting: Verbindung über {{.Source}} wird hergestellt
+    connecting: Verbindet über {{.Source}}
     failed: '{{.Why}} ({{.Source}})'
     working: Funktioniert über {{.Source}}
   watch: Ansehen
   why:
     camera: Kein Live-Video für diese Türklingel
-    decoder: Dieser Bildschirm kann das Video der Türklingel nicht wiedergeben
-    fallback: Home-Assistant-Video wird ohne Gegensprechfunktion angezeigt
+    decoder: Dieser Bildschirm kann das Video dieser Türklingel nicht abspielen
+    fallback: Video aus Home Assistant, kein Gegensprechen
     lock: 'Schloss kann nicht geändert werden: {{.Why}}'
-    lost: Verbindung zur Türklingel verloren; neuer Versuch läuft
-    nocamera: Wähle eine Home-Assistant-Kamera aus
+    lost: Verbindung zur Türklingel verloren, neuer Versuch
+    nocamera: Wähle eine Home-Assistant-Kamera
     nopassword: Gib das Passwort der Türklingel ein
     other: Unter dieser Adresse antwortet eine andere Türklingel
     refused: Anmeldung abgelehnt (Code {{.Code}})
-    talk: 'Gegensprechen nicht möglich: {{.Why}}'
-    toobig: Der Hauptstream ist zu groß für diesen Bildschirm; der Substream wird angezeigt
+    talk: 'Sprechen nicht möglich: {{.Why}}'
+    toobig: Der Haupt-Stream ist zu groß für diesen Bildschirm, der Sub-Stream wird gezeigt
     unreachable: Türklingel nicht erreichbar
 edge:
   bottom: Unten
@@ -1189,21 +1326,21 @@ edge:
   top: Oben
 face:
   analog: Analog
-  analog-seconds: Analog mit Sekundenzeiger
-  atomic: Atomar
+  analog-seconds: Analog mit Sekunden
+  atomic: Atom
   bars: Balken
   binary: Binär
   cards: Karten
-  flip: Klappzahlenuhr
-  math: Mathematik
+  flip: Klapp
+  math: Mathe
   neon: Neon
-  nixie: Nixie-Röhren
+  nixie: Nixie
   none: Keines
   octagon: Achteck
   overlap: Überlappend
-  plain: Einfach
-  railway: Eisenbahn
-  reel: Filmrolle
+  plain: Schlicht
+  railway: Bahnhof
+  reel: Rolle
   roman: Römisch
   segments: Segmente
   smiley: Smiley
@@ -1213,19 +1350,28 @@ face:
 features:
   airplay:
     _: AirPlay
-    hint: Bildschirm von einem Mac oder iPhone übertragen
+    hint: Spiegeln von einem Mac oder iPhone
   cast:
-    _: Cast-Empfänger
-    hint: Von einem Smartphone oder einer App streamen
+    _: Cast-Receiver
+    hint: Von einem Telefon oder einer App casten
   dial:
     _: YouTube-Casting
     hint: YouTube, YouTube Music und YouTube TV ohne Google Cast
+  groups:
+    _: Lautsprechergruppen
+    hint: In Google Home-Lautsprechergruppen abspielen
+  iptv:
+    _: IPTV
+    hint: Server und Konto
   jellyfin:
     _: Jellyfin
     hint: Server und Anmeldung
   mealie:
     _: Mealie
     hint: Rezepte und Kochmodus
+  output:
+    _: Bluetooth-Kopfhörer und -Lautsprecher
+    hint: Den Ton dieses Geräts darauf abspielen
   plex:
     _: Plex
     hint: Anmeldung, Profil und Server
@@ -1233,21 +1379,24 @@ features:
     _: Bluetooth-Proxy
     hint: Bluetooth-LE-Proxy für Home Assistant
   rtsp:
-    _: Kamerastream
-    hint: RTSP und ONVIF für Home Assistant und Aufzeichnungsgeräte
+    _: Kamera-Stream
+    hint: RTSP und ONVIF, für Home Assistant und Rekorder
   sendspin:
     _: Sendspin
-    hint: Audio im ganzen Zuhause
-  smb:
-    _: SMB-Netzwerkvideos
-    hint: SMB 2/3
+    hint: Audio im ganzen Haus
   speaker:
     _: Bluetooth-Lautsprecher
-    hint: Audio von einem Smartphone per Bluetooth abspielen
+    hint: Von einem Telefon über Bluetooth abspielen
+  stremio:
+    _: Stremio
+    hint: Add-ons für Filme und Serien
   title: Verbundene Dienste
   twitch:
     _: Twitch
     hint: Anmeldung, Chat, Werbung und Punkte
+  smb:
+    _: SMB-Netzwerkvideos
+    hint: SMB 2/3
 feedback:
   group:
     feedback: Rückmeldetöne
@@ -1262,16 +1411,16 @@ feedback:
       _: Fehlerton
       help: Ton, wenn eine Sprachanfrage fehlschlägt
     hold:
-      _: Ton beim Gedrückthalten der Stummschaltung
+      _: Ton beim Halten der Stummtaste
       help: Ton beim Gedrückthalten der Stummtaste, auch wenn Geräteton Keiner ist
     mute:
-      _: Stummschaltungston
+      _: Stummton
       help: Ton, wenn das Mikrofon stummgeschaltet wird
     unmute:
-      _: Ton beim Aufheben der Stummschaltung
+      _: Ton bei Stumm aus
       help: Ton, wenn das Mikrofon wieder eingeschaltet wird
 font:
-  style: Standardschriftart
+  style: Standard des Stils
   title: Schriftart
 frontend:
   entity:
@@ -1279,8 +1428,8 @@ frontend:
     webdav: Gerätedateien per WebDAV (HTTPS)
 gesture:
   double-tap: Doppeltippen
-  fingers: Mit {{.N}} Fingern {{.Move}}
-  hold: Gedrückt halten
+  fingers: '{{.Move}} mit {{.N}} Fingern'
+  hold: Halten
   pinch-in: Zusammenziehen
   pinch-out: Auseinanderziehen
   swipe-down: Nach unten wischen
@@ -1293,47 +1442,47 @@ home:
   area:
     count: '{{.N}} von {{.Of}}'
   check: Erneut prüfen
-  checking: Home Assistant wird geprüft …
+  checking: Home Assistant wird geprüft…
   combine: Schalter einbeziehen
   dashboard: Modus
-  devices: Geräte auswählen
+  devices: Geräte wählen
   empty: Nichts anzuzeigen
   enable: Aktivieren
   enabled: Haussteuerung aktivieren
   everything:
     cameras: Alle Kameras
-    lights: Alle Leuchten
+    lights: Alle Lichter
     switches: Alle Schalter
-  failed: Daten aus Home Assistant konnten nicht geladen werden
+  failed: Konnte nicht aus Home Assistant laden
   group:
     _: Nach Bereich gruppieren
-    all: Alle Bereiche auf einer Karte
-    from: Bereiche mit mindestens {{.N}} Geräten
+    all: Jeder Bereich auf einer Karte
+    from: Bereiche mit {{.N}} oder mehr Geräten
     home: Haussteuerung
     none: Jedes Gerät auf einer eigenen Karte
   label:
-    count: '{{.N}} Label{{if ne .N 1}}s{{end}}'
-  loading: Wird geladen …
+    count: '{{.N}} Gerät{{if ne .N 1}}e{{end}}'
+  loading: Wird geladen…
   noarea: Kein Bereich
-  none: Keiner
-  "off":
-    _: Home Assistant ist deaktiviert
-    hint: Aktiviere die Haussteuerung unter Einstellungen → Haussteuerung.
+  none: Keine
+  'off':
+    _: Home Assistant ist aus
+    hint: Schalte die Haussteuerung unter Einstellungen → Haussteuerung ein
   picked:
     areas: '{{.N}} Bereich{{if ne .N 1}}e{{end}}'
     entities: '{{.N}} Gerät{{if ne .N 1}}e{{end}}'
     labels: '{{.N}} Label{{if ne .N 1}}s{{end}}'
-  reconnecting: Verbindung zu Home Assistant wird wiederhergestellt …
+  reconnecting: Verbindet erneut mit Home Assistant…
   refused:
     _: Aktionen nicht erlaubt
-    hint: Öffne ESPHome, tippe bei {{.Name}} auf das Zahnrad und aktiviere „Gerät darf Aktionen in Home Assistant ausführen“.
+    hint: Öffne ESPHome, tippe auf das Einstellungszahnrad bei {{.Name}} und aktiviere „Allow the device to perform Home Assistant actions“.
   saver:
     _: Bildschirmschoner
-    "off": Aktiviere in den Bildschirmeinstellungen von Tessera den automatischen Standby, um den Bildschirmschoner zu verwenden
+    'off': Schalte Auto-Standby in den Bildschirmeinstellungen von Tessera ein, um dessen Bildschirmschoner zu nutzen
   search: Suchen
   selection:
     cameras: Kameras
-    lights: Leuchten
+    lights: Lichter
     switches: Schalter
   setting:
     combine:
@@ -1341,7 +1490,7 @@ home:
       help: Zeigt die gewählten Home-Assistant-Schalter im Lichter-Tab, wenn Lichter steuern an ist
     control:
       lights:
-        _: Leuchten steuern
+        _: Lichter steuern
         help: Fügt dem nativen Dashboard einen Lichter-Tab zum Schalten der gewählten Home-Assistant-Lichter hinzu
       switches:
         _: Schalter steuern
@@ -1354,39 +1503,39 @@ home:
       help: Schaltet die Haussteuerung ein oder aus; aus blendet jedes Dashboard aus und stoppt Home-Assistant-Aktionen
     group:
       lights:
-        _: Leuchten gruppieren aus
+        _: Lichter gruppieren ab
         help: Lichter in Bereichen mit mindestens so vielen teilen sich eine Karte; 0 gibt jedem eine eigene
       switches:
-        _: Schalter gruppieren aus
+        _: Schalter gruppieren ab
         help: Schalter in Bereichen mit mindestens so vielen teilen sich eine Karte; 0 gibt jedem eine eigene
     rings:
       depth:
-        _: Ringtiefe
+        _: Rings-Tiefe
         help: Anzahl der Ringebenen außerhalb des fokussierten Rings, 1 bis 4
       group:
-        _: 'Ringe: Gruppierung'
+        _: 'Rings: gruppieren nach'
         help: Ordnet Rings nach Raum (Etage, Bereich, dann Typ) oder nach System (Typ, dann Bereich)
       hidden_areas:
-        _: 'Ringe: ausgeblendete Bereiche'
+        _: 'Rings: ausgeblendete Bereiche'
         help: Home-Assistant-Bereiche, die in Rings fehlen, als kommagetrennte Bereichs-IDs
       hidden_floors:
-        _: 'Ringe: ausgeblendete Stockwerke'
+        _: 'Rings: ausgeblendete Etagen'
         help: Home-Assistant-Etagen, die in Rings fehlen, als kommagetrennte Etagen-IDs
       hidden_kinds:
-        _: 'Ringe: ausgeblendete Typen'
+        _: 'Rings: ausgeblendete Typen'
         help: Gerätetypen, die in Rings fehlen, etwa Lichter, Schlösser oder Kameras
       labels:
-        _: 'Ringe: Beschriftungen'
+        _: 'Rings: Labels'
         help: Rings zeigt nur Entitäten mit einem dieser Home-Assistant-Labels; leer zeigt alle
       look:
-        _: Darstellung der Ringe
+        _: Rings-Darstellung
         help: Zeichnet Rings als Rad, Eiszapfen oder Explosion
       side:
-        _: 'Ringe: Position der Details'
+        _: 'Rings: Seite der Details'
         help: Platziert das Detailfeld von Rings links oder oben, oder rechts oder unten
     tessera:
       bottom:
-        _: 'Tessera: vom unteren Rand nach oben wischen'
+        _: 'Tessera: von unten nach oben wischen'
         help: 'Was ein Wischen vom unteren Rand in Tessera öffnet: Seitenleiste, Startseite oder nichts'
       columns:
         _: Tessera-Kacheln entlang der langen Seite
@@ -1395,57 +1544,57 @@ home:
         _: 'Tessera: Seite folgt dem Finger'
         help: Tessera-Seiten folgen beim Wischen zwischen ihnen dem Finger
       home_after_idle:
-        _: 'Tessera: nach dem Bildschirmschoner zur Startseite zurückkehren'
+        _: 'Tessera: nach dem Bildschirmschoner zur Startseite'
         help: Tessera kehrt zur Startseite zurück, wenn der Bildschirmschoner endet
+      rows:
+        _: Tessera-Kacheln entlang der kurzen Seite
+        help: Anzahl der Tessera-Kacheln entlang der kurzen Bildschirmseite, 1 bis 12
+      themed:
+        _: 'Tessera: Design dieses Geräts nutzen'
+        help: Gibt Tessera die Designfarben dieses Geräts statt seiner eigenen
+      turn:
+        _: 'Tessera: Seitenübergang'
+        help: 'Animation zwischen Tessera-Seiten: keine, Schieben, Überdecken, Aufdecken, Stapel, Zoom oder Überblenden'
       landscape:
         _: 'Tessera: Querformat'
         help: Bietet Home Assistant auf drehbaren Boards den Tessera-Bildschirm im Querformat an
       portrait:
         _: 'Tessera: Hochformat'
         help: Bietet Home Assistant auf drehbaren Boards den Tessera-Bildschirm im Hochformat an
-      rows:
-        _: Tessera-Kacheln entlang der kurzen Seite
-        help: Anzahl der Tessera-Kacheln entlang der kurzen Bildschirmseite, 1 bis 12
-      themed:
-        _: 'Tessera: Design dieses Geräts verwenden'
-        help: Gibt Tessera die Designfarben dieses Geräts statt seiner eigenen
-      turn:
-        _: 'Tessera: Seitenübergang'
-        help: 'Animation zwischen Tessera-Seiten: keine, Schieben, Überdecken, Aufdecken, Stapel, Zoom oder Überblenden'
   tab:
     labels: Labels
     manual: Manuell
   tessera:
-    bottom: Vom unteren Rand nach oben wischen
+    bottom: Von unten nach oben wischen
     columns: Lange Seite
     follow: Seite folgt dem Finger
     grid: Raster
+    return: Nach dem Bildschirmschoner zur Startseite
+    rows: Kurze Seite
+    themed: Design dieses Geräts nutzen
+    turn: Seitenübergang
     landscape: Querformat aktivieren
     portrait: Hochformat aktivieren
-    return: Nach dem Bildschirmschoner zur Startseite zurückkehren
-    rows: Kurze Seite
-    themed: Design dieses Geräts verwenden
-    turn: Seitenübergang
   tile:
     all:
-      "off": Alle ausschalten
-      "on": Alle einschalten
-    area: '{{.N}} von {{.Of}} eingeschaltet'
-    level: '{{.N}}%'
+      'off': Alle aus
+      'on': Alle an
+    area: '{{.N}} von {{.Of}} an'
+    level: '{{.N}} %'
   title: Haussteuerung
   unconnected:
     _: Nicht verbunden
-    hint: '{{.Name}} zu Home Assistant hinzufügen'
+    hint: Füge {{.Name}} zu Home Assistant hinzu
 homealarm:
   app: Alarmanlage
-  arm: Scharfschalten
+  arm: Scharf schalten
   blueprint:
     date: Datum
-    link: Verknüpfung
-    location: Standort
-    log: Statusprotokoll
+    link: Verbindung
+    location: Ort
+    log: Zustandsprotokoll
     sheet: Blatt
-    time: Uhrzeit
+    time: Zeit
     type: Typ
   chip:
     alarm: Alarm
@@ -1465,7 +1614,7 @@ homealarm:
     safety: Sicherheit
     smoke: Rauch
     sound: Geräusch
-    tamper: Manipulation
+    tamper: Sabotage
     vibration: Vibration
     window: Fenster
   code:
@@ -1475,38 +1624,38 @@ homealarm:
   console:
     by: von
     log: Ereignisprotokoll
-    prompt: Code eingeben oder Funktion auswählen
+    prompt: Code eingeben oder Funktion wählen
   disarm: Unscharf schalten
   emergency: Notfall
   entity:
     arming:
-      show: Alarmanlage während des Scharfschaltens anzeigen
-      sound: Scharfschaltton der Alarmanlage
+      show: Alarmanlage beim Scharfschalten zeigen
+      sound: Ton der Alarmanlage beim Scharfschalten
     look: Darstellung der Alarmanlage
     pending:
-      show: Alarmanlage während der Eingangsverzögerung anzeigen
-      sound: Ton der Alarmanlage während der Eingangsverzögerung
+      show: Alarmanlage während der Eintrittsverzögerung zeigen
+      sound: Ton der Alarmanlage bei Eintrittsverzögerung
     settled:
       for: Alarmanlage ausblenden nach
-      show: Alarmanlage nach dem Scharf- oder Unscharfschalten anzeigen
-      sound: Ton der Alarmanlage beim Scharf- und Unscharfschalten
-    tab: Dashboard-Ansicht der Alarmanlage
+      show: Alarmanlage bei scharf oder unscharf zeigen
+      sound: Ton der Alarmanlage bei scharf und unscharf
+    tab: Alarmanlagen-Tab im Dashboard
     triggered:
-      show: Alarmanlage bei Auslösung anzeigen
-      sound: Signalton der Alarmanlage bei Auslösung
+      show: Alarmanlage bei Auslösung zeigen
+      sound: Ton der Alarmanlage bei Auslösung
   faults: Störungen
   flip:
-    state: Status
-    time: Uhrzeit
+    state: Zustand
+    time: Zeit
   group:
     homealarm: Alarmanlage
-  hold: Zum Auslösen gedrückt halten
+  hold: Zum Auslösen halten
   look:
     blueprint: Bauplan
     card: Karte
     console: Konsole
-    dial: Zifferblatt
-    flip: Klappanzeige
+    dial: Drehregler
+    flip: Fallblattanzeige
     hardware: Hardware
     keypad: Tastenfeld
     matrix: Matrix
@@ -1518,40 +1667,40 @@ homealarm:
     vault: Tresor
   mode:
     armed_away: Abwesend
-    armed_custom_bypass: Umgehung
+    armed_custom_bypass: Überbrückung
     armed_home: Zuhause
     armed_night: Nacht
     armed_vacation: Urlaub
   neon:
-    state: Systemstatus
+    state: Systemzustand
   none: Keine Alarmzentralen in Home Assistant
   notready:
-    many: 'Nicht bereit: {{.N}} Zonen sind offen'
-    one: 'Nicht bereit: {{.Zone}} ist offen'
+    many: 'Nicht bereit: {{.N}} Zonen offen'
+    one: 'Nicht bereit: {{.Zone}} offen'
   ok: OK
   panic: Panik
-  pick: Eine auswählen
+  pick: Eins wählen
   plate:
-    entry: Eingang
-    exit: Ausgang
-    idle: Inaktiv
-    link: Verknüpfung
-    lost: Verbindung verloren
+    entry: Eintritt
+    exit: Austritt
+    idle: Ruhe
+    link: Verbindung
+    lost: Verloren
     mode: Systemmodus
     normal: Normal
     system: System
     time: Ortszeit
-  recent: Zuletzt
-  refused: Home Assistant hat die Aktion abgelehnt
-  rehearsal: Probelauf, es wird nichts gesendet
-  sending: Wird gesendet …
+  recent: Kürzlich
+  refused: Home Assistant hat das abgelehnt
+  rehearsal: Probelauf, nichts gesendet
+  sending: Wird gesendet…
   setting:
     arming:
       show:
-        _: Während des Scharfschaltens anzeigen
+        _: Beim Scharfschalten zeigen
         help: Öffnet den Alarmbildschirm, während die Alarmzentrale scharf geschaltet wird
       sound:
-        _: Scharfschaltton
+        _: Ton beim Scharfschalten
         help: Ton, der einmal abgespielt wird, wenn die Alarmzentrale mit dem Scharfschalten beginnt
     entity:
       _: Alarmzentrale
@@ -1564,51 +1713,51 @@ homealarm:
       help: Optischer Stil des Alarmbildschirms, etwa Tastenfeld, Schild oder Terminal
     pending:
       show:
-        _: Während der Eingangsverzögerung anzeigen
+        _: Während der Eintrittsverzögerung zeigen
         help: Öffnet den Alarmbildschirm während der Eintrittsverzögerung
       sound:
-        _: Ton der Eingangsverzögerung
+        _: Ton bei Eintrittsverzögerung
         help: Ton, der während der Eintrittsverzögerung wiederholt wird, bis sich der Alarmzustand ändert oder der Bildschirm schließt
     settled:
       for:
         _: Ausblenden nach
         help: 'Wie lange der Alarmbildschirm nach Scharf- oder Unscharfschalten offen bleibt: 5 Sekunden bis nie'
       show:
-        _: Bei scharf- oder unscharfgeschalteter Anlage anzeigen
+        _: Bei scharf oder unscharf zeigen
         help: Öffnet den Alarmbildschirm, wenn die Alarmzentrale das Scharf- oder Unscharfschalten abschließt
       sound:
-        _: Ton beim Scharf- und Unscharfschalten
+        _: Ton bei scharf und unscharf
         help: Ton, der einmal abgespielt wird, wenn die Alarmzentrale das Scharf- oder Unscharfschalten abschließt
     tab:
-      _: Dashboard-Ansicht
+      _: Dashboard-Tab
       help: Fügt dem Dashboard einen Alarmanlagen-Tab hinzu, wenn eine Alarmzentrale gewählt ist
     triggered:
       show:
-        _: Bei Auslösung anzeigen
+        _: Bei Auslösung zeigen
         help: Öffnet den Alarmbildschirm, wenn der Alarm ausgelöst wird
       sound:
-        _: Signalton bei Auslösung
+        _: Ton bei Auslösung
         help: Ton, der bei ausgelöstem Alarm wiederholt wird, bis sich der Zustand ändert oder der Bildschirm schließt
     zones:
       _: Angezeigte Zonen
       help: Wählt, welche Zonen der Alarmzentrale der Alarmbildschirm auflistet
   status:
-    armed_away: Scharf (Abwesend)
-    armed_custom_bypass: Scharf (mit Umgehung)
-    armed_home: Scharf (Zuhause)
-    armed_night: Scharf (Nacht)
-    armed_vacation: Scharf (Urlaub)
-    arming: Wird scharfgeschaltet
+    armed_away: Scharf abwesend
+    armed_custom_bypass: Scharf mit Überbrückung
+    armed_home: Scharf zuhause
+    armed_night: Scharf Nacht
+    armed_vacation: Scharf Urlaub
+    arming: Wird scharf geschaltet
     disarmed: Unscharf
     disarming: Wird unscharf geschaltet
-    pending: Eingangsverzögerung
+    pending: Eintrittsverzögerung
     triggered: Ausgelöst
     unavailable: Nicht verfügbar
-    unset: Keine Alarmzentrale ausgewählt
+    unset: Keine Alarmzentrale
     waiting: Warte auf Home Assistant
   terminal:
     command: Befehl
-    status: Systemstatus
+    status: Systemzustand
   zone:
     active: Aktiv
     battery: Batterie schwach
@@ -1616,56 +1765,57 @@ homealarm:
     clear: Frei
     closed: Geschlossen
     fault: Störung
-    idle: Inaktiv
-    lost: Verbindung verloren
+    idle: Ruhe
+    lost: Verloren
     open: Offen
-    tamper: Manipulation
-    trouble: Störung
+    tamper: Sabotage
+    trouble: Problem
   zones:
     _: Zonen
     count: '{{.Secure}} gesichert / {{.Open}} offen'
     page: Zonen {{.From}}–{{.To}} / {{.Of}}
     shown: '{{.N}} von {{.Of}}'
 hours:
-  "12": 12-Stunden-Format
-  "24": 24-Stunden-Format
+  '12': 12 Stunden
+  '24': 24 Stunden
 idle:
   after:
     _: Starten nach
     title: Starten nach
   entity:
-    photo_every: Intervall für das nächste Bild im Bildschirmschoner
-    photo_fit: Fotoanpassung im Bildschirmschoner
-    photo_transition: Fotoübergang im Bildschirmschoner
+    photo_details: Bildschirmschoner Fotodetails
+    photo_every: Bildschirmschoner nächstes Foto alle
+    photo_fit: Bildschirmschoner Fotoanpassung
+    photo_transition: Bildschirmschoner Fotoübergang
   face: Zifferblatt
   group:
     idle: Bildschirmschoner
-  label: Visualisierungsbeschriftung
+  label: Beschriftung der Visualisierung
   media:
     _: Pausierten Player schließen nach
-    hint: Audio- und Videoplayer
+    hint: Audio- und Video-Player
   night:
     _: Nachtmodus
-    after: Starten nach
+    after: Startet nach
     hint: Wenn der Raum dunkel ist
     lux:
       _: Dunkler als
       value: '{{.N}} lx'
     mode: Modus
-  none: Keiner
-  "off": Bildschirm aus
+  none: Keine
+  'off': Bildschirm aus
   setting:
     after:
-      _: Bildschirmschoner starten nach
+      _: Bildschirmschoner nach
       help: Inaktivitätszeit, bevor der Bildschirmschoner öffnet; Nie verhindert, dass er sich selbst öffnet
     align:
-      _: Horizontale Position der Uhr im Ruhezustand
+      _: Horizontale Position der Ruheuhr
       help: 'Horizontale Position der Bildschirmschoner-Uhr: links, mittig, rechts oder zufällig'
     backing:
-      _: Hintergrund der Uhr im Ruhezustand
+      _: Hintergrund der Ruheuhr
       help: 'Was hinter der Bildschirmschoner-Uhr liegt: nichts, ein Schatten oder eine Karte'
     face:
-      _: Zifferblatt im Ruhezustand
+      _: Zifferblatt der Ruheuhr
       help: Zifferblatt auf dem Bildschirmschoner; Keines zeigt keine Uhr
     media:
       _: Pausierten Player schließen nach
@@ -1673,12 +1823,15 @@ idle:
     night:
       _: Nachtmodus
       after:
-        _: Nachtmodus starten nach
+        _: Nachtmodus nach
         help: 'Ruhezeit in einem dunklen Raum, bevor der Nachtmodus beginnt: 1 bis 30 Minuten'
       help: 'Was in einem dunklen Raum passiert: nichts, abdunkeln, abdunkeln mit Uhr oder Bildschirm aus'
       lux:
         _: Nachtmodus unter
         help: Umgebungshelligkeit, 0 bis 100 Lux, unter der der Raum als dunkel gilt
+    photo_details:
+      _: Fotodetails
+      help: Zeigt zu jedem Foto im Bildschirmschoner Beschreibung, Ort, Monat und Jahr, soweit bekannt
     photo_every:
       _: Nächstes Foto alle
       help: 'Wie oft der Bildschirmschoner das nächste Foto zeigt: 10 Sekunden bis 5 Minuten'
@@ -1689,28 +1842,28 @@ idle:
       _: Übergang
       help: 'Effekt zwischen Fotos des Bildschirmschoners: keiner, Überblenden, Schieben, Zoom, Wischen oder Auflösen'
     position:
-      _: Vertikale Position der Uhr im Ruhezustand
+      _: Vertikale Position der Ruheuhr
       help: 'Vertikale Position der Bildschirmschoner-Uhr: oben, mittig, unten oder zufällig'
     saver:
-      _: Bildschirmschonermodus
+      _: Bildschirmschoner-Modus
       help: 'Welcher Bildschirmschoner erscheint: der eigene dieses Geräts, der von Tessera oder der des Home-Assistant-Dashboards'
     size:
-      _: Uhrgröße im Ruhezustand
+      _: Größe der Ruheuhr
       help: Größe der Bildschirmschoner-Uhr, von Nano bis Groß
     visual1:
-      _: Visualisierung 1 im Ruhezustand
+      _: Ruhe-Visualisierung 1
       help: 'Erster Platz des Bildschirmschoners: eine Visualisierung, Fotos, nichts oder Bildschirm aus'
       source:
-        _: Audioquelle für Visualisierung 1
+        _: Ruhe-Visualisierung 1 hört auf
         help: 'Audio, auf das die erste Visualisierung des Bildschirmschoners reagiert: Mikrofon, Lautsprecher oder beides'
     visual2:
-      _: Visualisierung 2 im Ruhezustand
+      _: Ruhe-Visualisierung 2
       help: 'Zweiter Platz des Bildschirmschoners, teilt sich den Bildschirm mit dem ersten: eine Visualisierung, Fotos oder nichts'
       source:
-        _: Audioquelle für Visualisierung 2
+        _: Ruhe-Visualisierung 2 hört auf
         help: 'Audio, auf das die zweite Visualisierung des Bildschirmschoners reagiert: Mikrofon, Lautsprecher oder beides'
     wake:
-      _: Aktivierungsgeste
+      _: Aufweckgeste
       help: Berührungsgeste, die den Bildschirmschoner schließt; standardmäßig Tippen
   source1: Audio für Visualisierung 1
   source2: Audio für Visualisierung 2
@@ -1726,6 +1879,70 @@ ink:
   red: Rot
   theme: Design
   violet: Violett
+iptv:
+  all: Alle Sender
+  app: IPTV
+  connecting: Verbindung zum IPTV-Server…
+  empty: Keine Sender
+  expires: Konto läuft ab
+  find: Sender suchen
+  group:
+    iptv: IPTV
+  allmovies: Alle Filme
+  allshows: Alle Serien
+  cast: 'Besetzung: {{.Names}}'
+  director: 'Regie: {{.Name}}'
+  episode: 'Folge {{.N}}'
+  findmovies: Filme suchen
+  findshows: Serien suchen
+  hours: '{{.N}} Std.'
+  hours_minutes: '{{.H}} Std. {{.M}} Min.'
+  kinds: '{{.N}} Kategorien'
+  live: Live-TV
+  minutes: '{{.N}} Min.'
+  movies: Filme
+  none: Hier ist noch nichts
+  play: Abspielen
+  season: 'Staffel {{.N}}'
+  series: Serien
+  noaccount: Adresse einer Senderliste oder Server, Benutzername und Passwort für IPTV in den Einstellungen eingeben
+  noguide: Kein Programm
+  favorites: Favoriten
+  more: '{{.N}} weitere'
+  picks:
+    live: Live-TV-Kategorien
+    all: Alle Kategorien
+    none: Keine
+    find: Kategorien suchen
+    count: '{{.N}} von {{.Of}}'
+  nothing: Keine Sender gefunden
+  refused: Der IPTV-Server hat dieses Konto abgelehnt
+  setting:
+    password:
+      _: Passwort
+      help: Passwort deines IPTV-Kontos
+    playlist:
+      _: Senderliste
+      help: Adresse einer M3U-Senderliste; wenn gesetzt, werden ihre Sender statt des Kontos unten angezeigt
+    server:
+      _: Server
+      help: Adresse des Xtream-Codes-Servers deines IPTV-Anbieters, zum Beispiel tv.example.com:8080; ohne Schema wird http angenommen
+    user_agent:
+      _: User-Agent
+      help: Playername, der bei jeder Anfrage an deinen IPTV-Anbieter gesendet wird
+    username:
+      _: Benutzername
+      help: Benutzername deines IPTV-Kontos
+  starting: startet…
+  status:
+    _: Status
+    connecting: Verbinde…
+    noaccount: Kein Konto eingerichtet
+    ready: Verbunden
+    refused: Konto abgelehnt
+    unreachable: Server nicht erreichbar
+  unreachable: IPTV-Server nicht erreichbar
+  ungrouped: Weitere Sender
 jellyfin:
   app: Jellyfin
   asking: Anmeldecode wird geholt…
@@ -1776,7 +1993,6 @@ jellyfin:
     signing: Anmeldung…
     unreachable: Server nicht erreichbar
     noserver: Kein Server eingestellt
-  cantplay: Das kann hier nicht abgespielt werden
   empty: Hier ist noch nichts
   episode: S{{.S}} E{{.E}}
   episodes: '{{.N}} Folgen'
@@ -1806,6 +2022,7 @@ jellyfin:
     server:
       _: Jellyfin-Server
       help: Adresse des Jellyfin-Servers, von dem die Jellyfin-App abspielt; ohne Schema wird http angenommen
+  cantplay: Das kann hier nicht abgespielt werden
 keyboard:
   code_expired: Code abgelaufen
   compact: Kompakt
@@ -1820,68 +2037,70 @@ keyboard:
 language:
   name: Deutsch
 lock:
-  again: Erneut eingeben
+  again: Noch einmal eingeben
   change: PIN ändern
   clear:
     _: PIN entfernen
-    what: Bist du sicher? Dadurch wird die Einstellungssperre aufgehoben.
+    what: Bist du sicher? Damit werden die Einstellungen entsperrt.
   enter: PIN eingeben
   entity:
     pin: Einstellungssperre
   mismatch: Die PINs stimmen nicht überein. Gib eine neue PIN ein
-  new: Neue PIN mit 4 bis 8 Ziffern eingeben
+  new: Gib eine neue PIN mit 4 bis 8 Ziffern ein
   next: Weiter
   set: PIN festlegen
   title: Einstellungen
-  wait: In {{.Seconds}} s erneut versuchen
+  wait: Erneut versuchen in {{.Seconds}} s
   wrong: Falsche PIN
 look:
   default: Standard
   full: Vollbild
-  panel: Im Bedienfeld
-  place: Position
+  panel: Im Bereich
+  place: Platzierung
   stage:
-    listening: Hört zu
-    responding: Antwortet
-    waiting: Wartet
+    listening: Zuhören
+    responding: Antworten
+    waiting: Warten
   title: Visualisierungen
 lovelace:
   default: Standard-Dashboard
   entity:
     dashboard: Dashboard
     saver_dashboard: Bildschirmschoner-Dashboard
-    saver_scale: Render-Skalierung des Bildschirmschoner-Dashboards
+    saver_kept: Bildschirmschoner geladen lassen
     saver_view: Bildschirmschoner-Ansicht
-    scale: Dashboard-Render-Skalierung
     theme: Dashboard-Design
     user: Dashboard-Benutzer
     view: Dashboard-Ansicht
+    saver_scale: Render-Skalierung des Bildschirmschoner-Dashboards
+    scale: Dashboard-Render-Skalierung
   first: Erste Ansicht
   group:
     lovelace: Home-Assistant-Dashboard
   hint:
     allow: Erlaube einen Benutzer in den Optionen der EchoLocal-Integration in Home Assistant
     integration: Installiere die EchoLocal-Integration in Home Assistant
-    user: Wähle unter Einstellungen › Dashboard einen Benutzer aus
+    user: Wähle einen Benutzer unter Einstellungen › Dashboard
   loading: Home Assistant wird geladen
-  scale:
-    value: '{{.N}}%'
   setting:
     dashboard:
       _: Dashboard
       help: Home-Assistant-Dashboard im Dashboard-Modus; leer nutzt das Standard-Dashboard
+    header:
+      _: Kopfzeile
+      help: Die Kopfzeile von Home Assistant oben im Dashboard, mit den Ansicht-Tabs
     saver_dashboard:
       _: Bildschirmschoner-Dashboard
       help: Home-Assistant-Dashboard als Bildschirmschoner; leer nutzt das Standard-Dashboard
-    saver_scale:
-      _: Render-Skalierung des Bildschirmschoner-Dashboards
-      help: Zoom der Bildschirmschoner-Dashboardseite, von 50 bis 100 Prozent
+    saver_kept:
+      _: Bildschirmschoner geladen lassen
+      help: Das Bildschirmschoner-Dashboard bleibt zwischen den Bildschirmschonern im Hintergrund geöffnet
     saver_view:
       _: Bildschirmschoner-Ansicht
       help: Zu öffnende Ansicht des Bildschirmschoner-Dashboards; leer öffnet die erste Ansicht
-    scale:
-      _: Render-Skalierung
-      help: Zoom der Home-Assistant-Dashboardseite, von 50 bis 100 Prozent
+    sidebar:
+      _: Seitenleiste
+      help: Die Seitenleiste von Home Assistant neben dem Dashboard
     theme:
       _: Design
       help: Home-Assistant-Design für die Dashboardseiten; leer behält das Standarddesign
@@ -1891,11 +2110,19 @@ lovelace:
     view:
       _: Ansicht
       help: Zu öffnende Ansicht des Home-Assistant-Dashboards; leer öffnet die erste Ansicht
+    saver_scale:
+      _: Render-Skalierung des Bildschirmschoner-Dashboards
+      help: Zoom der Bildschirmschoner-Dashboardseite, von 50 bis 100 Prozent
+    scale:
+      _: Render-Skalierung
+      help: Zoom der Home-Assistant-Dashboardseite, von 50 bis 100 Prozent
   theme:
     default: Home-Assistant-Standard
   unreachable:
     _: Home Assistant ist nicht erreichbar
-    retry: Automatischer neuer Versuch läuft · jetzt tippen, um erneut zu versuchen
+    retry: Neuer Versuch erfolgt automatisch · tippen, um es jetzt zu versuchen
+  scale:
+    value: '{{.N}}%'
 mealie:
   group:
     mealie: Mealie
@@ -1917,7 +2144,7 @@ media:
   option:
     airplay_audio_mode:
       instant: Sofort
-      synced: Mit Video synchronisiert
+      synced: Mit Video synchron
   setting:
     airplay:
       _: AirPlay
@@ -1938,14 +2165,20 @@ media:
       _: Absenkungstiefe
       help: Pegel in dB, auf den Medien bei Assistenten, Anrufen und Weckern sinken, von -40 bis -3
     mini:
-      _: Miniplayer
+      _: Mini-Player
       help: Zeigt eine kleine Player-Leiste, während Medien spielen und keine Seite offen ist
+    picture_size:
+      _: Bild-in-Bild
+      help: Breite des verkleinerten Videos in Prozent der langen Bildschirmseite; 0 zum Deaktivieren
     player:
       _: Player beim Start
       help: Ob die volle Player-Karte öffnet, wenn die Wiedergabe beginnt
     sendspin:
       _: Sendspin
       help: Betreibt den Sendspin-Player
+    tv:
+      _: Standard-TV-Dienst
+      help: Dienst, der einen Sender abspielt, wenn eine Sprachanfrage keinen nennt
 message:
   close: Schließen
 microphone:
@@ -1953,7 +2186,7 @@ microphone:
     microphone: Mikrofon
   setting:
     cancel:
-      _: Mikrofonecho-Unterdrückung
+      _: Echounterdrückung des Mikrofons
       help: Entfernt die eigene Wiedergabe des Geräts aus dem Mikrofon, während es spielt
     denoise:
       _: Rauschunterdrückung
@@ -1962,73 +2195,74 @@ microphone:
       _: Mikrofonverstärkung
       help: Hardware-Verstärkung des Mikrofons in dB
     leveling:
-      _: Mikrofon-Pegelregelung
+      _: Mikrofonpegelung
       help: Passt den Mikrofonpegel automatisch an ein festes Sprachziel an, bis 27 dB
     mixing:
       _: Mikrofonmischung
       help: 'Wie die Mikrofone kombiniert werden: Mittelmikrofon, Delay-and-Sum oder der Beamformer des Herstellers'
     mute_led:
-      _: Helligkeit der Stummschaltungs-LED
+      _: Helligkeit der Stumm-LED
       help: 'Helligkeit der LED für Mikrofon stumm: Gedimmt oder Hell'
     mute_sound:
-      _: Stummschaltungston
+      _: Stummton
       help: Ton, wenn das Mikrofon stumm- oder wieder eingeschaltet wird
     sensitivity:
       _: Raumempfindlichkeit
       help: dB über dem Raumgeräusch, bevor die Zuhör-Animation reagiert, von 4 bis 20
 mirror:
-  app: Spiegeln
+  app: Spiegel
 mode:
   auto: Automatisch
   firmware: Tessera
   lovelace: HA
   manual: Manuell
   native: Nativ
-  rings: Ringe
+  rings: Rings
   tessera: Tessera
   tessera_native: Tessera (nativ)
 music:
-  add: Zur Warteschlange hinzufügen
+  add: Zur Warteschlange
   albums: Alben
   app: Musik
   artists: Künstler
   back: Zurück
   find: Lautsprecher suchen
-  group: Gruppe
+  group: Gruppieren
   here: Hierher verschieben
-  home: Startseite
+  home: Start
   integration: Aktualisiere die EchoLocal-Integration in Home Assistant
   kind:
     album: Album
     artist: Künstler
     audiobook: Hörbuch
-    playlist: Wiedergabeliste
+    playlist: Playlist
     podcast: Podcast
     radio: Radiosender
     track: Titel
   library: Mediathek
-  next: Als Nächstes wiedergeben
+  mine: Hier
+  next: Als Nächstes abspielen
   none: Keine Music-Assistant-Lautsprecher
   nothing: Hier ist nichts
-  now: Wiedergabe
-  play: Wiedergeben
-  playlists: Wiedergabelisten
-  queue: Warteschlange
-  quiet: Keine Wiedergabe
+  now: Läuft
+  play: Abspielen
+  playlists: Playlists
+  queue: Als Nächstes
+  quiet: Nichts läuft
   radio: Radio
-  recent: Zuletzt abgespielt
+  recent: Zuletzt gespielt
   search: Suchen
-  searching: Music Assistant wird durchsucht
+  searching: Music Assistant durchsuchen
   similar: Ähnlich
   speakers: Lautsprecher
-  starting: Wird gestartet …
+  starting: Wird gestartet…
   unavailable: Music Assistant ist nicht erreichbar
 network:
   address:
     _: IP-Adresse
     none: Keine
   group:
-    network: Netzwerk und Internet
+    network: Netzwerk & Internet
   lease:
     _: Lease-Erneuerung
     hours: '{{.N}} Std.'
@@ -2038,158 +2272,68 @@ network:
   router: Router
   setting:
     home_key:
-      _: Home-Schlüssel
+      _: Hausschlüssel
       help: Gemeinsamer Schlüssel, den Geräte in der Nähe ebenfalls haben müssen, um als dieses Zuhause zu gelten
     verify:
-      _: Zertifikate überprüfen
+      _: Zertifikate prüfen
       help: Prüft TLS-Zertifikate bei Downloads und Webanfragen des Geräts
     via_home:
       _: Über Home Assistant herunterladen
       help: Downloads von GitHub und dem Release-Dateihost laufen über Home Assistant
-  ssid: WLAN-Netzwerk
-  title: Netzwerk und Internet
+  ssid: WLAN
+  title: Netzwerk & Internet
   via_home:
     hint: Updates werden von Home Assistant abgerufen
 night:
-  clock: Auf eine Uhr dimmen
-  dim: Dimmen
+  clock: Abdunkeln mit Uhr
+  dim: Abdunkeln
   none: Nichts
-  "off": Bildschirm ausschalten
+  'off': Bildschirm ausschalten
 onboard:
-  add: Code scannen und anschließend hinzufügen
-  hint: Scanne den Code und gib dann diese Adresse ein.
-  or: Oder diese Adresse eingeben
-  title: Zu Home Assistant hinzufügen
-openclaw:
-  action:
-    cancel: Abbrechen
-    connect: Verbinden / prüfen
-    delete: Zugangsdaten löschen
-    disconnect: Trennen
-    forget: Vergessen
-    pair_again: Neu pairen
-    save: Speichern
-  boot:
-    authentication: Zugangsdaten abgewiesen
-    connected: Verbunden
-    connecting: Verbindung wird aufgebaut
-    disabled: Deaktiviert
-    identity: Geräteidentität ungültig
-    not_configured: Nicht eingerichtet
-    offline: Offline; Verbindung läuft im Hintergrund
-    pairing: Freigabe im Gateway erforderlich
-    protocol: Protokoll nicht kompatibel
-    settings: Einstellungen prüfen
-    storage: Zugangsdaten nicht lesbar
-    tls: TLS-Prüfung fehlgeschlagen
-  connection: Verbindung
-  diagnostics:
-    clear: Diagnose löschen
-    direction:
-      in: Empfangen
-      local: Lokal
-      out: Gesendet
-      unknown: Ereignis
-    hint: Begrenzte technische Ereignisse ohne Inhalte oder Zugangsdaten.
-    label: Diagnose
-    received: Ereignis empfangen
-    title: OpenClaw Diagnose
-    unknown: Unbekanntes Ergebnis
-  endpoint:
-    hint: Gespeicherte WSS-Adresse; hier direkt editierbar.
-    label: Gateway-Adresse
-  error:
-    approval_required: Das Gerät im Gateway freigeben, danach hier erneut prüfen.
-    authentication: Zugangsdaten wurden abgewiesen. Token und Gerätefreigabe prüfen.
-    credentials_missing: Bitte zuerst den Gateway-Token verdeckt eingeben und speichern.
-    dns: Der Gateway-Name konnte nicht aufgelöst werden.
-    identity: Die lokale Geräteidentität ist ungültig.
-    invalid_endpoint: Bitte eine gültige wss://-Adresse ohne Zugangsdaten, Query oder Fragment eingeben.
-    network: Netzwerkverbindung unterbrochen oder Gateway nicht erreichbar.
-    protocol: Das Gateway-Protokoll ist nicht kompatibel.
-    settings: Bitte Verbindungseinstellungen und Zugangsdaten prüfen.
-    storage: Lokale Zugangsdaten konnten nicht gelesen oder gespeichert werden.
-    timeout: Die Verbindung hat das Zeitlimit überschritten.
-    tls: TLS-Zertifikat oder Servername konnte nicht bestätigt werden.
-    unavailable: Gateway vorübergehend nicht verfügbar.
-  event:
-    application_event: Anwendungsereignis
-    backoff: Wartezeit vor Wiederverbinden
-    challenge: Verbindungs-Challenge
-    close: Socket geschlossen
-    connect: Verbindung
-    credentials: Zugangsdaten speichern
-    disconnect: Trennen
-    forget: Lokale Zugangsdaten gelöscht
-    hello: Gateway-Handshake
-    pair_again: Neu pairen
-    settings_saved: Einstellungen gespeichert
-    shutdown: Gateway wird beendet
-    stop: Verbindung beendet
-    transport: Transport
-    upgrade: WebSocket-Upgrade
-  forget:
-    hint: Die Gateway-Freigabe bleibt bestehen und muss dort separat widerrufen werden.
-    label: Nur lokal löschen
-    title: OpenClaw lokal vergessen?
-  notice:
-    saved: Gespeichert.
-  pairing:
-    hint: Adresse und Token speichern, verbinden und das Gerät im Gateway freigeben. Danach erneut verbinden.
-    title: Geräte-Pairing
-  state:
-    connected: Verbunden
-    connecting: Verbindung wird aufgebaut
-    disconnected: Getrennt
-    error: Verbindung fehlgeschlagen
-    pairing: Gateway-Freigabe erforderlich
-    reconnecting: Wiederverbinden
-  title: OpenClaw
-  token:
-    hint: Gespeicherter Zugangstoken bzw. Gerätetoken; verdeckt und editierbar.
-    label: Gateway-Token
+  add: Code scannen, dann hinzufügen
+  hint: Code scannen, dann diese Adresse eingeben.
+  or: oder diese Adresse eingeben
+  title: Füge mich zu Home Assistant hinzu
 peer:
   cap:
     audio: Anrufe
     broadcast: Durchsagen
-    sync: Einstellungen synchronisieren
+    live: Live-Durchsagen
+    sync: Einstellungssync
     video: Videoanrufe
   checking: Wird geprüft
   foreign: Nicht in diesem Zuhause
   home: In diesem Zuhause
-  open: Kein Zuhause-Schlüssel
+  open: Kein Hausschlüssel
 photofit:
-  auto: Automatisch
-  bars: Einpassen, mit einfarbigen Rändern
-  contain: Einpassen, Ränder weichzeichnen
-  cover: Ausfüllen
-  framed: Mit Rahmen
+  auto: Auto
+  bars: Einpassen, schlichte Ränder
+  contain: Einpassen, unscharfe Ränder
+  cover: Füllen
+  framed: Gerahmt
   kenburns: Langsamer Schwenk
 photos:
   app: Fotos
   entity:
     app:
-      every: Intervall für das nächste Foto in der Foto-App
-      fit: Bildanpassung der Foto-App
+      details: Fotos-App Fotodetails
+      every: Fotos-App nächstes Foto alle
+      fit: Fotos-App Anpassung
+      transition: Fotos-App Übergang
       source: Photos app sources
-      transition: Übergang der Foto-App
-    feed:
-      enabled: JSON Feed enabled
-      refresh: JSON Feed refresh
-      url: JSON Feed URL
     google:
       album1:
-        _: Link zu Google-Fotos-Album 1
-        weight: Freigabe von Google-Fotos-Album 1
+        _: Google-Fotos-Album 1 Link
+        weight: Google-Fotos-Album 1 Anteil
       album2:
-        _: Link zu Google-Fotos-Album 2
-        weight: Freigabe von Google-Fotos-Album 2
+        _: Google-Fotos-Album 2 Link
+        weight: Google-Fotos-Album 2 Anteil
       album3:
-        _: Link zu Google-Fotos-Album 3
-        weight: Freigabe von Google-Fotos-Album 3
+        _: Google-Fotos-Album 3 Link
+        weight: Google-Fotos-Album 3 Anteil
       album4:
-        _: Link zu Google-Fotos-Album 4
-        weight: Freigabe von Google-Fotos-Album 4
+        _: Google-Fotos-Album 4 Link
+        weight: Google-Fotos-Album 4 Anteil
       enabled: Google Fotos
     immich:
       albums: Immich-Alben
@@ -2200,82 +2344,80 @@ photos:
       people: Immich-Personen
       quality: Immich-Qualität
       server: Immich-Server
+      skip_albums: Ausgelassene Immich-Alben
       tags: Immich-Tags
+    status: Fotos {{.Source}} Status
+    feed:
+      enabled: JSON Feed enabled
+      refresh: JSON Feed refresh
+      url: JSON Feed URL
     saver:
       source: Screen saver sources
-    status: Status von Fotos {{.Source}}
     wallpaper:
       source: Wallpaper sources
-  feed:
-    no_player: Videowiedergabe nicht verfügbar
-    play: Video abspielen
   google: Google Fotos
   group:
-    feed: JSON Feed
     google: Google Fotos
     immich: Immich
     photos: Fotos
-  help:
-    feed:
-      refresh: Jeder Wechsel startet die Rangliste neu und erneuert Medienlinks. Nach jedem vollständigen Durchlauf automatisch.
+    feed: JSON Feed
   immich: Immich
   page: Fotos
   quality:
-    fullsize: Originalgröße
+    fullsize: Volle Größe
     preview: Vorschau
   setting:
     app:
+      details:
+        _: Fotos-App Fotodetails
+        help: Zeigt zu jedem Foto in der Fotos-App Beschreibung, Ort, Monat und Jahr, soweit bekannt
       every:
-        _: Nächstes Foto in der Foto-App nach
+        _: Fotos-App nächstes Foto alle
         help: Wie oft die Fotos-App zum nächsten Foto wechselt; Nie bleibt bei einem
       fit:
-        _: Bildanpassung der Foto-App
+        _: Fotos-App Anpassung
         help: Wie die Fotos-App jedes Foto an den Bildschirm anpasst
-      source: Quellen der Fotos-App
       transition:
-        _: Übergang der Foto-App
+        _: Fotos-App Übergang
         help: Animation der Fotos-App zwischen Fotos
-    feed:
-      enabled: JSON Feed aktivieren
-      refresh: Feed neu laden (umschalten)
-      url: Feed-URL
+      source: Quellen der Fotos-App
     google:
       album1:
-        _: Link zu Album 1
-        example: https://photos.app.goo.gl/…
+        _: Album 1 Link
         help: Link zu einem geteilten Google-Fotos-Album als Fotoquelle
         weight:
-          _: Freigabe von Album 1
+          _: Album 1 Anteil
           help: Wie oft dieses Album im Verhältnis zu den anderen gewählt wird, 0 bis 10; 0 überspringt es
+        example: https://photos.app.goo.gl/…
       album2:
-        _: Link zu Album 2
-        example: https://photos.app.goo.gl/…
+        _: Album 2 Link
         help: Link zu einem geteilten Google-Fotos-Album als Fotoquelle
         weight:
-          _: Freigabe von Album 2
+          _: Album 2 Anteil
           help: Wie oft dieses Album im Verhältnis zu den anderen gewählt wird, 0 bis 10; 0 überspringt es
+        example: https://photos.app.goo.gl/…
       album3:
-        _: Link zu Album 3
-        example: https://photos.app.goo.gl/…
+        _: Album 3 Link
         help: Link zu einem geteilten Google-Fotos-Album als Fotoquelle
         weight:
-          _: Freigabe von Album 3
+          _: Album 3 Anteil
           help: Wie oft dieses Album im Verhältnis zu den anderen gewählt wird, 0 bis 10; 0 überspringt es
+        example: https://photos.app.goo.gl/…
       album4:
-        _: Link zu Album 4
-        example: https://photos.app.goo.gl/…
+        _: Album 4 Link
         help: Link zu einem geteilten Google-Fotos-Album als Fotoquelle
         weight:
-          _: Freigabe von Album 4
+          _: Album 4 Anteil
           help: Wie oft dieses Album im Verhältnis zu den anderen gewählt wird, 0 bis 10; 0 überspringt es
+        example: https://photos.app.goo.gl/…
       enabled:
         _: Aktivieren
         help: Nutzt die geteilten Google-Fotos-Alben als Fotoquelle
     immich:
       albums:
         _: Alben
-        example: Family, Summer 2026
         help: Kommagetrennte Immich-Albumnamen als Quelle; leer bedeutet jedes Album
+        example: Family, Summer 2026
       enabled:
         _: Aktivieren
         help: Nutzt einen Immich-Server als Fotoquelle
@@ -2290,43 +2432,57 @@ photos:
         help: Zeigt Immichs Erinnerungen „An diesem Tag“ vor zufälligen Fotos
       people:
         _: Personen
-        example: Alex, Sam
         help: Kommagetrennte Immich-Personennamen als Quelle; leer bedeutet jede Person
+        example: Alex, Sam
       quality:
         _: Qualität
         help: Lädt Immichs Vorschaugröße oder das Bild in voller Größe
       server:
         _: Server
-        example: https://photos.example.com
         help: Adresse des Immich-Servers
+        example: https://photos.example.com
+      skip_albums:
+        _: Alben auslassen
+        help: Kommagetrennte Immich-Albumnamen, die ausgelassen werden, auch wenn ein Foto noch in einem anderen Album ist
+        example: Receipts, Screenshots
       tags:
         _: Tags
-        example: kitchen, favorites
         help: Kommagetrennte Immich-Tag-Namen als Quelle; leer bedeutet jedes Tag
+        example: kitchen, favorites
+    feed:
+      enabled: JSON Feed aktivieren
+      refresh: Feed neu laden (umschalten)
+      url: Feed-URL
     saver:
       source: Bildschirmschonerquellen
     wallpaper:
       source: Hintergrundquellen
-  source:
-    existing: Immich / Google Fotos
-    feed: JSON Feed
-    mixed: Bisherige + JSON Feed
   sources: Quellen
   status:
     _: Status
     empty: Keine passenden Fotos
+    key: Falscher API-Schlüssel
+    old: 'Immich {{.Version}}: erfordert 3.2 oder neuer'
+    permission: API-Schlüssel braucht {{.Name}}
+    unknown: Nichts namens {{.Name}}
+    unreachable: Server nicht erreichbar
     feed_invalid: Ungültiger JSON Feed 1.1. Format und URL prüfen.
     feed_partial: Links übersprungen oder Grenze erreicht. MIME-Typen prüfen, abgelaufene Links neu laden.
-    key: Falscher API-Schlüssel
-    old: 'Immich {{.Version}}: Version 3.2 oder neuer erforderlich'
-    permission: API-Schlüssel benötigt {{.Name}}
-    unknown: Kein Eintrag namens {{.Name}}
-    unreachable: Server nicht erreichbar
+  feed:
+    no_player: Videowiedergabe nicht verfügbar
+    play: Video abspielen
+  help:
+    feed:
+      refresh: Jeder Wechsel startet die Rangliste neu und erneuert Medienlinks. Nach jedem vollständigen Durchlauf automatisch.
+  source:
+    existing: Immich / Google Fotos
+    feed: JSON Feed
+    mixed: Bisherige + JSON Feed
 phototransition:
   cut: Keiner
   dissolve: Auflösen
   fade: Überblenden
-  slide: Wischen
+  slide: Schieben
   wipe: Wischen
   zoom: Zoom
 place:
@@ -2336,17 +2492,20 @@ place:
 player:
   ad: Werbung
   ad_clip: Werbung {{.Clip}} von {{.Clips}}
-  full: Vollbild-Player
+  cast_failed: Nicht gestartet
+  cast_none: Keine Geräte gefunden
+  cast: Streamen
+  cast_idle: Es wird nichts abgespielt
+  cast_to: Streamen auf
+  full: Voller Player
   live: LIVE
-  lyrics: Liedtext
+  lyrics: Songtext
   next: Als Nächstes
-  none: Keine Wiedergabe
+  none: Nichts
   now: Läuft gerade
 plex:
   app: Plex
   asking: Anmeldecode wird geholt…
-  cantplay: Das kann hier nicht abgespielt werden
-  categories: Kategorien
   connecting: Verbindung zu Plex…
   empty: Hier ist noch nichts
   episode: S{{.S}} E{{.E}}
@@ -2355,37 +2514,41 @@ plex:
   home: Start
   hours: '{{.N}} Std.'
   hours_minutes: '{{.H}} Std. {{.M}} Min.'
+  categories: Kategorien
   library: Mediathek
   mark_unwatched: Als ungesehen markieren
   mark_watched: Als gesehen markieren
   minutes: '{{.N}} Min.'
   nothing: Nichts gefunden
+  recommended: Empfohlen
+  see_all: Alle anzeigen
+  shuffle: Zufällig
+  sort: 'Sortieren: {{.Name}}'
+  subtitles: 'Untertitel: {{.Name}}'
+  titles: '{{.N}} Titel'
+  unwatched_only: Ungesehen
   pin:
     _: PIN für {{.Name}} eingeben
     wrong: Falsche PIN, bitte erneut
   play: Abspielen
   profile:
     switch: Profil wechseln
-  recommended: Empfohlen
   refused: Plex hat dieses Gerät abgemeldet
   resume: Fortsetzen ab {{.Time}}
   search:
     _: Suche
     hint: Filme, Serien und Musik suchen
-  see_all: Alle anzeigen
-  shuffle: Zufällig
   signin:
     _: Anmelden
     again: Neuen Code holen
-    enter: und gib ein
     expired: Der Code ist abgelaufen
     failed: Plex ist zum Anmelden nicht erreichbar
+    enter: und gib ein
     go: Gehe auf deinem Telefon oder Computer zu
     hint: Melde dich mit deinem Plex-Konto an, um deine Mediatheken hier anzusehen
     title: Bei Plex anmelden
     waiting: Warte auf Bestätigung…
   signout: Abmelden
-  sort: 'Sortieren: {{.Name}}'
   status:
     _: Status
     choosing: Profil wird gewählt
@@ -2395,12 +2558,10 @@ plex:
     signedout: Nicht angemeldet
     signing: Anmeldung…
     unreachable: Server nicht erreichbar
-  subtitles: 'Untertitel: {{.Name}}'
-  titles: '{{.N}} Titel'
   unreachable: Dein Plex-Server ist nicht erreichbar
   unwatched: '{{.N}} ungesehen'
-  unwatched_only: Ungesehen
   who: Wer schaut?
+  cantplay: Das kann hier nicht abgespielt werden
 position:
   bottom: Unten
   center: Mitte
@@ -2409,37 +2570,37 @@ position:
 poster:
   daily: Täglich
   entity:
-    every: Hintergrundbild wechseln
-    fit: Anpassung des Hintergrundbilds
-    "on": Hintergrundbild
-    transition: Übergang des Hintergrundbilds
-  every: Wechselintervall
+    every: Hintergrundbild wechselt
+    fit: Hintergrundbild Anpassung
+    'on': Hintergrundbild
+    transition: Hintergrundbild Übergang
+  every: Wechseln alle
   group:
     poster: Hintergrundbild
   hourly: Stündlich
   never: Nie
   setting:
     every:
-      _: Wechselintervall
+      _: Wechseln alle
       help: 'Wann das Hintergrundbild wechselt: bei Rückkehr nach 5 Minuten Abwesenheit, in einem festen Intervall oder nie'
     fit:
       _: Anpassung
       help: Wie das Hintergrundfoto an den Bildschirm angepasst wird
-    "on":
-      _: Hintergrundbild anzeigen
+    'on':
+      _: Hintergrundbild zeigen
       help: Zeigt ein Foto aus den Fotoquellen hinter dem Ruhebildschirm
     transition:
       _: Übergang
       help: Animation beim Wechsel des Hintergrundbilds
-  show: Hintergrundbild anzeigen
-  wake: Bei jeder Aktivierung
+  show: Hintergrundbild zeigen
+  wake: Bei jedem Aufwachen
 power:
   reboot:
     _: Gerät neu starten
-    what: Das Gerät ist in etwa einer Minute wieder bereit.
+    what: Nach etwa einer Minute ist alles wieder da.
   restart:
     _: App neu starten
-    what: Der Bildschirm wird für einige Sekunden dunkel.
+    what: Der Bildschirm wird für ein paar Sekunden dunkel.
   title: Neustart
 presence:
   group:
@@ -2448,36 +2609,39 @@ presence:
     range:
       _: Erkennungsreichweite
       help: Wie weit entfernt der Näherungssensor jemanden als anwesend zählt, 1 nah bis 5 weit
+    dock:
+      _: Dock bei Annäherung zeigen
+      help: Wer sich nähert, blendet das versteckte Dock ein, bis es sich wieder ausblendet
     wake:
-      _: Bei Bewegung aktivieren
+      _: Bei Bewegung aufwecken
       help: Jemand in der Nähe weckt den Bildschirm aus dem Ruhezustand und hält ihn wach
 radar:
   app: Radar
   credit:
-    nws: 'Bilddaten: NASA GIBS · Radar: NWS über Iowa Environmental Mesonet'
-    rainviewer: 'Bilddaten: NASA GIBS · Radar: RainViewer'
-  failed: Radar momentan nicht verfügbar
+    nws: 'Bilder: NASA GIBS · Radar: NWS über Iowa Environmental Mesonet'
+    rainviewer: 'Bilder: NASA GIBS · Radar: RainViewer'
+  failed: Radar ist gerade nicht verfügbar
   forecast: Vorhersage {{.Time}}
   miles: '{{.N}} mi'
   source:
-    auto: Automatisch
+    auto: Auto
     nws: NWS
     rainviewer: RainViewer
-  updating: Wird aktualisiert …
+  updating: Wird aktualisiert…
 radio:
   app: Radio
-  empty: Markiere einen Sender mit dem Stern, um ihn auf das Zifferblatt zu legen
-  idle: Sender auswählen
+  empty: Markiere einen Sender mit Stern, um ihn auf die Skala zu legen
+  idle: Wähle einen Sender
   local: Lokale Sender
-  more: '{{.N}} weitere ausgeblendet'
-  nothing: Hier sind keine Sender
-  playing: Wird abgespielt
+  more: '{{.N}} weitere nicht angezeigt'
+  nothing: Hier keine Sender
+  playing: Läuft
   popular: Beliebt
   stopped: Gestoppt
   unavailable: Radio Browser ist in Home Assistant nicht eingerichtet
 rail:
   media: Medien
-  sleep: Ruhezustand
+  sleep: Ruhe
 recipes:
   all: Alle
   app: Rezepte
@@ -2513,15 +2677,15 @@ recipes:
   steps: Schritte
   timer: Timer für {{.Time}} starten
 reply:
-  download: Startet später, dafür ohne Unterbrechungen
-  stream: Startet früher, kann aber unterbrochen werden
+  download: Startet später, ohne Lücken
+  stream: Startet früher, kann Lücken haben
   title: Antwortwiedergabe
 ring:
   group:
-    ring: Klingel
+    ring: Lichtring
   setting:
     effect:
-      _: Licht bei Aktivierung
+      _: Aktivierungslicht
       help: Lichtringeffekt, während dieser Assistent nach seinem Aktivierungswort zuhört
     incoming:
       _: Licht bei eingehendem Anruf
@@ -2533,13 +2697,13 @@ ring:
       _: Raumreaktion
       help: Lichtringeffekt, der dem im Raum gehörten Schallpegel folgt
     replying_effect:
-      _: Licht während der Antwort
+      _: Licht beim Antworten
       help: Lichtringeffekt, während dieser Assistent antwortet; Standard spielt das Aktivierungslicht rückwärts
     talking:
-      _: Licht während des Anrufs
+      _: Licht im Anruf
       help: Lichtringeffekt beim Anrufen oder während eines Anrufs
     thinking_effect:
-      _: Licht während des Nachdenkens
+      _: Licht beim Denken
       help: Lichtringeffekt, während dieser Assistent nachdenkt; Standard spielt das Aktivierungslicht rückwärts
     trouble:
       _: Fehlerlicht
@@ -2547,35 +2711,35 @@ ring:
 rings:
   areas: Bereiche
   depth: Tiefe
-  floors: Stockwerke
+  floors: Etagen
   group:
-    _: Gruppierung
+    _: Gruppieren nach
     room: Raum
     system: System
   home: Zuhause
   kind:
-    access: Zugriff
+    access: Zugang
     cameras: Kameras
     climate: Klima
-    covers: Abdeckungen
+    covers: Rollläden
     fans: Ventilatoren
-    lights: Leuchten
+    lights: Lichter
     locks: Schlösser
     media: Medien
     presence: Anwesenheit
     switches: Schalter
   kinds: Typen
   look:
-    _: Stil
+    _: Darstellung
     burst: Explosion
     icicle: Eiszapfen
     wheel: Rad
-  nofloor: Kein Stockwerk
+  nofloor: Keine Etage
   side:
     _: Details
     left: Links / oben
     right: Rechts / unten
-  summary: '{{.On}} · {{.N}} Gerät{{if ne .N 1}}e{{end}}'
+  summary: '{{.On}} an · {{.N}} Gerät{{if ne .N 1}}e{{end}}'
 rtsp:
   entity:
     audio: RTSP-Audio
@@ -2595,8 +2759,8 @@ rtsp:
       help: Passwort, das RTSP-Clients angeben müssen; leer erlaubt jeden
     username:
       _: Benutzername
-      example: viewer
       help: Benutzername, den RTSP-Clients mit dem Passwort angeben müssen
+      example: viewer
 screen:
   group:
     lock: Sperre
@@ -2605,40 +2769,33 @@ screen:
     alert:
       _: Hinweisstil
       help: 'Wie Bildschirmmeldungen erscheinen: Banner, Karte, Vollbild oder Toast'
-    video:
-      backlight:
-        _: Videohelligkeit
-        help: Gespeicherte Videohelligkeit, 0 bis 100 %; im Automatikmodus als Korrektur
-      auto:
-        _: Automatische Videohelligkeit
-        help: Umgebungslichtsensor bei der Videowiedergabe verwenden
     auto:
-      _: Automatische Helligkeit ohne Video
+      _: Automatische Helligkeit
       help: Stellt die Bildschirmhelligkeit über den Umgebungslichtsensor ein
     backlight:
-      _: Helligkeit ohne Video
+      _: Helligkeit
       help: Bildschirmhelligkeit, 0 bis 100 %; bei automatischer Helligkeit verschiebt sie den automatischen Pegel
     custom:
       accent:
-        _: Benutzerdefinierte Akzentfarbe
+        _: Akzent des eigenen Designs
         help: 'Akzentfarbe des eigenen Designs als #rrggbb; leer nutzt die des Standarddesigns'
       accent2:
-        _: Benutzerdefinierte zweite Akzentfarbe
+        _: Zweiter Akzent des eigenen Designs
         help: 'Zweite Akzentfarbe des eigenen Designs als #rrggbb; leer nutzt die des Standarddesigns'
       background:
-        _: Benutzerdefinierter Designhintergrund
+        _: Hintergrund des eigenen Designs
         help: 'Hintergrundfarbe des eigenen Designs als #rrggbb; leer nutzt die des Standarddesigns'
       muted:
-        _: Benutzerdefinierte Farbe für Sekundärtext
+        _: Nebentext des eigenen Designs
         help: 'Farbe für Nebentext des eigenen Designs als #rrggbb; leer nutzt die des Standarddesigns'
       surface:
-        _: Benutzerdefinierte Kartenfarbe
+        _: Karten des eigenen Designs
         help: 'Farbe für Karten und Bereiche des eigenen Designs als #rrggbb; leer nutzt die des Standarddesigns'
       text:
-        _: Benutzerdefinierte Textfarbe
+        _: Text des eigenen Designs
         help: 'Haupttextfarbe des eigenen Designs als #rrggbb; leer nutzt die des Standarddesigns'
     drawer:
-      _: Position des Docks
+      _: Dock-Position
       help: Bildschirmrand, an dem das App-Dock sitzt und von dem es hereingewischt wird
       hide:
         _: Dock ausblenden nach
@@ -2656,7 +2813,7 @@ screen:
       _: Einstellungssperre
       help: PIN mit 4 bis 8 Ziffern, die vor dem Öffnen der Einstellungen am Display abgefragt wird; leer heißt keine Sperre
     marks:
-      _: Datenschutzhinweise
+      _: Datenschutzanzeigen
       help: Zeigt Markierungen auf dem Bildschirm, während das Mikrofon stumm oder die Kamera blockiert ist
     size:
       _: Größe
@@ -2671,12 +2828,25 @@ screen:
       _: Timerstil
       help: 'Wie laufende Timer gezeichnet werden: Leiste, Banner, Skala, Vollbild, Zifferblatt oder Ecke'
     touches:
-      _: Berührungen anzeigen
+      _: Berührungen zeigen
       help: Zeichnet Punkte an berührten Stellen; Details fügt Fingeranzahl und letzte Geste hinzu
     volume:
       _: Position der Lautstärkeleiste
       help: Bildschirmseite, an der die Lautstärkeleiste erscheint
+    video:
+      backlight:
+        _: Videohelligkeit
+        help: Gespeicherte Videohelligkeit, 0 bis 100 %; im Automatikmodus als Korrektur
+      auto:
+        _: Automatische Videohelligkeit
+        help: Umgebungslichtsensor bei der Videowiedergabe verwenden
 settings:
+  connectivity: "Konnektivität"
+  tier:
+    applications: "Anwendungen"
+    general: "Allgemeine Einstellungen"
+    interface: "Oberfläche"
+    voice: "Sprache"
   about: Info
   assistants: Sprachassistenten
   camera: Kamera
@@ -2685,13 +2855,13 @@ settings:
   features: Verbundene Dienste
   language: Sprache
   media: Medien
-  network: Netzwerk und Internet
+  network: Netzwerk & Internet
   power: Neustart
   search:
     _: Einstellungen durchsuchen
-    empty: Tippe, um eine Einstellung zu suchen
+    empty: Tippe, um eine Einstellung zu finden
     none: Keine passenden Einstellungen
-  sync: Konfiguration synchronisieren
+  sync: Konfigurationssync
   system: System
   title: Einstellungen
   volume: Ton
@@ -2713,7 +2883,7 @@ sound:
     main: Alle Töne stumm
     media: Medien stumm
     voice: Assistent stumm
-  voice: Lautstärke des Sprachassistenten
+  voice: Assistentenlautstärke
 source:
   both: Mikrofon und Lautsprecher
   mic: Mikrofon
@@ -2723,10 +2893,10 @@ speaker:
     speaker: Lautsprecher
   setting:
     eq:
-      _: Lautsprecher-Equalizer
+      _: Lautsprecher-EQ
       help: Leitet die Wiedergabe durch die Lautsprecher-Abstimmfilter des Herstellers für dieses Board
     headphone_output:
-      _: Kopfhöreranschluss
+      _: Kopfhörerbuchse
       help: Auto spielt über die Kopfhörerbuchse, wenn etwas eingesteckt ist; An oder Aus erzwingt es
     resampling:
       _: Sprach-Resampling
@@ -2740,9 +2910,78 @@ speaker:
 stream:
   alerts: Hinweise
   feedback: Rückmeldung
-  main: Hauptaudio
+  main: Haupt
   media: Medien
   voice: Sprache
+stremio:
+  genre:
+    all: 'Alle Genres'
+  remaining: 'Noch {{.Left}}'
+  short: 'S{{.S}} E{{.E}}'
+  watching: 'Weiterschauen'
+  account:
+    _: 'Stremio-Konto'
+    again: 'Neuen Code holen'
+    asking: 'Anmeldecode wird geholt…'
+    ended: 'Die Anmeldung ist abgelaufen; melde dich neu an'
+    enter: 'und gib ein'
+    expired: 'Der Code ist abgelaufen'
+    failed: 'Stremio für die Anmeldung nicht erreichbar'
+    follows: 'Die Addon-Liste folgt deinem Stremio-Konto; füge Addons in Stremio hinzu und tippe auf Addons abgleichen'
+    go: 'Öffne auf einem Handy oder Computer'
+    hint: 'Die Addon-Liste mit einem kurzen Code aus deinem Stremio-Konto holen'
+    keep: 'Die Addon-Liste bleibt, wie sie ist'
+    signin: 'Bei Stremio anmelden'
+    signout: 'Von Stremio abmelden'
+    sync: 'Addons abgleichen'
+    synced: '{{.N}} Addons, um {{.At}}'
+    syncfailed: 'Abgleich fehlgeschlagen'
+    syncing: 'Wird abgeglichen…'
+    title: 'Bei Stremio anmelden'
+    waiting: 'Warte auf Bestätigung…'
+  addons: Add-ons
+  app: Stremio
+  broken: '{{.N}} Add-ons konnten nicht gelesen werden'
+  empty: Deine Add-ons haben hier nichts zu zeigen
+  episode: 'Folge {{.N}}'
+  failed: '{{.N}} Add-ons haben nicht geantwortet'
+  finding: Frage deine Add-ons nach Streams…
+  fromstart: 'Von vorn'
+  group:
+    stremio: Stremio
+  kind:
+    channel: Kanäle
+    movie: Filme
+    series: Serien
+    tv: TV
+  loading: Lese deine Add-ons…
+  noaddons: Füge in den Einstellungen ein Stremio-Add-on hinzu
+  noepisodes: Keine Folgen aufgeführt
+  norows: Deine Add-ons haben keine Kataloge; füge Cinemeta für Filme und Serien hinzu
+  nostreamaddon: Keines deiner Add-ons liefert dafür Streams; füge in den Einstellungen ein Stream-Add-on hinzu
+  nostreams: Keine Streams gefunden
+  nothing: Nichts gefunden
+  unplayable: Keine abspielbaren Streams
+  play: Abspielen
+  resume: 'Weiter ab {{.At}}'
+  row: '{{.Name}} · {{.Kind}}'
+  search: Filme und Serien suchen
+  season: 'Staffel {{.N}}'
+  setting:
+    addons:
+      _: Add-ons
+      help: Manifest-Adressen deiner Stremio-Add-ons, eine pro Zeile, in der Reihenfolge, in der sie gefragt werden; Cinemeta liefert Kataloge, ein Stream-Add-on etwas zum Abspielen
+  specials: Specials
+  starting: startet…
+  status:
+    _: Status
+    loading: Lese Add-ons…
+    noaddons: Keine Add-ons eingerichtet
+    ready: Bereit
+    unreachable: Add-ons nicht erreichbar
+  streams: Streams
+  unreachable: Deine Add-ons sind nicht erreichbar
+  watched: 'Gesehen bis {{.At}}'
 style:
   eink: E-Ink
   glass: Glas
@@ -2750,35 +2989,54 @@ style:
   material: Material You
   metro: Metro
   neon: Neon
-  skeuo: Skeuomorph
+  skeuo: Skeuo
   standard: Standard
   terminal: Terminal
   title: Stil
+subtitles:
+  closed: Untertitel (CC)
+  none: Keine Untertitel
+  off: Aus
+  reading: Untertitel werden geladen…
+  title: Untertitel
 sync:
   busy: '{{.Peer}} ist beschäftigt'
-  cancelled: Synchronisierung abgebrochen
+  cancelled: Sync abgebrochen
   empty: Keine anderen Geräte zum Synchronisieren
-  enter: Gib den auf {{.Peer}} angezeigten Code ein
+  enter: Gib den Code ein, der auf {{.Peer}} angezeigt wird
   expired: Der Code ist abgelaufen
-  failed: Synchronisierung fehlgeschlagen
-  matched: '{{.Peer}} ist bereits zugeordnet'
+  failed: Sync fehlgeschlagen
+  matched: Bereits mit {{.Peer}} abgeglichen
   received: '{{.N}} Einstellungen von {{.Peer}} übernommen'
-  receiving: Einstellungen werden empfangen …
-  sending: Einstellungen werden gesendet …
+  receiving: Einstellungen werden empfangen…
+  sending: Einstellungen werden gesendet…
   sent: Einstellungen an {{.Peer}} gesendet
   show: Gib diesen Code auf {{.Peer}} ein
-  title: Konfiguration synchronisieren
+  title: Konfigurationssync
   tries: Zu viele falsche Codes
   wrong: Falscher Code, noch {{.N}} Versuche
 system:
   adb:
     _: ADB über Netzwerk
-    hint: Nicht authentifizierte Root-Shell auf Port 5555
+    hint: Root-Shell ohne Anmeldung auf 5555
   certificates:
-    _: Zertifikate überprüfen
+    _: Zertifikate prüfen
     hint: TLS-Zertifikatsprüfung
   title: System
 tessera:
+  bottom:
+    dock: Seitenleiste
+    home: Startseite
+    'off': Nichts
+  starting: Tessera wird gestartet
+  turn:
+    cover: Überdecken
+    deck: Stapel
+    fade: Überblenden
+    none: Keiner
+    reveal: Aufdecken
+    slide: Schieben
+    zoom: Zoom
   again: Zum Entsperren erneut tippen
   ago: Vor {{.T}}
   alarm:
@@ -2879,10 +3137,6 @@ tessera:
     window:
       "off": Geschlossen
       "on": Offen
-  bottom:
-    dock: Seitenleiste
-    home: Startseite
-    "off": Nichts
   card:
     empty: Keine Verlaufsdaten für diesen Zeitraum
     high: Höchstwert {{.V}} um {{.T}}
@@ -2946,14 +3200,6 @@ tessera:
     name: Sonne
     rise: Sonnenaufgang {{.T}}
     set: Sonnenuntergang {{.T}}
-  turn:
-    cover: Überdecken
-    deck: Stapel
-    fade: Überblenden
-    none: Keiner
-    reveal: Einblenden
-    slide: Gleiten
-    zoom: Zoom
   updating: Wird aktualisiert …
   vacuum:
     battery: Batterie {{.N}}%
@@ -2987,14 +3233,14 @@ tessera:
     windy-variant: Windig und bewölkt
 theme:
   custom:
-    _: Benutzerdefiniert
+    _: Eigenes
     accent: Akzent
     accent2: Zweiter Akzent
     background: Hintergrund
-    muted: Sekundärtext
+    muted: Nebentext
     surface: Karten
     text: Text
-    title: Benutzerdefiniertes Design
+    title: Eigenes Design
   default: Standard
   title: Design
 thermostat:
@@ -3003,7 +3249,7 @@ thermostat:
     drying: Entfeuchtet
     fan: Lüfter
     heating: Heizt
-    idle: Inaktiv
+    idle: Ruhe
   app: Thermostat
   between: Hält zwischen
   choose:
@@ -3015,22 +3261,22 @@ thermostat:
   dial: Einstellung
   drying: Entfeuchtet
   entity:
-    look: Darstellung des Thermostats
-    tab: Dashboard-Ansicht des Thermostats
-  environment: Klimaregelung
+    look: Thermostat-Darstellung
+    tab: Thermostat-Tab im Dashboard
+  environment: Klimasteuerung
   fan: Lüfter
   fanmode:
-    auto: Automatisch
-    diffuse: Verteilt
-    focus: Gerichtet
+    auto: Auto
+    diffuse: Diffus
+    focus: Fokus
     high: Hoch
     low: Niedrig
     medium: Mittel
-    middle: Mittlere Stufe
-    "off": Aus
-    "on": Ein
+    middle: Mitte
+    'off': Aus
+    'on': An
   fanning: Lüfter läuft
-  full: Maximal {{.N}}; schalte zuerst eines aus
+  full: Bis zu {{.N}}; schalte zuerst eines aus
   group:
     thermostat: Thermostat
   heating: Heizt auf
@@ -3040,27 +3286,27 @@ thermostat:
   in: Innen
   inside: Innen
   lamp:
-    fan: Lüfterbetrieb
+    fan: Lüfter läuft
   look:
     bars: Balken
     brass: Messing
-    column: Spalte
-    dial: Zifferblatt
+    column: Säule
+    dial: Drehregler
     mission: Mission
     split: Geteilt
     terminal: Terminal
     wheel: Rad
   low: Niedrig
   mode:
-    auto: Automatisch
+    auto: Auto
     cool: Kühlen
     dry: Entfeuchten
-    fan_only: Nur Lüfter
+    fan_only: Lüfter
     heat: Heizen
-    heat_cool: Automatisch
-    "off": Aus
+    heat_cool: Auto
+    'off': Aus
   no-preset: Keine Voreinstellung
-  none: Keine Thermostate ausgewählt
+  none: Keine Thermostate gewählt
   out: Außen
   outside: Außen
   preset:
@@ -3071,10 +3317,10 @@ thermostat:
     eco: Eco
     home: Zuhause
     none: Keine
-    sleep: Schlafmodus
-  refused: Home Assistant hat die Aktion abgelehnt
-  set: Einstellen
-  setpoint: Solltemperatur
+    sleep: Schlafen
+  refused: Home Assistant hat das abgelehnt
+  set: Festlegen
+  setpoint: Sollwert
   setting:
     entities:
       _: Thermostate
@@ -3083,10 +3329,10 @@ thermostat:
       _: Darstellung
       help: Zeichenstil der Thermostat-App, etwa Drehregler, Säule oder Rad
     tab:
-      _: Dashboard-Ansicht
+      _: Dashboard-Tab
       help: Fügt dem Dashboard einen Thermostat-Tab hinzu, sobald ein Thermostat gewählt ist
   status: Status
-  target: Sollwert
+  target: Ziel
   temp: Temp.
   temperature: Temperatur
   waiting: Warte auf Home Assistant
@@ -3097,6 +3343,12 @@ timer:
   new: "Neuer Timer"
   pause: "Pausieren"
   preset: "{{.Minutes}} Min."
+  custom: "Eigene"
+  running: "Laufend"
+  hours: "Stunden"
+  minutes: "Minuten"
+  seconds: "Sekunden"
+  in_minutes: "(Minuten)"
   resume: "Fortsetzen"
   start: "Starten"
   failed: "Nicht gesendet"
@@ -3106,45 +3358,45 @@ timer:
 timerstyle:
   split: Geteilt
   banner: Banner
-  bar: Balken
+  bar: Leiste
   corner: Ecke
-  dial: Zifferblatt
-  face: Uhr
+  dial: Skala
+  face: Zifferblatt
   full: Vollbild
 todo:
   add: Eintrag hinzufügen
   app: Einkaufsliste
   clear: Erledigte löschen
-  empty: Die Liste ist leer
-  entity: Aufgabenlisten
+  empty: Nichts auf der Liste
+  entity: To-do-Listen
   group:
     todo: Einkaufsliste
   lists: '{{.Count}} Listen'
-  none: Keine Aufgabenlisten in Home Assistant
-  pick: Wähle unter Einstellungen → Haussteuerung → Einkaufsliste eine Liste aus
+  none: Keine To-do-Listen in Home Assistant
+  pick: Wähle eine Liste unter Einstellungen → Haussteuerung → Einkaufsliste
   setting:
     completed:
-      _: Erledigte Einträge anzeigen
+      _: Erledigte Einträge zeigen
       help: Listet abgehakte Einträge unter den offenen, mit einer Taste zum Löschen
     entities:
-      _: Aufgabenlisten
-      example: todo.shopping_list,todo.hardware
+      _: To-do-Listen
       help: Angezeigte Home-Assistant-To-do-Listen als kommagetrennte Liste
+      example: todo.shopping_list,todo.hardware
   title: Einkaufsliste
 tone:
-  alert: Hinweis
-  info: Information
+  alert: Alarm
+  info: Info
   success: Erfolg
   title: Aktivierungston
   warning: Warnung
 touches:
   details: Details
   dots: Punkte
-  "off": Aus
+  'off': Aus
 tv:
   app: TV
-  empty: Keine Sendungen
-  failed: Senderübersicht konnte nicht geladen werden
+  empty: Nichts im Programm
+  failed: Programmführer konnte nicht geladen werden
   find: Sender oder Sendung suchen
   group:
     tv: TV
@@ -3154,12 +3406,12 @@ tv:
   setting:
     default:
       _: Standardfernseher
-      example: media_player.yttv_living_room
       help: Fernseher, auf dem YouTube-TV-Sprachanfragen spielen, wenn kein Fernseher genannt wird
+      example: media_player.yttv_living_room
     favorites:
       _: Favoriten
       help: Mit Stern markierte YouTube-TV-Sender, die im Programmführer zuerst stehen
-  update: YouTube-TV-Integration aktualisieren
+  update: Aktualisiere die YouTube-TV-Integration
   watch: Auf {{.TV}} ansehen
   watch_here: Hier ansehen
   youtube: YouTube TV
@@ -3222,7 +3474,6 @@ twitch:
     rating: Bewertung
     played: Zuletzt gesehen
     runtime: Laufzeit
-  cantplay: Das kann hier nicht abgespielt werden
   empty: Hier ist noch nichts
   episode: S{{.S}} E{{.E}}
   fromstart: Von vorn abspielen
@@ -3243,20 +3494,22 @@ twitch:
   play: Abspielen
   resume: Fortsetzen ab {{.Time}}
   signout: Abmelden
+  cantplay: Das kann hier nicht abgespielt werden
 uisize:
   compact: Kompakt
   large: Groß
   medium: Mittel
   mini: Mini
-  xlarge: Extra groß
+  xlarge: Extragroß
 update:
   available: '{{.Version}} verfügbar'
   channel:
     _: Update-Kanal
+    custom: Eigene
     dev: Entwicklung
     stable: Stabil
   check: Nach Updates suchen
-  checking: Wird gesucht …
+  checking: Wird geprüft…
   current: Aktuell
   group:
     updates: Updates
@@ -3267,25 +3520,35 @@ update:
     channel:
       _: Update-Kanal
       help: Release-Kanal, aus dem Firmware-Updates kommen; eine Änderung sucht nach einem Update
+    source:
+      _: Eigene Update-Quelle
+      help: GitHub-Repository (Besitzer/Name), dessen neueste Version installiert wird, oder die Adresse einer manifest.json
   title: Softwareupdate
   unreachable: Update-Server nicht erreichbar
   versions:
-    _: Weitere Versionen
+    _: Andere Versionen
     confirm: '{{.Version}} installieren'
     installed: Installiert
-    none: Keine weiteren Versionen
-    what: '{{.Running}} wird durch {{.Version}} ersetzt; die App startet neu.'
+    none: Keine anderen Versionen
+    what: '{{.Running}} wird durch {{.Version}} ersetzt und die App startet neu.'
 upgrade:
-  engine: Cast-Engine
-  installing: Wird installiert …
+  engine: die Cast-Engine
+  installing: Wird installiert…
   line: Update auf {{.Version}} · {{.Status}}
-  percent: '{{.N}}%'
+  percent: '{{.N}} %'
   preparing: '{{.Name}} wird vorbereitet · {{.Status}}'
+usb:
+  group:
+    usb: USB
+  setting:
+    power:
+      _: USB-Strom
+      help: Lädt Geräte über den USB-Anschluss. Aus, solange ein Computer verbunden ist
 visual:
-  aurora: Aurora
-  classic-vu: Klassischer VU-Meter
+  aurora: Polarlicht
+  classic-vu: Klassisches VU
   cymatics: Kymatik
-  digital-vu: Digitaler VU-Meter
+  digital-vu: Digitales VU
   fire: Feuer
   fireflies: Glühwürmchen
   fireworks: Feuerwerk
@@ -3295,7 +3558,7 @@ visual:
   hal-9000: HAL 9000
   halo: Halo
   ink-in-water: Tinte im Wasser
-  koi-pond: Koi-Teich
+  koi-pond: Koiteich
   lava-lamp: Lavalampe
   lcars: LCARS
   lens-flares: Linsenreflexe
@@ -3303,7 +3566,7 @@ visual:
   matrix: Matrix
   mercury: Quecksilber
   mother: Mother
-  neon-sign: Neonschild
+  neon-sign: Leuchtreklame
   orb: Kugel
   paint-splash: Farbspritzer
   phosphor: Phosphor
@@ -3316,20 +3579,20 @@ visual:
   ribbons: Bänder
   setting:
     fps:
-      _: Bildratenbegrenzung für Visualisierungen
+      _: Bildratenlimit für Visualisierungen
       help: 'Höchste Bildrate, mit der Visualisierungen zeichnen: 10, 15, 20, 30, 45 oder 60'
     kind:
       _: Visualisierung
       help: Animation, die der Visualizer als Reaktion auf Ton zeichnet
     label:
       _: Beschriftung der Visualisierung
-      example: Kitchen
       help: Text bis 32 Zeichen, angezeigt von Visualisierungen mit Beschriftung
+      example: Kitchen
     lift:
-      _: Visualisierungspegel
+      _: Visualizer-Anhebung
       help: Verstärkung von 0 bis 40 dB für den Mikrofonton, auf den Visualisierungen reagieren
     seed:
-      _: Startwert der Visualisierung
+      _: Visualisierungs-Seed
       help: Legt das Zufallsmuster der Visualisierungen fest, bis 1024; 0 ist jedes Mal zufällig
   synthwave: Synthwave
   tesla: Tesla
@@ -3340,9 +3603,9 @@ voice:
     commands: Befehle
   hacs:
     _: EchoLocal-Integration
-    hint: Für Aktionen wird die EchoLocal-Integration in Home Assistant benötigt. Scanne den Code, um sie in HACS zu öffnen, und installiere oder aktualisiere sie anschließend.
+    hint: Aktionen brauchen die EchoLocal-Integration in Home Assistant. Scanne den Code, um sie in HACS zu öffnen, und installiere oder aktualisiere sie.
     missing: Nicht installiert
-    outdated: Update erforderlich
+    outdated: Update nötig
     unknown: Wird geprüft
   option:
     label:
@@ -3353,10 +3616,10 @@ voice:
         _: Wecker verwalten
         help: Lässt Sätze von Home Assistant Assist Wecker auf diesem Gerät stellen, auflisten, stoppen oder pausieren
       broadcast:
-        _: Nachricht durchsagen
+        _: Durchsage senden
         help: Lässt Sätze von Home Assistant Assist wie „durchsagen“ eine Nachricht ansagen
       call:
-        _: Gerät anrufen
+        _: Ein Gerät anrufen
         help: Lässt Sätze von Home Assistant Assist ein anderes Gerät im Netzwerk anrufen
       call_answer:
         _: Anruf annehmen
@@ -3364,6 +3627,12 @@ voice:
       call_hangup:
         _: Anruf beenden
         help: Lässt Sätze von Home Assistant Assist wie „auflegen“ einen Anruf beenden oder ablehnen
+      iptv:
+        _: IPTV schauen
+        help: Lässt Sätze von Home Assistant Assist einen IPTV-Sender einschalten
+      stremio:
+        _: 'Stremio-Titel öffnen'
+        help: 'Erlaubt Home Assistant Assist Sätze wie "öffne den Film Dune", um einen Film oder eine Serie in der Stremio-App zu öffnen'
       personal:
         _: Persönliche Anfragen
         help: Lässt Sätze von Home Assistant Assist wie „was steht in meinem Kalender“ oder „setze Milch auf meine Liste“ für die Person handeln, deren Stimme erkannt wurde
@@ -3371,7 +3640,7 @@ voice:
         _: Nach Rezept kochen
         help: Lässt Sätze von Home Assistant Assist Rezepte finden, das Kochen starten und auf diesem Gerät durch die Schritte gehen
       youtube_tv:
-        _: YouTube TV ansehen
+        _: YouTube TV schauen
         help: Lässt Sätze von Home Assistant Assist einen YouTube-TV-Sender einschalten
     actions:
       _: Alle Aktionen
@@ -3381,7 +3650,7 @@ voice:
         _: Kochmodus
         help: Bei offenem Kochmodus geht „next step“, „previous step“ oder „start timer“ (auf Englisch) durch das Rezept
       mirror:
-        _: Spiegeln
+        _: Spiegel
         help: „Spiegel“ öffnet die Spiegelansicht der Kamera
       radar:
         _: Radar
@@ -3395,34 +3664,34 @@ voice:
     language:
       _: Sprache der Sprachaktionen
       help: Sprache der Sätze, auf die dieses Gerät bei Sprachaktionen antwortet, und seiner gesprochenen Antworten
-  title: Sprachbefehle
+  title: Sprachauslöser
 voicematch:
-  accept: Annehmen
+  accept: Übernehmen
   add: Stimme hinzufügen
-  done: Stimmabgleich für {{.Name}} abgeschlossen
-  failed: Stimmabgleich konnte nicht eingerichtet werden
+  done: Voice Match ist für {{.Name}} bereit
+  failed: Voice Match konnte nicht eingerichtet werden
   finish: Fertig
   heard: Verstanden
-  listening: Hört zu …
+  listening: Hört zu…
   missed: Nicht verstanden. Noch einmal.
   phrase:
     calendar: was steht heute in meinem Kalender
-    door: schließe die Haustür ab
+    door: schließ die Haustür ab
     lights: schalte das Licht ein
-    music: spiele Musik in der Küche
-    shopping: füge Milch zur Einkaufsliste hinzu
-    timer: stelle einen Timer auf zehn Minuten
+    music: spiel Musik in der Küche
+    shopping: setz Milch auf die Einkaufsliste
+    timer: stell einen Timer auf zehn Minuten
     weather: wie wird das Wetter morgen
-  pick: Person auswählen
-  preparing: Wird vorbereitet …
-  redo: Erneut aufnehmen
+  pick: Person wählen
+  preparing: Wird vorbereitet…
+  redo: Neu aufnehmen
   remove: Entfernen
   say: Sag „{{.Wake}}“, dann
-  say_plain: Sag zuerst das Aktivierungswort, dann
-  similar: Diese Stimme klingt {{.Name}} sehr ähnlich
+  say_plain: Sag das Aktivierungswort, dann
+  similar: Diese Stimme klingt sehr ähnlich wie {{.Name}}
   someone: Jemand anderes
-  threshold: Erkennungsschwelle
-  title: Stimmabgleich
+  threshold: Übereinstimmungsschwelle
+  title: Voice Match
   unconfirmed: Das klang nicht nach derselben Stimme
 volume:
   chime: Benachrichtigungston
@@ -3435,8 +3704,9 @@ weather:
     dismiss: Schließen
     until: Bis {{.T}}
   alerts:
-    hint: Schwere Unwetterwarnungen für dein Zuhause vom US National Weather Service
+    hint: Unwetterwarnungen des US National Weather Service für dein Zuhause
   animate: Animieren
+  backing: Hintergrund
   cond:
     clear-night: Klar
     cloudy: Bewölkt
@@ -3444,7 +3714,7 @@ weather:
     fog: Nebel
     hail: Hagel
     lightning: Gewitter
-    lightning-rainy: Gewitter mit Regen
+    lightning-rainy: Gewitter
     partlycloudy: Teilweise bewölkt
     pouring: Starkregen
     rainy: Regen
@@ -3452,8 +3722,8 @@ weather:
     snowy-rainy: Schneeregen
     sunny: Sonnig
     windy: Windig
-    windy-variant: Windig und bewölkt
-  dashboard: Auf dem Dashboard anzeigen
+    windy-variant: Windig
+  dashboard: Im Dashboard zeigen
   entity: Wetterentität
   feels: Gefühlt {{.T}}
   forecast:
@@ -3464,46 +3734,55 @@ weather:
     twice_daily: Zweimal täglich
   group:
     weather: Wetter
-  humidity: Luftfeuchtigkeit {{.N}}%
-  idle: Im Bildschirmschoner anzeigen
+  humidity: Luftfeuchtigkeit {{.N}} %
+  idle: Im Bildschirmschoner zeigen
+  level:
+    _: An der Uhr ausrichten
+    hint: Sitzt auf Höhe der Uhr statt am Bildschirmrand
   look:
     _: Darstellung
     card: Karte
     compact: Kompakt
-    detail: Details
+    detail: Detail
     icon: Symbol
     stack: Stapel
     words: Wörter
   none: Keine Wetterentitäten in Home Assistant
   setting:
     alerts:
-      _: Unwetterwarnungen
+      _: Wetterwarnungen
       help: Fragt Warnungen des National Weather Service ab und zeigt schwere anstelle des Wetters
     align:
-      _: Horizontale Position des Wetters auf dem Dashboard
+      _: Horizontale Position des Dashboard-Wetters
       help: 'Horizontale Platzierung des Dashboard-Wetters: links, mittig oder rechts'
     animate:
-      _: Wetter auf dem Dashboard animieren
+      _: Dashboard-Wetter animieren
       help: Animiert das Wettersymbol im Dashboard
+    backing:
+      _: Hintergrund des Dashboard-Wetters
+      help: Zeichnet nichts, einen weichen Schatten oder eine Karte hinter das Dashboard-Wetter
     dashboard:
-      _: Wetter auf dem Dashboard
+      _: Wetter im Dashboard
       help: Zeigt das aktuelle Wetter im Dashboard
     entity:
       _: Wetterentität
-      example: weather.home
       help: Home-Assistant-Wetterentität für das aktuelle Wetter; leer wählt die erste gefundene
+      example: weather.home
     forecast:
       _: Vorhersageentität
-      example: weather.home
       help: Wetterentität, aus der die Tagesvorhersage kommt; leer nutzt die Wetterentität
+      example: weather.home
     idle:
       _: Wetter im Bildschirmschoner
       help: Zeigt das aktuelle Wetter im Bildschirmschoner
+    level:
+      _: Dashboard-Wetter an der Uhr ausrichten
+      help: Setzt das Dashboard-Wetter auf die Höhe der Uhr, unabhängig von seiner vertikalen Position
     look:
       _: Darstellung des Dashboard-Wetters
       help: 'Layout des Dashboard-Wetters: kompakt, Stapel, Symbol, Wörter, Karte oder Detail'
     position:
-      _: Vertikale Position des Wetters auf dem Dashboard
+      _: Vertikale Position des Dashboard-Wetters
       help: 'Vertikale Platzierung des Dashboard-Wetters: oben, mittig oder unten'
     radar_range:
       _: Anfangsreichweite des Radars
@@ -3513,22 +3792,28 @@ weather:
       help: Quelle der Radarbilder; Auto nutzt NWS in den unteren 48 US-Staaten, sonst RainViewer
     saver:
       align:
-        _: Horizontale Position des Wetters im Bildschirmschoner
+        _: Horizontale Position des Bildschirmschoner-Wetters
         help: 'Horizontale Platzierung des Bildschirmschoner-Wetters: links, mittig oder rechts'
       animate:
-        _: Wetter im Bildschirmschoner animieren
+        _: Bildschirmschoner-Wetter animieren
         help: Animiert das Wettersymbol im Bildschirmschoner
+      backing:
+        _: Hintergrund des Bildschirmschoner-Wetters
+        help: Zeichnet nichts, einen weichen Schatten oder eine Karte hinter das Bildschirmschoner-Wetter
+      level:
+        _: Bildschirmschoner-Wetter an der Uhr ausrichten
+        help: Setzt das Bildschirmschoner-Wetter auf die Höhe der Uhr, unabhängig von seiner vertikalen Position
       look:
-        _: Darstellung des Wetters im Bildschirmschoner
+        _: Darstellung des Bildschirmschoner-Wetters
         help: 'Layout des Bildschirmschoner-Wetters: kompakt, Stapel, Symbol, Wörter, Karte oder Detail'
       position:
-        _: Vertikale Position des Wetters im Bildschirmschoner
+        _: Vertikale Position des Bildschirmschoner-Wetters
         help: 'Vertikale Platzierung des Bildschirmschoner-Wetters: oben, mittig oder unten'
       size:
-        _: Größe des Wetters im Bildschirmschoner
+        _: Größe des Bildschirmschoner-Wetters
         help: Größe des Bildschirmschoner-Wetters, Nano bis Groß
       themed:
-        _: Designfarben für das Wetter im Bildschirmschoner
+        _: Designfarben für das Bildschirmschoner-Wetter
         help: Zeichnet die Wettersymbole im Bildschirmschoner in Designfarben statt natürlichen Farben
     size:
       _: Größe des Dashboard-Wetters
@@ -3538,7 +3823,7 @@ weather:
       help: Zeichnet die Wettersymbole im Dashboard in Designfarben statt natürlichen Farben
   themed:
     _: Designfarben
-    hint: 'Aus verwendet natürliche Farben: gelbe Sonne, graue Wolken, blauer Regen'
+    hint: 'Aus nutzt natürliche Farben: gelbe Sonne, graue Wolken, blauer Regen'
   title: Wetter
   uv: UV {{.N}}
   wind: Wind {{.N}} {{.Unit}}
@@ -3548,11 +3833,11 @@ webaccess:
   webdav_address: WebDAV-Adresse
   webdav_login: 'Benutzer: owner · EchoLocal-Adminpasswort'
 wifi:
-  busy: Verbindung mit einem anderen Netzwerk wird bereits hergestellt
+  busy: Verbindet bereits mit einem anderen Netzwerk
   failed: Verbindung mit {{.Network}} fehlgeschlagen
   join: Verbinden
-  joined: Mit {{.Network}} verbunden
-  joining: Verbindung mit {{.Network}} wird hergestellt …
+  joined: Verbunden mit {{.Network}}
+  joining: Verbindet mit {{.Network}}…
   left: Noch {{.N}} s
   none: Keine Netzwerke gefunden
   password: Passwort
@@ -3560,12 +3845,12 @@ wifi:
   scan:
     _: Erneut suchen
     failed: Suche fehlgeschlagen
-  scanning: Suche läuft …
+  scanning: Suche läuft…
   short: Mindestens {{.N}} Zeichen verwenden
   timeout: Keine Verbindung innerhalb von {{.Minutes}} Minuten
   title: WLAN
   unreachable: Erneut versuchen
-  unsupported: '{{.Security}} wird nicht unterstützt'
+  unsupported: '{{.Security}}, nicht unterstützt'
 youtube:
   account: YouTube-Konto
   accounts: Konten
@@ -3577,10 +3862,10 @@ youtube:
   category:
     filler: Füllmaterial
     hook: Aufhänger
-    interaction: Hinweis zur Interaktion
-    intro: Vorspann
+    interaction: Interaktionserinnerung
+    intro: Intro
     music_offtopic: Abschnitt ohne Musik
-    outro: Abspann
+    outro: Outro
     preview: Vorschau
     selfpromo: Eigenwerbung
     sponsor: Sponsor
@@ -3611,10 +3896,190 @@ youtube:
   skip:
     _: Segmente überspringen
     none: Keine
-    some: '{{.N}} Kategorien'
+    some: '{{.N}} Arten'
   stay: Anonym bleiben
   subscriptions: Abos
   unwatched: Schau etwas an, um Start zu füllen
   waiting: Warte auf Bestätigung…
 zone:
   title: Zeitzone
+clawtalk:
+  agent: Agent
+  agent_number: Agent {{.N}}
+  caption_assistant: Assistenz
+  caption_empty: Noch keine Sprache erkannt
+  caption_hint: Neueste zuerst · erkannter Text, keine Tonaufnahme
+  caption_user: Du
+  configure_target: Wähle OpenClaw als Sprachziel in den Einstellungen dieses Assistenten.
+  context: Gesprächskontext
+  context_number: Gespräch {{.N}}
+  default_tone: Standard
+  delete_all: Alle Verläufe löschen
+  delete_hint: Entfernt nur die Texte auf diesem Echo. Gespräche im Gateway bleiben erhalten. Ein gelöschter laufender Verlauf bleibt bis zur nächsten Aktivierung ausgeblendet.
+  delete_one: Diesen Verlauf löschen
+  device_context: Gespräch auf diesem Echo
+  end: Gespräch beenden
+  end_hint: Sage „Gespräch beenden“ oder nutze die Schaltfläche unten.
+  end_tone: Endton
+  gateway_default: Gateway-Standard
+  history: Gesprächsverlauf
+  history_local: Lokaler Anzeigeverlauf
+  loading: Wird geladen…
+  mic_live: 'Mikrofon: Audiodaten werden erfasst'
+  mic_off: 'Mikrofon: keine Aufnahme'
+  mic_wait: 'Mikrofon: wartet auf Audiodaten'
+  model: Sprachmodell
+  model_hint: Gateway-Standard verwenden oder ein natives Live-Modell aus dem aktuellen Katalog wählen.
+  new_context: Neues Gespräch bei der nächsten Aktivierung
+  new_each: Bei jeder Aktivierung wird ein neuer Kontext angelegt.
+  resume: Gespräch fortsetzen
+  resume_hint: Den gewählten Kontext bei erneuter Aktivierung beibehalten. Ausgeschaltet beginnt jedes Mal ein neues Gespräch.
+  seconds: '{{.N}} Sekunden'
+  select_agent: Agenten auswählen
+  start_tone: Startton
+  state:
+    connecting: Verbindung wird hergestellt…
+    ended: Gespräch beendet
+    error: OpenClaw-Gespräch fehlgeschlagen. Keine Umleitung zu Home Assistant.
+    listening: Ich höre zu
+    muted: Mikrofon stumm — Gespräch beendet
+    speaking: Ich spreche
+    thinking: Ich denke nach…
+  target: Sprachziel
+  timeout: Inaktivitätszeit
+  tone_preview: Probehören
+  tone_preview_hint: Probehören speichert nichts und startet kein Gespräch. Nur außerhalb laufender Gespräche verfügbar; „Keiner“ bleibt stumm.
+  tone_use: Diesen Ton übernehmen
+  unavailable: OpenClaw ist nicht verfügbar. Verbindung und Talk-Berechtigung prüfen.
+date:
+  layout: Monday, 2. January
+  month:
+    april: April
+    august: August
+    december: Dezember
+    february: Februar
+    january: Januar
+    july: Juli
+    june: Juni
+    march: März
+    may: Mai
+    november: November
+    october: Oktober
+    september: September
+  month_short:
+    april: Apr.
+    august: Aug.
+    december: Dez.
+    february: Feb.
+    january: Jan.
+    july: Juli
+    june: Juni
+    march: März
+    may: Mai
+    november: Nov.
+    october: Okt.
+    september: Sept.
+  weekday:
+    friday: Freitag
+    monday: Montag
+    saturday: Samstag
+    sunday: Sonntag
+    thursday: Donnerstag
+    tuesday: Dienstag
+    wednesday: Mittwoch
+  weekday_short:
+    friday: Fr.
+    monday: Mo.
+    saturday: Sa.
+    sunday: So.
+    thursday: Do.
+    tuesday: Di.
+    wednesday: Mi.
+openclaw:
+  action:
+    cancel: Abbrechen
+    connect: Verbinden / prüfen
+    delete: Zugangsdaten löschen
+    disconnect: Trennen
+    forget: Vergessen
+    pair_again: Neu pairen
+    save: Speichern
+  boot:
+    authentication: Zugangsdaten abgewiesen
+    connected: Verbunden
+    connecting: Verbindung wird aufgebaut
+    disabled: Deaktiviert
+    identity: Geräteidentität ungültig
+    not_configured: Nicht eingerichtet
+    offline: Offline; Verbindung läuft im Hintergrund
+    pairing: Freigabe im Gateway erforderlich
+    protocol: Protokoll nicht kompatibel
+    settings: Einstellungen prüfen
+    storage: Zugangsdaten nicht lesbar
+    tls: TLS-Prüfung fehlgeschlagen
+  connection: Verbindung
+  diagnostics:
+    clear: Diagnose löschen
+    direction:
+      in: Empfangen
+      local: Lokal
+      out: Gesendet
+      unknown: Ereignis
+    hint: Begrenzte technische Ereignisse ohne Inhalte oder Zugangsdaten.
+    label: Diagnose
+    received: Ereignis empfangen
+    title: OpenClaw Diagnose
+    unknown: Unbekanntes Ergebnis
+  endpoint:
+    hint: Gespeicherte WSS-Adresse; hier direkt editierbar.
+    label: Gateway-Adresse
+  error:
+    approval_required: Das Gerät im Gateway freigeben, danach hier erneut prüfen.
+    authentication: Zugangsdaten wurden abgewiesen. Token und Gerätefreigabe prüfen.
+    credentials_missing: Bitte zuerst den Gateway-Token verdeckt eingeben und speichern.
+    dns: Der Gateway-Name konnte nicht aufgelöst werden.
+    identity: Die lokale Geräteidentität ist ungültig.
+    invalid_endpoint: Bitte eine gültige wss://-Adresse ohne Zugangsdaten, Query oder Fragment eingeben.
+    network: Netzwerkverbindung unterbrochen oder Gateway nicht erreichbar.
+    protocol: Das Gateway-Protokoll ist nicht kompatibel.
+    settings: Bitte Verbindungseinstellungen und Zugangsdaten prüfen.
+    storage: Lokale Zugangsdaten konnten nicht gelesen oder gespeichert werden.
+    timeout: Die Verbindung hat das Zeitlimit überschritten.
+    tls: TLS-Zertifikat oder Servername konnte nicht bestätigt werden.
+    unavailable: Gateway vorübergehend nicht verfügbar.
+  event:
+    application_event: Anwendungsereignis
+    backoff: Wartezeit vor Wiederverbinden
+    challenge: Verbindungs-Challenge
+    close: Socket geschlossen
+    connect: Verbindung
+    credentials: Zugangsdaten speichern
+    disconnect: Trennen
+    forget: Lokale Zugangsdaten gelöscht
+    hello: Gateway-Handshake
+    pair_again: Neu pairen
+    settings_saved: Einstellungen gespeichert
+    shutdown: Gateway wird beendet
+    stop: Verbindung beendet
+    transport: Transport
+    upgrade: WebSocket-Upgrade
+  forget:
+    hint: Die Gateway-Freigabe bleibt bestehen und muss dort separat widerrufen werden.
+    label: Nur lokal löschen
+    title: OpenClaw lokal vergessen?
+  notice:
+    saved: Gespeichert.
+  pairing:
+    hint: Adresse und Token speichern, verbinden und das Gerät im Gateway freigeben. Danach erneut verbinden.
+    title: Geräte-Pairing
+  state:
+    connected: Verbunden
+    connecting: Verbindung wird aufgebaut
+    disconnected: Getrennt
+    error: Verbindung fehlgeschlagen
+    pairing: Gateway-Freigabe erforderlich
+    reconnecting: Wiederverbinden
+  title: OpenClaw
+  token:
+    hint: Gespeicherter Zugangstoken bzw. Gerätetoken; verdeckt und editierbar.
+    label: Gateway-Token

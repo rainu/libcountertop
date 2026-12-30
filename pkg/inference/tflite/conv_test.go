@@ -63,6 +63,85 @@ func TestConv2DOverManyChannelsMatchesADirectSum(t *testing.T) {
 	}
 }
 
+func TestConv2DOverEveryLayoutMatchesADirectSum(t *testing.T) {
+	r := rand.New(rand.NewPCG(5, 6))
+	fill := func(shape ...int) *Tensor {
+		v := make([]float32, count(shape))
+		for i := range v {
+			v[i] = float32(r.NormFloat64())
+		}
+		return tf(shape, v...)
+	}
+	at := func(x *Tensor, a, b, c, d int) float64 {
+		if b < 0 || b >= x.Shape[1] || c < 0 || c >= x.Shape[2] {
+			return 0
+		}
+		return float64(x.F32[((a*x.Shape[1]+b)*x.Shape[2]+c)*x.Shape[3]+d])
+	}
+	for _, c := range []struct {
+		name   string
+		x, w   [4]int
+		p      convParams
+		noBias bool
+	}{
+		{"mel", [4]int{1, 1, 1760, 1}, [4]int{7, 1, 512, 1}, convParams{strideW: 160, strideH: 1}, false},
+		{"across", [4]int{1, 3, 7, 24}, [4]int{24, 1, 3, 24}, convParams{samePad: true, strideW: 1, strideH: 1}, false},
+		{"down", [4]int{1, 5, 3, 24}, [4]int{26, 3, 1, 24}, convParams{strideW: 1, strideH: 1}, true},
+		{"one channel", [4]int{1, 6, 9, 1}, [4]int{5, 3, 3, 1}, convParams{samePad: true, strideW: 1, strideH: 1}, false},
+		{"batch", [4]int{3, 4, 5, 6}, [4]int{9, 3, 2, 6}, convParams{samePad: true, strideW: 2, strideH: 2}, false},
+		{"dilated", [4]int{2, 9, 8, 5}, [4]int{6, 3, 3, 5},
+			convParams{samePad: true, strideW: 1, strideH: 1, dilationW: 2, dilationH: 3}, false},
+		{"relu", [4]int{1, 4, 5, 8}, [4]int{8, 3, 3, 8},
+			convParams{samePad: true, strideW: 1, strideH: 1, act: ActRelu}, false},
+		{"strided point", [4]int{1, 5, 5, 8}, [4]int{4, 1, 1, 8}, convParams{strideW: 2, strideH: 2}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := c.p
+			p.dilationW, p.dilationH = max(p.dilationW, 1), max(p.dilationH, 1)
+			x, w := fill(c.x[:]...), fill(c.w[:]...)
+			in := []*Tensor{x, w}
+			if !c.noBias {
+				in = append(in, fill(c.w[0]))
+			}
+			y := out()
+			if err := kernels[OpConv2D](
+				&OpDesc{Op: OpConv2D, conv: p},
+				in,
+				[]*Tensor{y},
+			); err != nil {
+				t.Fatal(err)
+			}
+			oh := outputSize(c.x[1], c.w[1], p.strideH, p.dilationH, p.samePad)
+			ow := outputSize(c.x[2], c.w[2], p.strideW, p.dilationW, p.samePad)
+			shape(t, "conv", y.Shape, []int{c.x[0], oh, ow, c.w[0]})
+			padH, padW := 0, 0
+			if p.samePad {
+				padH = padFor(p.strideH, p.dilationH, c.x[1], c.w[1], oh)
+				padW = padFor(p.strideW, p.dilationW, c.x[2], c.w[2], ow)
+			}
+			for i, got := range y.F32 {
+				f, ox, oy, b := i%c.w[0], i/c.w[0]%ow, i/c.w[0]/ow%oh, i/c.w[0]/ow/oh
+				var want float64
+				if !c.noBias {
+					want = float64(in[2].F32[f])
+				}
+				for ky := range c.w[1] {
+					for kx := range c.w[2] {
+						iy, ix := oy*p.strideH-padH+ky*p.dilationH, ox*p.strideW-padW+kx*p.dilationW
+						for ch := range c.w[3] {
+							want += at(x, b, iy, ix, ch) * at(w, f, ky, kx, ch)
+						}
+					}
+				}
+				want = float64(activate(float32(want), p.act))
+				if math.Abs(float64(got)-want) > 1e-3 {
+					t.Fatalf("batch %d (%d,%d) filter %d: %v, want %v", b, oy, ox, f, got, want)
+				}
+			}
+		})
+	}
+}
+
 func TestBatchMatMulAdjointsMatchADirectSum(t *testing.T) {
 	const batches, m, n, k = 2, 5, 6, 7
 	r := rand.New(rand.NewPCG(5, 6))

@@ -21,6 +21,8 @@ type Call struct {
 	VideoRing   Chime        `json:"video_ring"`
 	Ringback    Chime        `json:"ringback"`
 	Broadcasts  bool         `json:"broadcasts"`
+	Kiosks      bool         `json:"kiosks"`
+	KioskKey    string       `json:"kiosk_key"`
 }
 
 type CallAudience string

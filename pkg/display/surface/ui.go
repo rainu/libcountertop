@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math"
 	"syscall"
+
+	"github.com/ygelfand/libcountertop/pkg/display/graphicbuffer"
 )
 
 const (
@@ -13,6 +15,8 @@ const (
 	opUITexture = 32
 	opUIFrame   = 33
 	opUIRead    = 34
+	opUIGraphic = 39
+	opUIDrop    = 40
 
 	uiQuadFloats = 36
 	uiRunWords   = 40
@@ -71,6 +75,34 @@ func (c *Client) UITexture(id, tex uint32, w, h, x, y, rw, rh int, pix []byte) e
 		uint32(rw),
 		uint32(rh),
 	)
+}
+
+func (c *Client) UIGraphic(id, tex uint32, g *graphicbuffer.Buffer) error {
+	return g.WithFds(func(fds []int) error {
+		words := []uint32{
+			id,
+			tex,
+			uint32(g.Width),
+			uint32(g.Height),
+			uint32(g.Stride),
+			uint32(g.Format),
+			uint32(g.Usage),
+			uint32(len(fds)),
+			uint32(len(g.Ints)),
+		}
+		for _, v := range g.Ints {
+			words = append(words, uint32(v))
+		}
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.drop(c.writeFds(opUIGraphic, fds, words...))
+	})
+}
+
+func (c *Client) UIDrop(id, tex uint32) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.send(opUIDrop, id, tex)
 }
 
 func (c *Client) UIFrame(
@@ -165,6 +197,12 @@ func (l UILayer) Program(slot int, vs, fs string) error { return l.C.UIProgram(l
 func (l UILayer) Texture(id uint32, w, h, x, y, rw, rh int, pix []byte) error {
 	return l.C.UITexture(l.ID, id, w, h, x, y, rw, rh, pix)
 }
+
+func (l UILayer) Graphic(id uint32, g *graphicbuffer.Buffer) error {
+	return l.C.UIGraphic(l.ID, id, g)
+}
+
+func (l UILayer) Drop(id uint32) error { return l.C.UIDrop(l.ID, id) }
 
 func (l UILayer) Frame(
 	rot int,

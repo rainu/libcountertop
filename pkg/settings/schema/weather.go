@@ -18,7 +18,17 @@ type WeatherLayout struct {
 	Look    WeatherLook `json:"look"`
 	Animate bool        `json:"animate"`
 	Themed  bool        `json:"themed"`
+	Backing Backing     `json:"backing,omitempty"`
+	Level   bool        `json:"level,omitempty"`
 	Placement
+}
+
+// Behind is what the weather is drawn on, for layouts saved before there was a choice too.
+func (l *WeatherLayout) Behind() *Backing {
+	if l.Backing == "" {
+		l.Backing = BackingNone
+	}
+	return &l.Backing
 }
 
 func (w Weather) SaverLayout() WeatherLayout {

@@ -1,6 +1,7 @@
 package mix
 
 import (
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -25,30 +26,51 @@ func TestBusClearsAndCountsOneStreamAlone(t *testing.T) {
 	}
 }
 
-func TestBusAtDoubleSpeedPlaysTwoQueuedFramesInEach(t *testing.T) {
-	var b Bus
-	b.Push(schema.StreamMedia, []int16{100, -100, 300, -300, 10, 20, 30, 40, 7, 7})
-	b.SetSpeed(schema.StreamMedia, 2, 2)
-
-	out := make([]int32, 4)
-	queued, _ := b.Next(0, out)
-
-	if want := []int32{200, -200, 20, 30}; !slices.Equal(out, want) {
-		t.Errorf("played %v, want each pair of stereo frames averaged %v", out, want)
+func TestBusCountsTheMediaPlayedAtEverySpeed(t *testing.T) {
+	const rate, channels, period = 48000, 2, 1024
+	sound := make([]int16, 3*rate*channels)
+	for f := range len(sound) / channels {
+		v := int16(8000 * math.Sin(2*math.Pi*220*float64(f)/rate))
+		sound[f*channels], sound[f*channels+1] = v, v
 	}
-	if queued != 4 {
-		t.Errorf("played %d samples, want 4", queued)
-	}
-	if got := b.StreamLen(schema.StreamMedia); got != 2 {
-		t.Errorf("%d samples left queued, want 2", got)
-	}
-
-	b.SetSpeed(schema.StreamMedia, 1, 2)
-	b.Push(schema.StreamMedia, []int16{1, 2})
-	out = make([]int32, 4)
-	b.Next(0, out)
-	if want := []int32{7, 7, 1, 2}; !slices.Equal(out, want) {
-		t.Errorf("back at normal speed played %v, want %v", out, want)
+	for _, speed := range []float64{0.5, 1.5, 2} {
+		var b Bus
+		b.Push(schema.StreamMedia, slices.Clone(sound))
+		out := make([]int32, period*channels)
+		at := uint64(0)
+		play := func(periods int, speed float64) {
+			t.Helper()
+			before := b.Pulled(schema.StreamMedia)
+			for range periods {
+				b.Next(at, out)
+				at += period
+			}
+			got := float64(b.Pulled(schema.StreamMedia)-before) / channels
+			if want := float64(periods*period) * speed; math.Abs(got-want) > rate/20 {
+				t.Errorf("at %vx %v frames of media went by, want %v", speed, got, want)
+			}
+			total := b.Pulled(schema.StreamMedia) + uint64(b.StreamLen(schema.StreamMedia))
+			if total != uint64(len(sound)) {
+				t.Errorf("at %vx %d samples are accounted for, want %d", speed, total, len(sound))
+			}
+		}
+		play(10, 1)
+		b.SetSpeed(schema.StreamMedia, speed, rate, channels)
+		play(20, speed)
+		b.Push(schema.StreamMedia, b.Take(schema.StreamMedia))
+		play(20, speed)
+		b.SetSpeed(schema.StreamMedia, 1, rate, channels)
+		play(10, 1)
+		if b.held(schema.StreamMedia).stretch != nil {
+			t.Error("normal speed still goes through the stretcher")
+		}
+		for range 200 {
+			b.Next(at, out)
+			at += period
+		}
+		if left := b.StreamLen(schema.StreamMedia); left != 0 {
+			t.Errorf("%d samples were never played", left)
+		}
 	}
 }
 

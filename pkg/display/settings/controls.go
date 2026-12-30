@@ -89,6 +89,21 @@ func (p *BasicPages) System() *shell.Page {
 			rows = append(rows, row)
 			acts = append(acts, nil)
 		}
+		if usb := p.options.USBPower; usb != nil {
+			on := usb.On()
+			rows = append(rows, menu.Row{
+				Glyph: gogui.IconPlug,
+				Label: say.T("usb.setting.power"),
+				Hint:  say.T("usb.setting.power.help"),
+				Kind:  menu.Toggle,
+				On:    on,
+			})
+			acts = append(acts, func(int) {
+				if err := usb.Set(!on); err != nil {
+					slog.Error("switching usb power failed", "err", err)
+				}
+			})
+		}
 		return rows, acts
 	}}
 }

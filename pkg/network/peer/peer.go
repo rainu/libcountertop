@@ -51,8 +51,12 @@ type Peer struct {
 	Arbitration int
 	Dial        int
 	Standing    Standing
-	Seen        time.Time
+	// Blocked is the message key of what keeps this peer from being called; empty when nothing does.
+	Blocked string
+	Seen    time.Time
 }
+
+func (p Peer) Callable() bool { return p.Standing.Trusted() && p.Blocked == "" }
 
 func (p Peer) Video() bool { return slices.Contains(p.Caps, "video") }
 

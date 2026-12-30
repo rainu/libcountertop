@@ -1,6 +1,7 @@
 package compositor
 
 import (
+	"encoding/binary"
 	"image"
 	"log/slog"
 	"math"
@@ -10,11 +11,12 @@ import (
 	"sync/atomic"
 	"syscall"
 
-	"github.com/ygelfand/libcountertop/pkg/display/compositor/internal/fractionalscale"
+	"github.com/ygelfand/libcountertop/pkg/display/compositor/internal/androidwlegl"
 	"github.com/ygelfand/libcountertop/pkg/display/compositor/internal/viewporter"
 	"github.com/ygelfand/libcountertop/pkg/display/compositor/internal/wayland"
 	"github.com/ygelfand/libcountertop/pkg/display/compositor/internal/wire"
 	"github.com/ygelfand/libcountertop/pkg/display/compositor/internal/xdg"
+	"github.com/ygelfand/libcountertop/pkg/display/graphicbuffer"
 )
 
 const (
@@ -25,8 +27,10 @@ const (
 	globalOutput
 	globalSeat
 	globalViewporter
-	globalFractionalScale
+	globalWlegl
 )
+
+const maxHandleFds = 8
 
 type client struct {
 	c      *Compositor
@@ -35,6 +39,7 @@ type client struct {
 
 	surfaces map[*wayland.Surface]*surface
 	buffers  map[*wayland.Buffer]*buffer
+	graphics map[*wayland.Buffer]*graphicbuffer.Buffer
 	pools    map[*pool]struct{}
 	windows  []*Window
 
@@ -43,13 +48,13 @@ type client struct {
 }
 
 type surface struct {
-	s        *wayland.Surface
-	pending  *wayland.Buffer
-	damage   []image.Rectangle
-	frames   []*wayland.Callback
-	source   image.Rectangle
-	fraction *fractionalscale.FractionalScaleV1
-	window   *Window
+	s       *wayland.Surface
+	pending *wayland.Buffer
+	shown   *wayland.Buffer
+	damage  []image.Rectangle
+	frames  []*wayland.Callback
+	source  image.Rectangle
+	window  *Window
 }
 
 type pool struct {
@@ -69,6 +74,7 @@ func newClient(c *Compositor, conn *wayland.Client) *client {
 		conn:     conn,
 		surfaces: map[*wayland.Surface]*surface{},
 		buffers:  map[*wayland.Buffer]*buffer{},
+		graphics: map[*wayland.Buffer]*graphicbuffer.Buffer{},
 		pools:    map[*pool]struct{}{},
 	}
 	conn.Display().Listener = (*display)(cl)
@@ -84,6 +90,10 @@ func (cl *client) close() {
 		p.release()
 	}
 	clear(cl.pools)
+	for _, g := range cl.graphics {
+		g.Close()
+	}
+	clear(cl.graphics)
 }
 
 func (cl *client) unref(p *pool) {
@@ -124,7 +134,7 @@ func (d *display) GetRegistry(r *wayland.Registry) {
 	r.Global(globalOutput, wayland.OutputInterface, 4)
 	r.Global(globalSeat, wayland.SeatInterface, 7)
 	r.Global(globalViewporter, viewporter.ViewporterInterface, 1)
-	r.Global(globalFractionalScale, fractionalscale.FractionalScaleManagerV1Interface, 1)
+	r.Global(globalWlegl, androidwlegl.WleglInterface, androidwlegl.WleglVersion)
 }
 
 type registry client
@@ -163,49 +173,9 @@ func (r *registry) Bind(name uint32, id wire.NewID) {
 	case globalViewporter:
 		v := viewporter.BindViewporter(cl.conn, id)
 		v.Listener = &viewporterRequests{cl: cl, v: v}
-	case globalFractionalScale:
-		m := fractionalscale.BindFractionalScaleManagerV1(cl.conn, id)
-		m.Listener = &scaleManager{cl: cl, m: m}
+	case globalWlegl:
+		androidwlegl.BindWlegl(cl.conn, id).Listener = (*wlegl)(cl)
 	}
-}
-
-type scaleManager struct {
-	cl *client
-	m  *fractionalscale.FractionalScaleManagerV1
-}
-
-func (s *scaleManager) Destroy() { s.cl.gone(s.m.ID()) }
-
-func (s *scaleManager) GetFractionalScale(
-	f *fractionalscale.FractionalScaleV1,
-	ws *wayland.Surface,
-) {
-	surf := s.cl.surfaces[ws]
-	f.Listener = &fractionalScale{cl: s.cl, f: f, s: surf}
-	if surf == nil {
-		return
-	}
-	s.cl.mu.Lock()
-	surf.fraction = f
-	s.cl.mu.Unlock()
-	if surf.window != nil {
-		surf.window.sendScale()
-	}
-}
-
-type fractionalScale struct {
-	cl *client
-	f  *fractionalscale.FractionalScaleV1
-	s  *surface
-}
-
-func (f *fractionalScale) Destroy() {
-	if f.s != nil {
-		f.cl.mu.Lock()
-		f.s.fraction = nil
-		f.cl.mu.Unlock()
-	}
-	f.cl.gone(f.f.ID())
 }
 
 type viewporterRequests struct {
@@ -278,6 +248,10 @@ type surfaceRequests struct {
 }
 
 func (r *surfaceRequests) Destroy() {
+	if r.s.shown != nil {
+		r.s.shown.Release()
+		r.s.shown = nil
+	}
 	delete(r.cl.surfaces, r.s.s)
 	r.cl.gone(r.s.s.ID())
 }
@@ -301,15 +275,12 @@ func (r *surfaceRequests) Offset(_, _ int32)                          {}
 func (r *surfaceRequests) Commit() {
 	if b := r.s.pending; b != nil {
 		r.cl.present(r.s, b)
-		b.Release()
+		r.cl.retire(r.s, b)
 		r.s.pending = nil
 	}
 	r.s.damage = r.s.damage[:0]
 	frames := slices.Clone(r.s.frames)
 	r.s.frames = r.s.frames[:0]
-	if w := r.s.window; w != nil && w.hold(frames) {
-		return
-	}
 	r.cl.answer(frames)
 }
 
@@ -321,9 +292,32 @@ func (cl *client) answer(frames []*wayland.Callback) {
 	}
 }
 
+func (cl *client) retire(s *surface, b *wayland.Buffer) {
+	if _, ok := cl.graphics[b]; !ok {
+		b.Release()
+		return
+	}
+	if s.shown != nil && s.shown != b {
+		s.shown.Release()
+	}
+	s.shown = b
+}
+
 func (cl *client) present(s *surface, b *wayland.Buffer) {
+	if s.window == nil {
+		return
+	}
+	if g, ok := cl.graphics[b]; ok {
+		s.window.Frames.Emit(Frame{
+			Graphic: g,
+			Width:   g.Width,
+			Height:  g.Height,
+			Damage:  []image.Rectangle{image.Rect(0, 0, g.Width, g.Height)},
+		})
+		return
+	}
 	buf, ok := cl.buffers[b]
-	if !ok || s.window == nil {
+	if !ok {
 		return
 	}
 	end := buf.offset + buf.stride*buf.height
@@ -446,6 +440,96 @@ func (r *bufferRequests) Destroy() {
 	if buf, ok := r.cl.buffers[r.b]; ok {
 		r.cl.unref(buf.pool)
 		delete(r.cl.buffers, r.b)
+	}
+	r.cl.gone(r.b.ID())
+}
+
+type wlegl client
+
+func (w *wlegl) CreateHandle(h *androidwlegl.Handle, numFds int32, ints []byte) {
+	cl := (*client)(w)
+	if numFds < 0 || numFds > maxHandleFds || len(ints)%4 != 0 {
+		slog.Debug(
+			"a compositor client sent a bad buffer handle",
+			"fds",
+			numFds,
+			"bytes",
+			len(ints),
+		)
+		h.Listener = &handleRequests{cl: cl, h: h}
+		return
+	}
+	words := make([]int32, len(ints)/4)
+	for i := range words {
+		words[i] = int32(binary.LittleEndian.Uint32(ints[4*i:]))
+	}
+	h.Listener = &handleRequests{cl: cl, h: h, want: int(numFds), ints: words}
+}
+
+func (w *wlegl) CreateBuffer(
+	b *wayland.Buffer,
+	width, height, stride, format, usage int32,
+	h *androidwlegl.Handle,
+) {
+	cl := (*client)(w)
+	b.Listener = &graphicRequests{cl: cl, b: b}
+	hr, ok := h.Listener.(*handleRequests)
+	if !ok || hr.want == 0 || len(hr.fds) != hr.want || width <= 0 || height <= 0 ||
+		stride < width {
+		slog.Debug("a compositor client sent an incomplete graphic buffer")
+		return
+	}
+	fds := hr.fds
+	hr.fds = nil
+	cl.graphics[b] = graphicbuffer.New(
+		int(width),
+		int(height),
+		int(stride),
+		format,
+		usage,
+		fds,
+		hr.ints,
+	)
+}
+
+type handleRequests struct {
+	cl   *client
+	h    *androidwlegl.Handle
+	want int
+	fds  []*os.File
+	ints []int32
+}
+
+func (r *handleRequests) AddFd(f *os.File) {
+	if len(r.fds) >= r.want {
+		_ = f.Close()
+		return
+	}
+	r.fds = append(r.fds, f)
+}
+
+func (r *handleRequests) Destroy() {
+	for _, f := range r.fds {
+		_ = f.Close()
+	}
+	r.fds = nil
+	r.cl.gone(r.h.ID())
+}
+
+type graphicRequests struct {
+	cl *client
+	b  *wayland.Buffer
+}
+
+func (r *graphicRequests) Destroy() {
+	if g, ok := r.cl.graphics[r.b]; ok {
+		g.Close()
+		delete(r.cl.graphics, r.b)
+	}
+	for _, s := range r.cl.surfaces {
+		if s.shown == r.b {
+			s.shown = nil
+		}
 	}
 	r.cl.gone(r.b.ID())
 }

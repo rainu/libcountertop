@@ -6,7 +6,6 @@ type FieldChoice struct {
 }
 
 type Field struct {
-	Help       string        `json:"help,omitempty"`
 	ResetLabel string        `json:"reset_label,omitempty"`
 	ID         string        `json:"id"`
 	Name       string        `json:"name"`
@@ -15,10 +14,13 @@ type Field struct {
 	Kind       string        `json:"kind"`
 	Value      string        `json:"value"`
 	Example    string        `json:"example,omitempty"`
+	Help       string        `json:"help,omitempty"`
 	Unit       string        `json:"unit,omitempty"`
 	Min        int           `json:"min,omitempty"`
 	Max        int           `json:"max,omitempty"`
 	Choices    []FieldChoice `json:"choices,omitempty"`
+	// Sound says the web page can play what this field picks.
+	Sound bool `json:"sound,omitempty"`
 }
 
 type Described interface {
@@ -34,13 +36,15 @@ func (c *Controls[T]) Fields() []Field {
 			ID:      s.Object(c.Table.Domain),
 			Name:    s.Name,
 			Title:   s.Title(),
-			Group:   c.Table.Title(s.Group),
 			Kind:    s.Kind.String(),
 			Example: s.Example(),
 			Help:    s.Help(), ResetLabel: s.OptionalText("reset"),
 			Unit: s.Unit,
 			Min:  s.Min,
 			Max:  s.Max,
+		}
+		if s.Group != "" {
+			f.Group = c.Table.Title(s.Group)
 		}
 		if s.Kind == Secret {
 			f.Value = s.Visible(&at)

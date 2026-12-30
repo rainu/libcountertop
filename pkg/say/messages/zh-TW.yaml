@@ -1,0 +1,4085 @@
+about:
+  built: 建置
+  commit: 提交
+  name: 名稱
+  title: 關於
+  version: 版本
+access:
+  group:
+    access: 存取
+    api: Home Assistant
+    frontend: 網頁存取
+  setting:
+    adb:
+      _: 網路 ADB
+      help: 在網路連接埠 5555 開啟具 root 權限的 adb；關閉時僅限 USB 使用 adb
+    adopted:
+      _: 已由 Home Assistant 接管
+      help: 當 Home Assistant 訂閱後設定；關閉時，裝置會提供其位址供接收
+    password:
+      _: 管理員密碼
+      help: 裝置網頁介面的登入密碼；留空時會隨機產生一組
+    webdav: Device files via WebDAV (HTTPS)
+actions:
+  alarm:
+    _: 管理鬧鐘
+    ambiguous: 有多個鬧鐘符合；請說出名稱
+    daily: 每天
+    delete: 已刪除 {{.Alarm}}
+    disable: 已停用 {{.Alarm}}
+    empty: 你沒有已儲存的鬧鐘
+    enable: 已啟用 {{.Alarm}}
+    exists: '{{.Alarm}} 已存在'
+    missing: 沒有符合該名稱或時間的已儲存鬧鐘
+    named: '{{.Name}}，{{.Clock}}'
+    next: 你的下一個鬧鐘是 {{.Alarm}}，{{.When}}
+    none: 你沒有即將響起的鬧鐘
+    not_ringing: 沒有鬧鐘正在響鈴
+    not_snoozed: 沒有可貪睡的響鈴鬧鐘
+    'off': '{{.Alarm}}，已停用'
+    once: 一次
+    sentence:
+      delete: (delete|remove|cancel) [my|the] {target} alarm
+      disable: (disable|turn off) [my|the] {target} alarm
+      enable: (enable|turn on) [my|the] {target} alarm
+      list: list [my] alarms
+      list_what: what are my alarms
+      next: when is [my|the] next alarm
+      set: (set|create|add) [a|an] alarm (for|at) {time}
+      set_named: (set|create|add) [a|an] alarm (called|named) {name} (for|at) {time}
+      snooze: snooze [my|the] alarm
+      snooze_bare: snooze
+      stop: (stop|dismiss) [my|the] alarm
+    set: 已設定 {{.Alarm}}
+    snoozed: 鬧鐘已貪睡
+    stopped: 鬧鐘已停止
+    target: 請說出鬧鐘名稱、時間或下一個鬧鐘
+    time: 請說出時間，例如早上七點半，之後可加上每個平日、每個週末、每天或指定星期幾
+    weekdays: 平日
+    weekends: 週末
+    when: '{{.Day}} {{.Clock}}'
+  broadcast:
+    _: 廣播訊息
+    ask: 請在提示音後開始
+    sentence:
+      ask: (broadcast|announce)
+      message: (broadcast|announce) {message}
+      send: send a broadcast
+    text: 廣播輸入的文字需要 Home Assistant 整合
+  call:
+    _: 呼叫裝置
+    busy: 已在通話中
+    blocked: '無法呼叫 {{.Peer}}：{{.Why}}'
+    foreign: '{{.Peer}} 不在這個家庭中'
+    sentence:
+      call: (call|ring|intercom) [the] {peer}
+      video: video call [the] {peer}
+    unknown: 沒有名為 {{.Peer}} 的裝置
+    unreachable: 無法連線到 {{.Peer}}
+  call_answer:
+    _: 接聽通話
+    done: 正在接聽通話
+    none: 沒有來電可接聽
+    sentence:
+      bare: answer
+      call: answer [the] (call|phone)
+      video: answer [the] video call
+  call_hangup:
+    _: 掛斷通話
+    done: 通話已結束
+    none: 沒有可掛斷的通話
+    sentence:
+      bare: hang up
+      call: hang up [the] (call|phone)
+      end: (end|decline|reject) [the] call
+  iptv:
+    _: 觀看 IPTV
+    account: 請先在此裝置上設定 IPTV
+    channel: 請說出頻道
+    ending: on iptv
+    failed: 無法連線到 IPTV 伺服器
+    playing: 正在播放 {{.Channel}}
+    sentence:
+      watch: (watch|put on) {channel}
+      watch_service: (watch|put on) {channel} on iptv
+    unknown: 我在 IPTV 上找不到 {{.Channel}}
+  stremio:
+    _: '開啟 Stremio 影片'
+    ending: 'on stremio'
+    failed: '無法連線到 Stremio 附加元件'
+    noaddons: '請先在此裝置上新增 Stremio 附加元件'
+    opening: '正在開啟 {{.Title}}'
+    sentence:
+      open: '(open|watch|find) [the] (movie|film|show|series) {title}'
+      open_service: '(open|watch|find) {title} on stremio'
+    unknown: '我在 Stremio 上找不到 {{.Title}}'
+    which: '請說出片名'
+  personal:
+    _: 個人請求
+    reply:
+      add_to_list:
+        done: 已將 {{.Item}} 加入你的清單。
+        no_list: '{{.Name}}，尚未為你設定清單。'
+        not_caught: 抱歉，我沒聽清楚要加入什麼。
+      calendar:
+        empty_today: 你今天行事曆上沒有行程。
+        empty_tomorrow: 你明天行事曆上沒有行程。
+        none: '{{.Name}}，尚未為你設定行事曆。'
+        today: 你今天有 {{.Count}} 個行程{{if ne .Count 1}}{{end}}：{{range $i, $e := .Events}}{{if $i}}、{{end}}{{$e.Summary}}{{if $e.Time}} {{$e.Time}}{{else}} 全天{{end}}{{end}}{{if .More}}，另有 {{.More}} 個{{end}}。
+        tomorrow: 你明天有 {{.Count}} 個行程{{if ne .Count 1}}{{end}}：{{range $i, $e := .Events}}{{if $i}}、{{end}}{{$e.Summary}}{{if $e.Time}} {{$e.Time}}{{else}} 全天{{end}}{{end}}{{if .More}}，另有 {{.More}} 個{{end}}。
+      failed: 抱歉，操作失敗。
+      no_notify: '{{.Name}}，你的手機無法接收通知。'
+      no_phone: '{{.Name}}，尚未為你設定手機。'
+      remind:
+        not_caught: 抱歉，我沒聽清楚時間。
+        set: 我會在 {{if .Hours}}{{.Hours}} 小時{{if ne .Hours 1}}{{end}}{{else}}{{.Minutes}} 分鐘{{if ne .Minutes 1}}{{end}}{{end}}後傳送提醒到你的手機。
+      unlinked: '{{.Name}}，你的聲音尚未與任何人連結。'
+      unrecognized: 抱歉，我無法辨識你的聲音。
+    sentence:
+      add_to_list: add {item} to my list
+      calendar: ((what's|what is) on my calendar [today]|what do I have today)
+      calendar_tomorrow: ((what's|what is) on my calendar|what do I have) tomorrow
+      remind_hours: remind me to {task} in {hours} hour[s]
+      remind_minutes: remind me to {task} in {minutes} minute[s]
+  recipes:
+    _: 依食譜烹飪
+    amount: 你需要 {{.Amount}}
+    closed: 沒有開啟任何食譜可烹飪
+    cooking: 我們來做 {{.Recipe}}。
+    first: 這是第一步
+    found: 以下是 {{.Query}} 的食譜
+    last: 這是最後一步
+    missing: 這份食譜中沒有 {{.Ingredient}}
+    none: 沒有符合 {{.Query}} 的食譜
+    nosteps: 這份食譜沒有步驟
+    notimer: 這個步驟沒有計時器
+    sentence:
+      amount: how much {ingredient} [do i need]
+      amount_many: how many {ingredient} [do i need]
+      cook: (start cooking|let's cook|let's make|i want to cook) {recipe}
+      find: (find|search for|look up) [some] recipe[s] (for|with) {recipe}
+      find_named: find [me] [a] {recipe} recipe[s]
+      next: next step
+      next_what: what's [the] next step
+      previous: (previous|last) step
+      repeat: (repeat|read) [the] [current] step
+      show: show [me] [the] recipe for {recipe}
+      timer: start [the] step timer
+    showing: 這是 {{.Recipe}}
+    step: 第 {{.N}} 步，共 {{.Of}} 步：{{.Text}}
+    timer: 已啟動 {{.Minutes}} 分鐘計時器{{if ne .Minutes 1}}{{end}}
+    unreachable: 我無法連線到 Mealie
+    unset: 請先在食譜應用程式中設定 Mealie
+    which: 哪一份食譜？
+  youtube_tv:
+    _: 觀看 YouTube TV
+    channel: 請說出頻道或節目
+    ending: on youtube tv
+    here:
+      _: 正在 {{.Channel}} 播放 {{.Show}}
+      channel: 正在播放 {{.Channel}}
+    nowhere: 請在電視應用程式中選擇預設電視
+    sentence:
+      watch: (watch|put on) {channel}
+      watch_on: (watch|put on) {channel} on [the] {device}
+      watch_service: (watch|put on) {channel} on youtube tv
+    unknown: 我在 YouTube TV 上找不到 {{.Channel}}，它可能無法使用或目前無法播放
+    watching:
+      _: 正在 {{.Device}} 的 {{.Channel}} 播放 {{.Show}}
+      channel: 正在 {{.Device}} 播放 {{.Channel}}
+    device: There's no device called {{.Device}}
+airplay:
+  code: 請在 {{.Client}} 輸入此代碼
+alarm:
+  add: 新增鬧鐘
+  app: 鬧鐘
+  daily: 每天
+  delete: 刪除鬧鐘
+  edit: 鬧鐘
+  hour: 小時
+  light: 喚醒燈光
+  minute: 分鐘
+  minutes: '{{.N}} 分鐘'
+  more: 更多選項
+  name: 名稱
+  'on': 鬧鐘開啟
+  once: 一次
+  ramp: 漸進啟動
+  repeat: 重複
+  seconds: '{{.N}} 秒'
+  snooze: 貪睡
+  snooze_for: 貪睡 {{.N}} 分鐘
+  snoozed: 已貪睡至 {{.T}}
+  sound: 音效
+  stop: 停止
+  volume:
+    _: 音量
+    gentle: 柔和
+    silent: 靜音
+    static: 穩定
+  weekdays: 平日
+  weekends: 週末
+alerts:
+  group:
+    alerts: 警示與鬧鐘
+  page: 警示與鬧鐘
+  setting:
+    alert:
+      _: 警示提示音
+      help: 警示訊息的音效，每 2 秒重複一次，直到響鈴時間結束
+    info:
+      _: 資訊提示音
+      help: 出現資訊訊息時播放的音效
+    ring_for:
+      _: 計時器響鈴時間
+      help: 計時器、鬧鐘與警示訊息持續響鈴的時間：1、5、15 或 30 分鐘
+    success:
+      _: 成功提示音
+      help: 出現成功訊息時播放的音效
+    timer:
+      _: 計時器音效
+      help: 計時器響鈴時播放的音效
+    wake:
+      _: 喚醒燈光
+      help: 鬧鐘響前漸亮的燈光畫面：日出、白色或餘燼
+    warning:
+      _: 警告提示音
+      help: 出現警告訊息時播放的音效
+alertstyle:
+  answer: 自動接聽
+  banner: 橫幅
+  card: 卡片
+  full: 全螢幕
+  none: 無
+  screen: 與螢幕相同
+  toast: 快顯通知
+align:
+  center: 置中
+  left: 靠左
+  random: 隨機
+  right: 靠右
+appsections:
+  group: 群組
+  title: Dock 與應用程式啟動器
+apps:
+  empty: 沒有應用程式
+  group:
+    apps: 應用程式
+  hint: 輕觸星號可將應用程式保留在常駐列。長按圖磚，然後拖曳即可移動。
+  icons:
+    large: 大
+    medium: 中
+    small: 小
+  section:
+    home: 首頁
+    everyday: 日常
+    listen: 聆聽
+    watch: 觀看
+    talk: 對話
+    more: 更多
+  setting:
+    icons:
+      _: 圖示大小
+      help: 應用程式畫面繪製圖示的大小
+    dock:
+      _: 常駐列中的應用程式
+      help: 以逗號分隔的應用程式 ID，依應用程式順序顯示於常駐列
+    hidden:
+      _: 隱藏的應用程式
+      help: 以逗號分隔的應用程式 ID，將從應用程式清單和常駐列中排除
+    order:
+      _: 應用程式順序
+      help: 以逗號分隔的應用程式 ID，依此順序優先列出；未列出的應用程式排在後面
+  title: 應用程式
+assistants:
+  arbitration:
+    offset: '{{.N}} dB'
+    value: '{{.N}} ms'
+  group:
+    arbitration: 仲裁
+    gemini: Gemini
+    pryon: Pryon
+    stopword: 停止詞
+  pipeline:
+    _: 管線
+    preferred: 偏好
+  reply: 回應播放
+  setting:
+    arbitration_offset:
+      _: 仲裁偏移
+      help: 附近裝置競相回應時，加到本裝置喚醒分數的分貝數，±20
+    arbitration_wait:
+      _: 仲裁等待時間
+      help: 等待其他聽到相同喚醒詞的裝置的毫秒數，最高 500；0 表示立即回應
+    buffer:
+      _: 回應緩衝
+      help: 開始播放前保留的串流回應音訊毫秒數，0 至 3000
+    delivery:
+      _: 回應播放
+      help: 回應完成後播放，或隨音訊到達即時串流播放
+    follow_up:
+      _: 後續聆聽時間
+      help: 回應後不需喚醒詞再次聆聽的秒數；0 可關閉
+    gemini:
+      _: Gemini 喚醒詞
+      help: 提供 Google 的「Hey Google」喚醒詞，選用時會下載其模型
+    follow_up_chime:
+      _: 後續提示音
+      help: 回應後再次聆聽時播放喚醒提示音
+    known_voices:
+      _: 僅限已辨識的聲音
+      help: 僅在喚醒詞符合已註冊的聲音設定檔時才啟動請求
+    look:
+      listening:
+        _: 聆聽視覺效果
+        help: 助理聆聽時顯示的視覺效果，由麥克風驅動；「預設」會保留內建外觀
+      place:
+        _: 視覺效果位置
+        help: 在助理面板或全螢幕顯示所選的助理視覺效果
+      responding:
+        _: 回應中視覺效果
+        help: 回應播放時顯示的視覺效果，由喇叭驅動；「預設」會保留內建外觀
+      waiting:
+        _: 等待中視覺效果
+        help: 等待答案時顯示的視覺效果，由麥克風和喇叭驅動；「預設」會保留內建外觀
+    max_listen:
+      _: 最長聆聽時間
+      help: 助理在放棄前聆聽請求的秒數，5 至 60
+    max_think:
+      _: 最長思考時間
+      help: 放棄前等待答案的秒數，5 至 300
+    pryon:
+      _: Amazon 喚醒詞
+      help: 提供 Amazon 的 Pryon 喚醒詞，選用時會下載程式庫和模型
+    pryon_stop:
+      _: Amazon 停止詞
+      help: 使用 Amazon 的 Pryon「Stop」關鍵字來中斷回應；需開啟 Amazon 喚醒詞
+    recordings:
+      _: 保留的錄音
+      help: 此助理在裝置上保留最近幾次請求的音訊數量，最高 10；0 表示不保留
+    stop_sensitivity:
+      _: 停止詞靈敏度
+      help: 中斷回應的停止詞偵測閾值，50 至 100%；100% 可關閉
+    threshold:
+      _: 喚醒詞靈敏度
+      help: 喚醒詞觸發所需達到的分數，50 至 99%
+    tone:
+      _: 喚醒音效
+      help: 接受喚醒詞時播放的音效
+    wake_screen:
+      _: 喚醒螢幕
+      help: 聽到此喚醒詞時開啟螢幕
+  slot: 助理 {{.N}}
+  talk:
+    _: 立即對話
+    hint: 不需喚醒詞
+  threshold:
+    _: 喚醒詞靈敏度
+    hint: 越高越容易喚醒
+  title: 語音助理
+  tone: 喚醒音效
+  unset: 在 Home Assistant 中設定喚醒詞
+  waiting: 等待模型
+  word:
+    _: 喚醒詞
+    ha: 啟用動作或在 Home Assistant 中挑選
+bluetooth:
+  connected_sources: 已連線的裝置
+  group:
+    bluetooth: Bluetooth
+  out:
+    also_here: 同時在此播放
+    autoconnect: 自動連線
+    connect: 連線
+    connected: 已連線
+    connecting: 連線中
+    decibels: '{{.N}} dB'
+    delay: 延遲
+    disconnect: 中斷連線
+    in_room: 在此房間
+    offset: 延遲調整
+    media_only: 僅媒體
+    milliseconds: '{{.N}} ms'
+    unreported: 未回報
+    forget: 忘記
+    level: 音量
+    'off': 未連線
+    failed: 掃描失敗
+    nearby: 附近
+    none: 找不到耳機或喇叭
+    playing: 播放中
+    scan: 重新掃描
+    scanning: 正在尋找耳機和喇叭…
+  setting:
+    also_here:
+      _: 同時在此播放
+      help: 藍牙喇叭或耳機播放時，也在此裝置上播放
+    media_only:
+      _: 僅藍牙媒體
+      help: 僅將音樂和影片傳送到藍牙喇叭；警示和語音保留在此裝置
+    proxy:
+      _: 藍牙代理
+      help: 以 ESPHome 藍牙代理將附近藍牙裝置轉送至 Home Assistant
+    scan:
+      _: 藍牙掃描
+      help: 聆聽藍牙廣播的無線電時間比例：1、2、5 或 9%
+    speaker:
+      _: 藍牙喇叭
+      help: 讓手機透過藍牙 (A2DP) 經由此裝置播放音訊
+  source_auto: 自動切換來源
+  source_empty: 未連線藍牙裝置
+  source_selected: 已選取的來源
+boot:
+  leaving: 正在重新啟動
+  skip: 略過
+  stranded: 與螢幕失去聯繫
+broadcast:
+  all: 廣播給所有裝置
+  away: 無法使用：{{.Names}}
+  connecting: 連線中…
+  done: 完成
+  from: 來自 {{.Peer}}
+  heard: 收聽中：{{.Names}}
+  hold: 按住說話
+  muted: 麥克風已靜音
+  nobody: 沒有裝置能聽到
+  talking: 放開即停止
+  title: 廣播
+buttons:
+  dynamic: 正在播放
+  static: 主音量
+calendar:
+  add: 新增事件
+  allday: 全天
+  app: 行事曆
+  chosen: '{{.N}} 個行事曆{{if ne .N 1}}{{end}}'
+  count: '{{.N}} 天{{if ne .N 1}}{{end}}'
+  date: 日期
+  days: 天數
+  empty: 近期沒有活動
+  failed: 無法新增事件
+  free: 沒有安排
+  group:
+    calendar: 行事曆
+  hour: 小時
+  hours:
+    _: '{{.N}} 小時'
+    half: '{{.N}}½ 小時'
+  length: 長度
+  location: 地點
+  minute: 分鐘
+  minutes: '{{.N}} 分鐘'
+  more: +{{.N}} 更多
+  needs:
+    title: 輸入標題
+  none: Home Assistant 中沒有行事曆
+  notes: 備註
+  opening:
+    day: 日
+    last: 上次使用
+    month: 月
+    week: 週
+  pick: 挑選行事曆
+  setting:
+    colors:
+      _: 行事曆顏色
+      example: calendar.family=#e8a33d, calendar.work=#3a7bd5
+      help: 以逗號分隔的 entity=#rrggbb 組合；未設定者會採用下一個調色盤顏色
+    entities:
+      _: 行事曆
+      example: calendar.family, calendar.work
+      help: 以逗號分隔的 Home Assistant 行事曆實體，顯示其事件；留空則不顯示
+    opening:
+      _: 開啟時顯示
+      help: 開啟行事曆的檢視：日、週、月或上次使用
+    saver: 螢幕保護程式上的下一個事件
+    weather:
+      _: 日檢視的天氣
+      help: 在行事曆日顯示每日預報
+    week_start:
+      _: 一週的第一天
+      help: 週檢視和月檢視開始的星期
+  title: 標題
+  today: 今天
+  tomorrow: 明天
+  view:
+    day: 日
+    month: 月
+    week: 週
+  week:
+    start: 星期日
+  week_start:
+    auto: 自動
+call:
+  address: 位址
+  answer:
+    count: 已選取 {{.N}} 項
+    everyone: 所有人
+    from: 接聽來源
+    peers: 面板
+    selected: 已選取
+    users: 使用者
+  auto:
+    _: 自動接聽
+    hint: 立即接聽
+  autovideo: 自動接聽並開啟鏡頭
+  busy: 忙碌中
+  calling: 撥號中…
+  camera:
+    'off': 鏡頭關閉
+    'on': 鏡頭開啟
+  caps: 支援功能
+  declined: 已拒接
+  dropped: 通話中斷
+  empty: 找不到其他裝置
+  failed: 通話失敗
+  gone: 已不在網路上
+  group:
+    calls: 對講
+  incoming:
+    _: 來電
+    allow: 來電
+    video: 視訊來電
+  kiosk:
+    _: Kiosk Satellite
+    empty: 找不到 Kiosk
+    hint: 與 Kiosk Satellite 裝置通話
+    short_key: 請輸入至少 16 個字元
+    status:
+      checking: 檢查中…
+      different_key: 金鑰不同
+      do_not_disturb: 勿擾
+      'off': 對講已關閉
+      ready: 就緒
+      unreachable: 沒有回應
+  model: 型號
+  mute: 靜音
+  'no': 否
+  pausewake: 通話時暫停喚醒詞
+  reconnecting: 重新連線中…
+  ring: 響鈴
+  ringback: 回鈴音
+  seen: 最後上線
+  setting:
+    answer_api:
+      _: 自動接聽 API 通話
+      help: 當自動接聽僅限於所選來電者時，接聽透過裝置網頁 API 撥打的通話
+    answer_from:
+      _: 自動接聽來源
+      help: 自動接聽所有人的來電，或僅接聽所選面板、使用者及 API 的來電
+    answer_peers:
+      _: 自動接聽面板
+      help: 以空格分隔的裝置 ID；當自動接聽僅限於所選來電者時，會自動接聽這些裝置的來電
+    answer_users:
+      _: 自動接聽使用者
+      help: 以空格分隔的 Home Assistant 使用者 ID；當自動接聽僅限於所選來電者時，會自動接聽這些使用者的來電
+    auto_answer:
+      _: 自動接聽來電
+      help: 在短提示音後直接接聽來電，不響鈴
+    auto_video:
+      _: 自動接聽並開啟鏡頭
+      help: 自動接聽的視訊通話保持鏡頭開啟；關閉則以鏡頭關閉開始通話
+    broadcasts:
+      _: 接收廣播
+      help: 接受其他裝置的音訊廣播，並宣告本機可接收
+    incoming:
+      _: 來電
+      help: 接受來電；關閉時拒絕所有來電
+    kiosk_key:
+      _: 對講金鑰
+      help: 必須與 Kiosk Satellite 裝置上 Settings > Intercom 中的金鑰相同
+    kiosks:
+      _: Kiosk Satellite 通話
+      help: 向網路上的 Kiosk Satellite 裝置宣告此裝置，並與使用相同對講金鑰的裝置通話
+    pause_wake:
+      _: 通話時暫停喚醒詞
+      help: 通話進行期間停止喚醒詞偵測
+    ring:
+      _: 鈴聲
+      help: 音訊來電時播放的聲音
+    ringback:
+      _: 回鈴音
+      help: 撥出通話等待接聽時播放的聲音
+    stream:
+      _: 通話視訊串流
+      help: 視訊通話傳送的攝影機串流：主串流，或攝影機有第二（子）串流時使用子串流
+    video_ring:
+      _: 視訊鈴聲
+      help: 視訊來電時播放的聲音
+  settings:
+    _: 對講
+    hint: 來電與自動接聽
+  standing: 在家
+  stream:
+    _: 視訊串流
+    hint: 子串流使用較少頻寬；子串流關閉時改用主串流
+    main: 主串流
+    sub: 子串流
+  tab: 對講
+  unanswered: 無人接聽
+  unavailable: 不接聽來電
+  unmute: 取消靜音
+  unreachable: 無法接通
+  users:
+    empty: 找不到 Home Assistant 使用者
+  version: 版本
+  videoring: 視訊鈴聲
+  volume: 音量
+camera:
+  group:
+    exposure: 曝光
+    picture: 影像
+    streams: 串流
+    whitebalance: 白平衡
+  muted: 麥克風已靜音
+  option:
+    banding:
+      50hz: 50 Hz
+      60hz: 60 Hz
+      auto: 自動
+      'off': 關閉
+    brightness:
+      high: 高
+      low: 低
+      middle: 中
+    contrast:
+      high: 高
+      low: 低
+      middle: 中
+    effect:
+      aqua: 水藍
+      blackboard: 黑板
+      mono: 單色
+      negative: 負片
+      none: 無
+      posterize: 色調分離
+      sepia: 復古
+      solarize: 色調反轉
+      whiteboard: 白板
+    hue:
+      high: 高
+      low: 低
+      middle: 中
+    noise:
+      fast: 快速
+      high_quality: 高品質
+      minimal: 最低
+      'off': 關閉
+    quality:
+      high: 高
+      low: 低
+      standard: 標準
+    saturation:
+      high: 高
+      low: 低
+      middle: 中
+    scene:
+      action: 動作
+      auto: 自動
+      beach: 海灘
+      candlelight: 燭光
+      fireworks: 煙火
+      hdr: HDR
+      landscape: 風景
+      night: 夜景
+      night-portrait: 夜間人像
+      party: 派對
+      portrait: 人像
+      snow: 雪景
+      sports: 運動
+      steadyphoto: 防手震相片
+      sunset: 日落
+      theatre: 劇院
+    sharpness:
+      high: 高
+      low: 低
+      middle: 中
+    whitebalance:
+      auto: 自動
+      cloudy-daylight: 陰天
+      daylight: 日光
+      fluorescent: 螢光燈
+      incandescent: 白熾燈
+      shade: 陰影
+      twilight: 暮光
+      warm-fluorescent: 暖色螢光燈
+  reset:
+    _: 重設為預設值
+    confirm: 再按一次以重設
+  setting:
+    banding:
+      _: 防閃爍
+      help: 市電照明的閃爍濾波：自動、關閉、50 Hz 或 60 Hz
+    brightness:
+      _: 亮度
+      help: 傳送給攝影機 HAL 的影像亮度：依廠商為低/中/高或 0 至 10
+    contrast:
+      _: 對比
+      help: 傳送給攝影機 HAL 的影像對比：依廠商為低/中/高或 0 至 10
+    effect:
+      _: 特效
+      help: 攝影機 HAL 套用的色彩特效，選項來自廠商清單
+    ev:
+      _: 曝光補償
+      help: 曝光補償級數，範圍依廠商攝影機回報
+    framerate:
+      _: 畫面速率
+      help: 自動畫面速率關閉時使用的固定感光元件畫面速率，會調整為支援的速率
+    framerate_auto:
+      _: 自動畫面速率
+      help: 讓攝影機 HAL 自行選擇畫面速率範圍
+    hue:
+      _: 色相
+      help: 傳送給攝影機 HAL 的影像色相：低、中或高
+    iso:
+      _: ISO
+      help: 來自廠商清單的感光元件 ISO 感光度，或自動
+    keyframe:
+      _: 關鍵影格間隔
+      help: H.264 關鍵影格之間的秒數，1 至 10；在 API 25 上靜態影像可能需等待這麼久
+    main_on:
+      _: 主串流
+      help: 透過 RTSP 與 ONVIF 提供主 H.264 串流
+    main_size:
+      _: 主串流解析度
+      help: 主 H.264 串流的解析度，選項來自主機板清單
+    noise:
+      _: 雜訊抑制
+      help: 來自廠商清單的雜訊抑制模式
+    quality:
+      _: 品質
+      help: 串流位元率：低減半、高加倍，維持在 0.25 至 10 Mbit/s 之間
+    saturation:
+      _: 飽和度
+      help: 傳送給攝影機 HAL 的色彩飽和度：依廠商為低/中/高或 0 至 10
+    scene:
+      _: 場景
+      help: 攝影機 HAL 使用的場景模式，選項來自廠商清單
+    sharpness:
+      _: 銳利度
+      help: 傳送給攝影機 HAL 的邊緣銳化：依廠商為低/中/高或 0 至 6
+    sub_on:
+      _: 子串流
+      help: 編碼第二個較小的 H.264 串流，並透過 RTSP 與 ONVIF 提供
+    sub_size:
+      _: 子串流解析度
+      help: 子串流寬度（像素）；高度依主串流比例
+    whitebalance:
+      _: 白平衡
+      help: 來自廠商清單的白平衡預設，或自動
+  shutter: 攝影機快門已關閉
+  starting: 正在啟動攝影機
+cameras:
+  app: 攝影機
+  failed: 無法列出 Home Assistant 中的攝影機
+  group:
+    cameras: 攝影機
+  loading: 正在載入攝影機
+  none: 未選取攝影機
+  nosite: 未知 Home Assistant 位址。請在 設定 → 家庭控制 → 攝影機 中設定 Home Assistant URL
+  pick: 選取
+  seconds: '{{.N}} 秒'
+  setting:
+    refresh:
+      _: 重新整理
+      help: 攝影機格狀畫面圖片的重新整理間隔秒數；0 為關閉重新整理
+    rotate:
+      _: 自動翻頁
+      help: 攝影機格狀畫面自動翻頁的間隔秒數；0 為關閉
+    scale:
+      _: 縮圖大小
+      help: 攝影機圖磚高度，1 至 5，從寬度的五分之一到全寬
+    tab:
+      _: 儀表板分頁
+      help: 選取攝影機後在儀表板新增「攝影機」分頁
+    url:
+      _: Home Assistant URL
+      example: http://homeassistant.local:8123
+      help: 用於攝影機圖片與串流的 Home Assistant 位址；留空會透過 mDNS 尋找
+  why:
+    display: 此顯示器不支援即時視訊
+    failed: 即時視訊無法使用
+    format: 不支援此視訊格式
+    lost: 連線中斷
+    nopicture: 攝影機沒有視訊
+    pictures: Home Assistant 中沒有即時串流
+    refused: Home Assistant：{{.Message}}
+    slow: Home Assistant 逾時
+    webrtc: 安裝 EchoLocal 整合以使用即時視訊
+card:
+  light:
+    brightness: 亮度
+    hue: 色彩
+    warmth: 色溫
+  lock:
+    lock: 上鎖
+    open: 開啟
+    unlock: 解鎖
+cast:
+  entity:
+    bundle: 投放憑證包
+    forecast: 投放 Forecast
+    forecast_id: 投放 Forecast 識別碼
+    multizone: 投放喇叭群組
+    oracle: 投放 Oracle
+    receiver: 投放接收器
+    youtube:
+      skip: YouTube SponsorBlock 類別
+  group:
+    cast: 投放
+  groups:
+    google_home: Google Home
+    led_by: 由 {{.Name}} 主導
+    link:
+      changed: 已連結，網路已變更
+      linked: 已連結
+      not_linked: 未連結
+      'off': 關閉
+    none: 找不到喇叭群組
+    role:
+      leader: 主裝置
+      member: 成員
+      none: 非成員
+    state:
+      looking: 正在尋找群組
+      playing: 播放中
+      ready: 就緒
+  refused: Chromecast：{{.Name}} 無法在此裝置上播放
+  setting:
+    bundle:
+      _: 憑證包
+      help: 投放憑證包的 URL，投放憑證會優先嘗試此來源
+    forecast:
+      _: Forecast
+      help: Forecast 簽署服務的 URL，當憑證包無結果且 Oracle 為空時使用
+    forecast_id:
+      _: Forecast 識別碼
+      help: 識別碼 MAC；留空則使用預設值
+    multizone:
+      _: 喇叭群組
+      help: 加入 Google Home 喇叭群組並連結至住家；需搭配 Forecast
+    oracle:
+      _: Oracle
+      help: 當憑證包無結果時用於取得憑證的投放 Oracle URL；留空且無 Forecast 時將自行簽發
+    receiver:
+      _: 接收器
+      help: 在裝置上執行 Google Cast 接收器
+    youtube:
+      skip:
+        _: SponsorBlock 類別
+        example: sponsor, selfpromo, intro
+        help: 在 YouTube 影片中略過的 SponsorBlock 片段類別，以逗號分隔
+  starting: 正在啟動 {{.Name}}…
+certs:
+  entity:
+    cert: Cert Warden 憑證名稱
+    cert_api_key: Cert Warden 憑證 API 金鑰
+    key_api_key: Cert Warden 私鑰 API 金鑰
+    server: Cert Warden 伺服器
+  group:
+    certificate: 憑證
+  setting:
+    cert:
+      _: 憑證名稱
+      example: kitchen-display
+      help: 裝置下載的 Cert Warden 私有憑證鏈名稱
+    cert_api_key:
+      _: 憑證 API 金鑰
+      help: 用於憑證的 Cert Warden API 金鑰
+    key_api_key:
+      _: 私鑰 API 金鑰
+      help: 用於私鑰的 Cert Warden API 金鑰
+    server:
+      _: Cert Warden 伺服器
+      example: https://certs.example.com
+      help: Cert Warden 伺服器位址；未指定配置時預設為 https
+  status:
+    expired: 已過期
+    fetching: 取得中
+    refused: API 金鑰錯誤
+    unreachable: 無法連線至 Cert Warden
+    unset: 自簽憑證
+    valid: '{{.Name}}，有效期至 {{.Date}}'
+chime:
+  chirp: 啾鳴
+  ding: 叮
+  none: 無
+  ring: 鈴聲
+  ringback: 回鈴
+  rise: 漸升
+  timer: 計時器
+  trouble: 警示
+clock:
+  backing:
+    _: 背景
+    card: 卡片
+    none: 無
+    shade: 陰影
+  color:
+    _: 色彩
+    title: 時鐘色彩
+  date: 顯示日期
+  face: 時鐘錶面
+  group:
+    clock: 時鐘
+  hours: 使用 24 小時制
+  setting:
+    align:
+      _: 時鐘水平位置
+      help: 將儀表板時鐘置於左側、中央或右側
+    backing:
+      _: 時鐘背景
+      help: 在儀表板時鐘後方不繪製任何內容、繪製柔和陰影或卡片
+    color:
+      _: 時鐘色彩
+      help: 儀表板時鐘的色彩：使用佈景主題或固定色彩
+    date:
+      _: 時鐘日期
+      help: 在儀表板時鐘旁顯示日期
+    face:
+      _: 時鐘錶面
+      help: 繪製於儀表板上的時鐘設計，例如簡約、翻頁、指針或 Nixie
+    hours:
+      _: 時鐘格式
+      help: 以 24 小時制或 12 小時制顯示時間
+    position:
+      _: 時鐘垂直位置
+      help: 將儀表板時鐘置於頂部、中央或底部
+    size:
+      _: 時鐘大小
+      help: 儀表板時鐘大小，從奈米到大型，以其區域比例表示
+    date_format: Date format
+    date_pattern: Custom date pattern
+  title: 時鐘
+  zone: 時區
+  date_format:
+    _: Date format
+    custom: Custom
+    default: Language default
+  date_pattern:
+    _: Custom date pattern
+    hint: 'Example: dd.MM.yyyy'
+  example:
+    date_pattern: dd.MM.yyyy
+common:
+  actions:
+    cancel: 取消
+    retry: 重試
+    save: 儲存
+  date:
+    long: '{{.Month}}{{.Day}}日 {{.Weekday}}'
+    month_day: '{{.Month}}{{.Day}}日'
+    month_year: '{{.Year}}年{{.Month}}'
+    short: '{{.ShortMonth}}{{.Day}}日'
+    short_weekday: '{{.ShortMonth}}{{.Day}}日 {{.ShortWeekday}}'
+  day:
+    fri: 星期五
+    mon: 星期一
+    sat: 星期六
+    sun: 星期日
+    thu: 星期四
+    tue: 星期二
+    wed: 星期三
+  day_short:
+    fri: 週五
+    mon: 週一
+    sat: 週六
+    sun: 週日
+    thu: 週四
+    tue: 週二
+    wed: 週三
+  meridiem:
+    am: 上午
+    pm: 下午
+  month:
+    apr: 4月
+    aug: 8月
+    dec: 12月
+    feb: 2月
+    jan: 1月
+    jul: 7月
+    jun: 6月
+    mar: 3月
+    may: 5月
+    nov: 11月
+    oct: 10月
+    sep: 9月
+  month_short:
+    apr: 4月
+    aug: 8月
+    dec: 12月
+    feb: 2月
+    jan: 1月
+    jul: 7月
+    jun: 6月
+    mar: 3月
+    may: 5月
+    nov: 11月
+    oct: 10月
+    sep: 9月
+  states:
+    connected: 已連線
+    connecting: 連線中…
+    'off': 關閉
+    'on': 開啟
+    unavailable: 無法使用
+    unset: 未設定
+    waiting: 等待中
+  time:
+    am: '上午{{.Hour}}點'
+    am_minute: '上午{{.Hour}}:{{.Minute}}'
+    pm: '下午{{.Hour}}點'
+    pm_minute: '下午{{.Hour}}:{{.Minute}}'
+controls:
+  dock:
+    _: 固定列位置
+    hide: 隱藏固定列於
+  volume: 音量面板位置
+customdashboards:
+  group:
+    dashboard: 儀表板 {{.N}}
+  on_screen: '{{.Page}}（{{.Screen}}）'
+  option:
+    dashboard:
+      none: 無
+      tessera: Tessera
+    icon:
+      default: 預設
+    view:
+      first: 第一個檢視
+  page: 頁面 {{.N}}
+  screen:
+    dashboard: 儀表板
+    landscape: 橫向
+    portrait: 直向
+  setting:
+    app:
+      _: 應用程式 ID
+      help: 開啟應用程式動作的 ID，小寫字母、數字、- 與 _；留空則使用 {{.ID}}
+    dashboard:
+      _: 儀表板
+      help: 應用程式開啟的 Home Assistant 儀表板或 Tessera；選取「無」會移除該應用程式
+    icon:
+      _: 圖示
+      help: 應用程式與固定列中的圖示；預設使用 {{.Icon}}
+    kept:
+      _: 保持載入
+      help: 離開後儀表板仍在背景保持開啟；開啟較快，但使用較多記憶體
+    name:
+      _: 名稱
+      help: 應用程式在應用程式清單與固定列中的名稱
+    tessera:
+      _: 未選取 Tessera 儀表板時支援 Tessera 頁面
+    view:
+      _: 檢視
+      help: 要開啟的儀表板檢視或 Tessera 頁面；留空則開啟第一個
+  tessera_page: Tessera 頁面
+  title: 自訂儀表板
+dashboard:
+  title: 儀表板
+datetime:
+  title: 日期與時間
+debug:
+  clocks: 時鐘
+  fps:
+    _: 視覺畫面幀率上限
+    value: '{{.N}} fps'
+  page_memory:
+    value: '{{.N}} MB'
+  seed:
+    _: 視覺種子
+    random: 隨機
+    value: '#{{.N}}'
+  title: 開發人員選項
+  touches:
+    _: 按壓手指數：{{.N}}
+    gesture: 上一個手勢：{{.Name}}
+  visuals: 視覺效果
+delay:
+  10m: 10 分鐘
+  10s: 10 秒
+  15m: 15 分鐘
+  15s: 15 秒
+  1m: 1 分鐘
+  2m: 2 分鐘
+  30m: 30 分鐘
+  30s: 30 秒
+  3m: 3 分鐘
+  45s: 45 秒
+  5m: 5 分鐘
+  5s: 5 秒
+  never: 永不
+delivery:
+  stream: 串流
+  whole: 先下載
+diag:
+  group:
+    diagnostics: 診斷
+  option:
+    page_memory:
+      none: 無限制
+  setting:
+    interval:
+      _: 指標間隔
+      help: 傳送至 Home Assistant 的診斷感測器更新間隔秒數，10 至 3600
+    low_memory:
+      _: 低記憶體模式
+      help: 以 Chromium 的低階裝置模式執行投放引擎；變更此設定會重新啟動引擎
+    min_cores:
+      _: 最低 CPU 核心數
+      help: MediaTek 熱插拔驅動程式保持上線的最少 CPU 核心數
+    page_memory:
+      _: 頁面記憶體上限
+      help: 投放引擎頁面的 JavaScript 堆積上限，單位 MB；「無限制」保留 Chromium 預設值
+dial:
+  group:
+    youtube: YouTube
+  setting:
+    enabled:
+      _: 啟用
+      help: 在無 Google Cast 的情況下，讓裝置顯示於 YouTube、YouTube Music 與 YouTube TV 手機應用程式中
+    keep_playing:
+      _: 手機中斷連線時繼續播放
+      help: 最後一支手機離開後仍繼續播放
+display:
+  alerts: 警示樣式
+  auto: 自動亮度
+  brightness: 亮度
+  clock: 時鐘
+  font: 字型
+  idle: 螢幕保護程式
+  marks: 隱私指示器
+  poster: 桌布
+  presence: 感測器
+  size: 大小
+  style: 樣式
+  theme: 佈景主題
+  timer: 計時器樣式
+  title: 顯示
+dock:
+  group:
+    dock: 充電底座
+  setting:
+    flash:
+      _: 鬧鐘時閃爍夜燈
+      help: 鬧鐘或計時器響鈴時，充電底座的夜燈會閃爍
+doorbell:
+  add: 新增門鈴
+  added: 已新增
+  answer_sound:
+    last: 上次使用
+    'off': 關閉
+    'on': 開啟
+  app: 門鈴
+  autosetup: 自動設定
+  camera:
+    pictures:
+      _: 事件圖片來源
+      hint: 顯示此門口的 Home Assistant 攝影機
+    title: Home Assistant 攝影機
+  cameras: '{{.N}} 台攝影機'
+  channel: 頻道 {{.N}}
+  checking: 檢查中…
+  connect: 連線
+  entity:
+    answer_sound: 門鈴應答音效
+    chime: 門鈴鈴聲音效
+    door:
+      events: 門鈴 {{.N}} 事件來源
+      full_duplex: 門鈴 {{.N}} 全雙工音訊
+      name: 門鈴 {{.N}} 名稱
+      talk: 門鈴 {{.N}} 對講來源
+      video: 門鈴 {{.N}} 視訊來源
+    live_for: 門鈴即時影像開啟時間
+    notify: 門鈴通知音效
+    ring_for: 門鈴響鈴時間
+    style: 門鈴通知樣式
+    tab: 門鈴儀表板分頁
+    visitor: 門鈴響鈴樣式
+  event:
+    dog_cat: '{{.Door}} 有動物'
+    motion: '{{.Door}} 偵測到移動'
+    package: '{{.Door}} 有包裹'
+    people: '{{.Door}} 有人'
+    vehicle: '{{.Door}} 旁有車輛'
+    visitor: '{{.Door}} 有人來訪'
+  events:
+    via: '{{.State}}（透過 {{.Source}}）'
+  fellback: '{{.Line}}（Reolink 失敗）'
+  field:
+    host: IP 位址或主機名稱
+    host_port: 加入 :port 以略過探索
+    name: 名稱
+    password: 密碼
+    rtsp: RTSP URL
+    stream: 串流
+    uid: UID
+    user: 使用者
+  forget: 移除
+  group:
+    doorbell: 門鈴
+  lock:
+    _: 鎖定
+    confirm: 再點一次以解鎖
+  looking: 正在 Home Assistant 中搜尋…
+  manual: 手動
+  needs:
+    _: 輸入 UID 或 IP 位址或主機名稱
+    host: 輸入 IP 位址或主機名稱
+    rtsp: 輸入 RTSP URL
+  none: 尚未設定門鈴
+  notsaved: 未儲存
+  offline: 離線
+  saved: 已儲存
+  sensor:
+    animal: 動物感測器
+    motion: 移動感測器
+    none: 無
+    package: 包裹感測器
+    person: 人員感測器
+    vehicle: 車輛感測器
+    visitor: 響鈴感測器
+  setting:
+    answer_sound:
+      _: 以聲音應答
+      help: 響鈴開啟即時影像時的喇叭狀態
+    chime:
+      _: 鈴聲音效
+      help: 訪客按門鈴時播放的音效
+    door:
+      events:
+        _: 事件
+        help: 門鈴事件來源：Reolink、ONVIF、Home Assistant 或自動
+      full_duplex:
+        _: 全雙工音訊
+        help: 說話時仍可聽見訪客；可能會產生回音。
+      name:
+        _: 名稱
+        help: 顯示於門鈴警示與即時影像標題的門口名稱
+      talk:
+        _: 對講
+        help: 對講傳送至門鈴的方式：Reolink、ONVIF 或自動
+      video:
+        _: 視訊
+        help: 門鈴即時視訊來源：Reolink、ONVIF、RTSP 或 Home Assistant
+    live_for:
+      _: 保持即時影像開啟
+      help: 門鈴即時影像保持開啟的時間，1 至 10 分鐘
+    notify:
+      _: 通知音效
+      help: 除訪客按鈴外的門鈴偵測播放的音效
+    ring_for:
+      _: 響鈴持續時間
+      help: 訪客按鈴後鈴聲重複與警示顯示的持續時間
+    style:
+      _: 通知樣式
+      help: 除訪客按鈴外的偵測顯示方式：螢幕預設、無、橫幅、卡片、全螢幕或快顯訊息
+    tab:
+      _: 儀表板分頁
+      help: 設定門口後在儀表板新增門鈴分頁
+    visitor:
+      _: 按鈴樣式
+      help: 訪客按鈴的顯示方式；「應答」會立即開啟即時影像
+  slot: 門鈴 {{.N}}
+  source:
+    auto: 自動
+    ha: Home Assistant
+    ha_reolink: Home Assistant（Reolink 整合）
+    nvr: Reolink NVR
+    onvif: ONVIF
+    reolink: Reolink
+    rtsp: RTSP
+  status:
+    events: 事件
+    login: 使用者或密碼錯誤
+    none: Home Assistant 中沒有門鈴
+    ready: 已連線 {{.Count}} 個
+    unreachable: 無法連線至門鈴
+    unsupported: 此來源不支援
+    video: 視訊
+  stream:
+    main: 主串流
+    sub: 子串流
+  tried: '{{.Source}} 失敗：{{.Why}}'
+  video:
+    connecting: 透過 {{.Source}} 連線中
+    failed: '{{.Why}}（{{.Source}}）'
+    working: 透過 {{.Source}} 運作中
+  watch: 觀看
+  why:
+    camera: 此門鈴沒有即時視訊
+    decoder: 此螢幕無法播放此門鈴的視訊
+    fallback: 正在顯示 Home Assistant 視訊，無對講
+    lock: 無法變更鎖定：{{.Why}}
+    lost: 與門鈴失去連線，正在重試
+    nocamera: 請選擇 Home Assistant 攝影機
+    nopassword: 請輸入門鈴密碼
+    other: 該位址有其他門鈴回應
+    refused: 登入被拒絕（代碼 {{.Code}}）
+    talk: 無法對講：{{.Why}}
+    toobig: 主串流對此螢幕過大，改顯示子串流
+    unreachable: 無法連線至門鈴
+edge:
+  bottom: 底部
+  left: 左側
+  right: 右側
+  top: 頂部
+face:
+  analog: 類比
+  analog-seconds: 類比秒數
+  atomic: 原子
+  bars: 條狀
+  binary: 二進位
+  cards: 卡片
+  flip: 翻頁
+  math: 數學
+  neon: 霓虹
+  nixie: 輝光管
+  none: 無
+  octagon: 八角形
+  overlap: 重疊
+  plain: 簡樸
+  railway: 鐵路
+  reel: 膠卷
+  roman: 羅馬
+  segments: 區段
+  smiley: 笑臉
+  spoken: 語音
+  stack: 堆疊
+  words: 文字
+features:
+  airplay:
+    _: AirPlay
+    hint: 從 Mac 或 iPhone 鏡像
+  cast:
+    _: Cast 接收器
+    hint: 從手機或應用程式投放
+  dial:
+    _: YouTube 投放
+    hint: 不需 Google Cast 即可使用 YouTube、YouTube Music 與 YouTube TV
+  groups:
+    _: 喇叭群組
+    hint: 在 Google Home 喇叭群組中播放
+  iptv:
+    _: IPTV
+    hint: 伺服器與帳號
+  jellyfin:
+    _: Jellyfin
+    hint: 伺服器與登入
+  mealie:
+    _: Mealie
+    hint: 食譜與烹飪模式
+  output:
+    _: 藍牙耳機與喇叭
+    hint: 在此裝置上播放其聲音
+  plex:
+    _: Plex
+    hint: 登入、設定檔與伺服器
+  proxy:
+    _: 藍牙代理
+    hint: 適用於 Home Assistant 的藍牙 LE 代理
+  rtsp:
+    _: 攝影機串流
+    hint: RTSP 與 ONVIF，供 Home Assistant 與錄影機使用
+  sendspin:
+    _: Sendspin
+    hint: 全屋音訊
+  speaker:
+    _: 藍牙喇叭
+    hint: 從手機透過藍牙播放
+  stremio:
+    _: Stremio
+    hint: 電影與影集的附加元件
+  title: 已連線的服務
+  twitch:
+    _: Twitch
+    hint: 登入、聊天、廣告與點數
+  smb:
+    _: SMB network videos
+    hint: SMB 2/3
+feedback:
+  group:
+    feedback: 回饋音效
+  setting:
+    cancel:
+      _: 取消音效
+      help: 取消語音請求時播放的音效
+    chime:
+      _: 裝置提示音
+      help: 音量變更時播放的音效；設為「無」會關閉其他回饋音效
+    failure:
+      _: 失敗音效
+      help: 語音請求失敗時播放的音效
+    hold:
+      _: 靜音長按音效
+      help: 長按靜音按鈕時播放的音效，即使裝置提示音設為「無」也一樣
+    mute:
+      _: 靜音音效
+      help: 麥克風靜音時播放的音效
+    unmute:
+      _: 取消靜音音效
+      help: 麥克風取消靜音時播放的音效
+font:
+  style: 樣式預設
+  title: 字型
+frontend:
+  entity:
+    password: 管理員密碼
+    webdav: Device files via WebDAV (HTTPS)
+gesture:
+  double-tap: 連點兩下
+  fingers: 以 {{.N}} 指{{.Move}}
+  hold: 長按
+  pinch-in: 捏合
+  pinch-out: 展開
+  swipe-down: 向下滑動
+  swipe-left: 向左滑動
+  swipe-right: 向右滑動
+  swipe-up: 向上滑動
+  tap: 輕點
+home:
+  all: 全部
+  area:
+    count: '{{.N}} / {{.Of}}'
+  check: 重新檢查
+  checking: 正在檢查 Home Assistant…
+  combine: 包含開關
+  dashboard: 模式
+  devices: 選擇裝置
+  empty: 沒有可顯示的項目
+  enable: 啟用
+  enabled: 啟用居家控制
+  everything:
+    cameras: 所有攝影機
+    lights: 所有燈光
+    switches: 所有開關
+  failed: 無法從 Home Assistant 載入
+  group:
+    _: 依區域分組
+    all: 所有區域顯示在同一張卡片
+    from: 裝置數達 {{.N}} 個以上的區域
+    home: 居家控制
+    none: 每台裝置各自一張卡片
+  label:
+    count: '{{.N}} 台裝置{{if ne .N 1}}{{end}}'
+  loading: 載入中…
+  noarea: 無區域
+  none: 無
+  'off':
+    _: Home Assistant 已關閉
+    hint: 在「設定 → 居家控制」中開啟居家控制
+  picked:
+    areas: '{{.N}} 個區域{{if ne .N 1}}{{end}}'
+    entities: '{{.N}} 台裝置{{if ne .N 1}}{{end}}'
+    labels: '{{.N}} 個標籤{{if ne .N 1}}{{end}}'
+  reconnecting: 正在重新連線至 Home Assistant…
+  refused:
+    _: 不允許執行動作
+    hint: 開啟 ESPHome，按下 {{.Name}} 上的設定齒輪，並啟用「允許裝置執行 Home Assistant 動作」。
+  saver:
+    _: 螢幕保護程式
+    'off': 在 Tessera 的螢幕設定中開啟自動待機，才能使用其螢幕保護程式
+  search: 搜尋
+  selection:
+    cameras: 攝影機
+    lights: 燈光
+    switches: 開關
+  setting:
+    combine:
+      _: 包含開關
+      help: 開啟「控制燈光」時，在「燈光」分頁顯示所選的 Home Assistant 開關
+    control:
+      lights:
+        _: 控制燈光
+        help: 在原生儀表板新增「燈光」分頁，用來開關所選的 Home Assistant 燈光
+      switches:
+        _: 控制開關
+        help: 在原生儀表板新增「開關」分頁，用來開關所選的 Home Assistant 開關
+    dashboard:
+      _: 儀表板
+      help: 選擇居家儀表板：原生、Rings、Tessera 或 Home Assistant
+    enabled:
+      _: 啟用居家控制
+      help: 開啟或關閉居家控制；關閉後會隱藏所有儀表板並停止 Home Assistant 動作
+    group:
+      lights:
+        _: 燈光分組門檻
+        help: 區域內燈光達此數量時共用一張卡片；0 表示各自一張卡片
+      switches:
+        _: 開關分組門檻
+        help: 區域內開關達此數量時共用一張卡片；0 表示各自一張卡片
+    rings:
+      depth:
+        _: Rings 深度
+        help: 焦點圓環外繪製的圓環層數，1 至 4
+      group:
+        _: Rings：分組方式
+        help: 依房間（樓層、區域，再依類型）或依系統（類型，再依區域）排列 Rings
+      hidden_areas:
+        _: Rings：隱藏的區域
+        help: 不顯示於 Rings 的 Home Assistant 區域，以逗號分隔的區域 ID
+      hidden_floors:
+        _: Rings：隱藏的樓層
+        help: 不顯示於 Rings 的 Home Assistant 樓層，以逗號分隔的樓層 ID
+      hidden_kinds:
+        _: Rings：隱藏的類型
+        help: 不顯示於 Rings 的裝置類型，例如燈光、門鎖或攝影機
+      labels:
+        _: Rings：標籤
+        help: Rings 只顯示具有這些 Home Assistant 標籤之一的實體；留空則顯示全部
+      look:
+        _: Rings 外觀
+        help: 將 Rings 繪製成輪圖、冰柱圖或放射圖
+      side:
+        _: Rings：詳細資訊側
+        help: 將 Rings 詳細資訊面板置於左側或上方，或右側或下方
+    tessera:
+      bottom:
+        _: Tessera：自底部向上滑動
+        help: 在 Tessera 中自底部邊緣向上滑動所開啟的內容：頁面面板、首頁或無
+      columns:
+        _: Tessera 長邊圖磚數
+        help: 螢幕長邊的 Tessera 圖磚數量，1 至 12
+      follow:
+        _: Tessera：頁面跟隨手指
+        help: 在 Tessera 頁面間滑動時，頁面會跟隨手指移動
+      home_after_idle:
+        _: Tessera：螢幕保護程式結束後返回首頁
+        help: 螢幕保護程式結束時，Tessera 會返回其首頁
+      rows:
+        _: Tessera 短邊圖磚數
+        help: 螢幕短邊的 Tessera 圖磚數量，1 至 12
+      themed:
+        _: Tessera：使用此裝置的主題
+        help: 讓 Tessera 使用此裝置的主題色彩而非其本身的色彩
+      turn:
+        _: Tessera：頁面轉場
+        help: Tessera 在頁面間播放的動畫：無、滑動、覆蓋、顯現、堆疊、縮放或淡入淡出
+      landscape:
+        _: 'Tessera: landscape screen'
+        help: Offers the landscape Tessera screen to Home Assistant on boards that turn
+      portrait:
+        _: 'Tessera: portrait screen'
+        help: Offers the portrait Tessera screen to Home Assistant on boards that turn
+  tab:
+    labels: 標籤
+    manual: 手動
+  tessera:
+    bottom: 自底部向上滑動
+    columns: 長邊
+    follow: 頁面跟隨手指
+    grid: 格線
+    return: 螢幕保護程式結束後返回首頁
+    rows: 短邊
+    themed: 使用此裝置的主題
+    turn: 頁面轉場
+    landscape: Enable landscape
+    portrait: Enable portrait
+  tile:
+    all:
+      'off': 全部關閉
+      'on': 全部開啟
+    area: '{{.N}} / {{.Of}} 開啟'
+    level: '{{.N}}%'
+  title: 居家控制
+  unconnected:
+    _: 未連線
+    hint: 將 {{.Name}} 新增至 Home Assistant
+homealarm:
+  app: 住家警報
+  arm: 警戒
+  blueprint:
+    date: 日期
+    link: 連結
+    location: 位置
+    log: 狀態記錄
+    sheet: 工作表
+    time: 時間
+    type: 類型
+  chip:
+    alarm: 警報
+    armed: 已警戒
+    delay: 延遲
+    ready: 就緒
+  class:
+    carbon_monoxide: CO
+    door: 門
+    garage_door: 車庫門
+    gas: 瓦斯
+    moisture: 漏水
+    motion: 移動
+    occupancy: 有人
+    opening: 開啟
+    presence: 在場
+    safety: 安全
+    smoke: 煙霧
+    sound: 聲音
+    tamper: 防拆
+    vibration: 震動
+    window: 窗戶
+  code:
+    enter: 輸入密碼
+    first: 請先輸入密碼
+    title: 輸入密碼
+  console:
+    by: 由
+    log: 事件記錄
+    prompt: 輸入密碼或選擇功能
+  disarm: 解除警戒
+  emergency: 緊急
+  entity:
+    arming:
+      show: 警戒時顯示住家警報
+      sound: 住家警報警戒音效
+    look: 住家警報外觀
+    pending:
+      show: 進入延遲時顯示住家警報
+      sound: 住家警報進入延遲音效
+    settled:
+      for: 住家警報多久後隱藏
+      show: 已警戒或解除時顯示住家警報
+      sound: 住家警報已警戒與解除音效
+    tab: 住家警報儀表板分頁
+    triggered:
+      show: 觸發時顯示住家警報
+      sound: 住家警報觸發音效
+  faults: 故障
+  flip:
+    state: 狀態
+    time: 時間
+  group:
+    homealarm: 住家警報
+  hold: 長按觸發
+  look:
+    blueprint: 藍圖
+    card: 卡片
+    console: 控制台
+    dial: 轉盤
+    flip: 翻牌板
+    hardware: 硬體
+    keypad: 鍵盤
+    matrix: 矩陣
+    minimal: 極簡
+    neon: 霓虹
+    ring: 圓環
+    shield: 盾牌
+    terminal: 終端機
+    vault: 金庫
+  mode:
+    armed_away: 外出
+    armed_custom_bypass: 旁路
+    armed_home: 在家
+    armed_night: 夜間
+    armed_vacation: 度假
+  neon:
+    state: 系統狀態
+  none: Home Assistant 中沒有警報面板
+  notready:
+    many: 尚未就緒：{{.N}} 個區域開啟
+    one: 尚未就緒：{{.Zone}} 開啟
+  ok: 確定
+  panic: 恐慌
+  pick: 選擇一項
+  plate:
+    entry: 進入
+    exit: 離開
+    idle: 閒置
+    link: 連線
+    lost: 失去連線
+    mode: 系統模式
+    normal: 正常
+    system: 系統
+    time: 本地時間
+  recent: 最近
+  refused: Home Assistant 拒絕了該操作
+  rehearsal: 預演，未傳送任何內容
+  sending: 傳送中…
+  setting:
+    arming:
+      show:
+        _: 警戒時顯示
+        help: 警報面板正在警戒時開啟警報畫面
+      sound:
+        _: 警戒音效
+        help: 警報面板開始警戒時播放一次的音效
+    entity:
+      _: 警報面板
+      help: 此裝置顯示的 Home Assistant 警報面板實體；留空則選取唯一的一個
+    hidden:
+      _: 隱藏的區域
+      help: 不在警報畫面顯示的區域實體，以逗號分隔
+    look:
+      _: 外觀
+      help: 警報畫面的視覺樣式，例如鍵盤、盾牌或終端機
+    pending:
+      show:
+        _: 進入延遲時顯示
+        help: 在進入延遲期間開啟警報畫面
+      sound:
+        _: 進入延遲音效
+        help: 進入延遲期間重複播放音效，直到警報狀態變更或畫面關閉
+    settled:
+      for:
+        _: 之後隱藏
+        help: 警戒或解除後警報畫面停留的時間：5 秒至永不
+      show:
+        _: 已警戒或解除時顯示
+        help: 警報面板完成警戒或解除時開啟警報畫面
+      sound:
+        _: 已警戒與解除音效
+        help: 警報面板完成警戒或解除時播放一次的音效
+    tab:
+      _: 儀表板分頁
+      help: 選擇警報面板後，在儀表板新增住家警報分頁
+    triggered:
+      show:
+        _: 觸發時顯示
+        help: 警報觸發時開啟警報畫面
+      sound:
+        _: 觸發音效
+        help: 警報觸發期間重複播放音效，直到狀態變更或畫面關閉
+    zones:
+      _: 顯示的區域
+      help: 選取警報畫面列出的警報面板區域
+  status:
+    armed_away: 外出警戒
+    armed_custom_bypass: 旁路警戒
+    armed_home: 在家警戒
+    armed_night: 夜間警戒
+    armed_vacation: 度假警戒
+    arming: 警戒中
+    disarmed: 已解除
+    disarming: 解除中
+    pending: 進入延遲
+    triggered: 已觸發
+    unavailable: 無法使用
+    unset: 沒有警報面板
+    waiting: 等待 Home Assistant
+  terminal:
+    command: 指令
+    status: 系統狀態
+  zone:
+    active: 作用中
+    battery: 電量不足
+    bypassed: 已旁路
+    clear: 正常
+    closed: 已關閉
+    fault: 故障
+    idle: 閒置
+    lost: 失去連線
+    open: 已開啟
+    tamper: 防拆
+    trouble: 異常
+  zones:
+    _: 區域
+    count: '{{.Secure}} 安全 / {{.Open}} 開啟'
+    page: 區域 {{.From}}–{{.To}} / {{.Of}}
+    shown: '{{.N}} / {{.Of}}'
+hours:
+  '12': 12 小時
+  '24': 24 小時
+idle:
+  after:
+    _: 延後啟動
+    title: 延後啟動
+  entity:
+    photo_details: 螢幕保護程式照片資訊
+    photo_every: 螢幕保護程式換下一張照片間隔
+    photo_fit: 螢幕保護程式照片顯示方式
+    photo_transition: 螢幕保護程式照片轉場效果
+  face: 時鐘樣式
+  group:
+    idle: 螢幕保護程式
+  label: 視覺效果標籤
+  media:
+    _: 暫停後關閉播放器
+    hint: 音訊與視訊播放器
+  night:
+    _: 夜間模式
+    after: 多久後開始
+    hint: 房間昏暗時
+    lux:
+      _: 暗於
+      value: '{{.N}} lx'
+    mode: 模式
+  none: 無
+  'off': 關閉螢幕
+  setting:
+    after:
+      _: 閒置後啟動螢幕保護
+      help: 開啟螢幕保護程式前的閒置時間；「永不」表示不會自動開啟
+    align:
+      _: 閒置時鐘水平位置
+      help: 螢幕保護程式時鐘的水平位置：左、中、右或隨機
+    backing:
+      _: 閒置時鐘背景
+      help: 螢幕保護程式時鐘後方的樣式：無、半透明底色或卡片
+    face:
+      _: 閒置時鐘樣式
+      help: 螢幕保護程式顯示的時鐘樣式；「無」表示不顯示時鐘
+    media:
+      _: 暫停後關閉播放器
+      help: 暫停的音訊或視訊播放器在此時間後停止；「永不」表示不關閉
+    night:
+      _: 夜間模式
+      after:
+        _: 夜間模式延遲時間
+        help: 在昏暗房間內閒置多久後啟動夜間模式：1 至 30 分鐘
+      help: 在昏暗房間內的行為：不變、調暗、調暗並顯示時鐘或關閉螢幕
+      lux:
+        _: 夜間模式低於
+        help: 環境光亮度（0 到 100 lux），低於此值視為房間昏暗
+    photo_details:
+      _: 照片資訊
+      help: 顯示螢幕保護程式每張照片已知的說明、地點與年月
+    photo_every:
+      _: 換下一張照片間隔
+      help: 螢幕保護程式換下一張照片的頻率：10 秒至 5 分鐘
+    photo_fit:
+      _: 照片顯示方式
+      help: 螢幕保護程式照片填滿螢幕的方式，例如填滿、符合、加框或慢速平移
+    photo_transition:
+      _: 轉場效果
+      help: 螢幕保護程式照片之間的效果：無、淡入淡出、滑動、縮放、擦除或溶解
+    position:
+      _: 閒置時鐘垂直位置
+      help: 螢幕保護程式時鐘的垂直位置：上、中、下或隨機
+    saver:
+      _: 螢幕保護程式模式
+      help: 顯示哪種螢幕保護程式：本裝置內建、Tessera 或 Home Assistant 儀表板
+    size:
+      _: 閒置時鐘大小
+      help: 螢幕保護程式時鐘的大小，從迷你到大型
+    visual1:
+      _: 閒置視覺效果 1
+      help: 第一個螢幕保護程式位置：視覺效果、照片、無或關閉螢幕
+      source:
+        _: 閒置視覺效果 1 聆聽來源
+        help: 第一個螢幕保護程式視覺效果反應的音訊來源：麥克風、喇叭或兩者
+    visual2:
+      _: 閒置視覺效果 2
+      help: 第二個螢幕保護程式位置，與第一個共用螢幕：視覺效果、照片或無
+      source:
+        _: 閒置視覺效果 2 聆聽來源
+        help: 第二個螢幕保護程式視覺效果反應的音訊來源：麥克風、喇叭或兩者
+    wake:
+      _: 喚醒手勢
+      help: 關閉螢幕保護程式的觸控手勢；預設為輕點
+  source1: 視覺效果 1 音訊
+  source2: 視覺效果 2 音訊
+  title: 螢幕保護程式
+  visual1: 視覺效果 1
+  visual2: 視覺效果 2
+ink:
+  amber: 琥珀
+  blue: 藍
+  cyan: 青
+  green: 綠
+  pink: 粉紅
+  red: 紅
+  theme: 主題
+  violet: 紫
+iptv:
+  all: 所有頻道
+  app: IPTV
+  connecting: 正在連線至您的 IPTV 伺服器…
+  empty: 這裡沒有頻道
+  expires: 帳戶到期日
+  find: 搜尋頻道
+  group:
+    iptv: IPTV
+  allmovies: 所有電影
+  allshows: 所有節目
+  cast: 投放：{{.Names}}
+  director: 導演：{{.Name}}
+  episode: 第 {{.N}} 集
+  findmovies: 搜尋電影
+  findshows: 搜尋節目
+  hours: '{{.N}} 小時'
+  hours_minutes: '{{.H}} 小時 {{.M}} 分鐘'
+  kinds: '{{.N}} 個類別'
+  live: 直播電視
+  minutes: '{{.N}} 分鐘'
+  movies: 電影
+  none: 尚無內容
+  play: 播放
+  season: 第 {{.N}} 季
+  series: 影集
+  noaccount: 請在設定中輸入播放清單網址，或您的 IPTV 伺服器、使用者名稱與密碼
+  noguide: 無節目表
+  favorites: 我的最愛
+  more: '還有 {{.N}} 個'
+  picks:
+    live: 直播電視分類
+    all: 所有分類
+    none: 無
+    find: 搜尋分類
+    count: '{{.N}} / {{.Of}}'
+  nothing: 找不到頻道
+  refused: IPTV 伺服器拒絕此帳戶
+  setting:
+    password:
+      _: 密碼
+      help: IPTV 帳戶的密碼
+    playlist:
+      _: 播放清單
+      help: M3U 頻道清單的網址；設定後會顯示清單中的頻道，而不使用下方的帳戶
+    server:
+      _: 伺服器
+      help: IPTV 供應商的 Xtream Codes 伺服器位址，例如 tv.example.com:8080；未指定通訊協定時預設為 http
+    user_agent:
+      _: 使用者代理程式
+      help: 每次向 IPTV 供應商發出請求時送出的播放器名稱
+    username:
+      _: 使用者名稱
+      help: IPTV 帳戶的使用者名稱
+  starting: 啟動中…
+  status:
+    _: 狀態
+    connecting: 連線中…
+    noaccount: 未設定帳戶
+    ready: 已連線
+    refused: 帳戶遭拒
+    unreachable: 無法連線至伺服器
+  unreachable: 無法連線至您的 IPTV 伺服器
+  ungrouped: 其他頻道
+jellyfin:
+  app: Jellyfin
+  asking: 正在取得登入代碼…
+  connecting: 正在連線至 Jellyfin…
+  refused: Jellyfin 已將此裝置登出
+  unreachable: 無法連線至您的 Jellyfin 伺服器
+  user: 登入身分
+  row:
+    resume: 繼續觀看
+    nextup: 接下來播放
+    latest: 最近新增
+    latest_in: '{{.Name}} 最新新增'
+  search:
+    _: 搜尋
+    hint: 搜尋電影、節目與音樂
+    movies: 電影
+    shows: 節目
+    episodes: 集數
+    music: 音樂
+  sort:
+    _: 排序：{{.Name}}
+    title: 標題
+    added: 新增日期
+    released: 發行日期
+    rating: 評分
+    played: 上次播放
+    runtime: 片長
+  signin:
+    _: 登入
+    again: 取得新代碼
+    expired: 代碼已過期
+    failed: 無法連線至 Jellyfin 進行登入
+    disabled: 您的 Jellyfin 伺服器已停用快速連線。請在儀表板的「一般」中啟用。
+    go: 在手機上的 Jellyfin 應用程式中開啟
+    where: 設定 → 快速連線
+    enter: 並輸入
+    hint: 從其他 Jellyfin 應用程式使用快速連線登入，即可在此觀看您的媒體庫
+    noserver: 輸入您的 Jellyfin 伺服器位址以開始，例如 192.168.1.10:8096
+    settings: 伺服器設定
+    title: 登入 Jellyfin
+    waiting: 等待核准…
+  status:
+    _: 狀態
+    connecting: 連線中…
+    ready: 已連線
+    refused: 已被 Jellyfin 登出
+    signedout: 未登入
+    signing: 登入中…
+    unreachable: 無法連線至伺服器
+    noserver: 未設定伺服器
+  empty: 尚無內容
+  episode: S{{.S}} E{{.E}}
+  episodes: '{{.N}} 集'
+  fromstart: 從頭播放
+  home: 首頁
+  hours: '{{.N}} 小時'
+  hours_minutes: '{{.H}} 小時 {{.M}} 分鐘'
+  categories: 類別
+  library: 媒體庫
+  mark_unwatched: 標記為未觀看
+  mark_watched: 標記為已觀看
+  minutes: '{{.N}} 分鐘'
+  nothing: 找不到內容
+  recommended: 推薦
+  see_all: 查看全部
+  shuffle: 隨機播放
+  subtitles: 字幕：{{.Name}}
+  titles: '{{.N}} 部作品'
+  unwatched_only: 未觀看
+  play: 播放
+  resume: 從 {{.Time}} 繼續播放
+  signout: 登出
+  unwatched: '{{.N}} 部未觀看'
+  group:
+    jellyfin: Jellyfin
+  setting:
+    server:
+      _: Jellyfin 伺服器
+      help: Jellyfin 應用程式播放來源的 Jellyfin 伺服器位址；未指定通訊協定時預設為 http
+  cantplay: This can't be played here
+keyboard:
+  code_expired: 代碼已過期
+  compact: 精簡
+  enter: 確定
+  full_width: 全寬
+  hide: 隱藏
+  large: 大型
+  refresh: 重新整理
+  search: 搜尋
+  size: 鍵盤大小
+  standard: 標準
+language:
+  name: 繁體中文
+lock:
+  again: 再輸入一次
+  change: 變更 PIN
+  clear:
+    _: 移除 PIN
+    what: 確定嗎？這將會解除設定鎖定。
+  enter: 輸入 PIN
+  entity:
+    pin: 設定鎖定
+  mismatch: PIN 不一致，請輸入新的 PIN
+  new: 輸入新的 PIN，4 到 8 位數字
+  next: 下一步
+  set: 設定 PIN
+  title: 設定
+  wait: 請在 {{.Seconds}} 秒後再試
+  wrong: PIN 錯誤
+look:
+  default: 預設
+  full: 全螢幕
+  panel: 面板中
+  place: 位置
+  stage:
+    listening: 聆聽中
+    responding: 回應中
+    waiting: 等待中
+  title: 視覺效果
+lovelace:
+  default: 預設儀表板
+  entity:
+    dashboard: 儀表板
+    saver_dashboard: 螢幕保護程式儀表板
+    saver_kept: 保持螢幕保護程式載入
+    saver_view: 螢幕保護程式檢視
+    theme: 儀表板主題
+    user: 儀表板使用者
+    view: 儀表板檢視
+    saver_scale: Screensaver render scale
+    scale: Dashboard render scale
+  first: 第一個檢視
+  group:
+    lovelace: Home Assistant 儀表板
+  hint:
+    allow: 在 Home Assistant 的 EchoLocal 整合選項中允許使用者
+    integration: 在 Home Assistant 中安裝 EchoLocal 整合
+    user: 在「設定 › 儀表板」中選擇使用者
+  loading: 正在載入 Home Assistant
+  setting:
+    dashboard:
+      _: 儀表板
+      help: 儀表板模式顯示的 Home Assistant 儀表板；留空使用預設儀表板
+    header:
+      _: 標題列
+      help: 儀表板頂部的 Home Assistant 標題列，包含檢視分頁
+    saver_dashboard:
+      _: 螢幕保護程式儀表板
+      help: 作為螢幕保護程式顯示的 Home Assistant 儀表板；留空使用預設儀表板
+    saver_kept:
+      _: 保持螢幕保護程式載入
+      help: 螢幕保護程式儀表板在兩次螢幕保護之間於背景保持開啟
+    saver_view:
+      _: 螢幕保護程式檢視
+      help: 要開啟的螢幕保護程式儀表板檢視；留空開啟第一個檢視
+    sidebar:
+      _: 側邊欄
+      help: 儀表板旁的 Home Assistant 側邊欄
+    theme:
+      _: 主題
+      help: 套用於儀表板頁面的 Home Assistant 主題；留空維持預設主題
+    user:
+      _: 顯示身分
+      help: 儀表板登入的 Home Assistant 使用者
+    view:
+      _: 檢視
+      help: 要開啟的 Home Assistant 儀表板檢視；留空開啟第一個檢視
+    saver_scale:
+      _: Screensaver render scale
+      help: Zoom of the screensaver dashboard page, from 50 to 100 percent
+    scale:
+      _: Render scale
+      help: Zoom of the Home Assistant dashboard page, from 50 to 100 percent
+  theme:
+    default: Home Assistant 預設
+  unreachable:
+    _: 無法連線至 Home Assistant
+    retry: 正在自動重試 · 點選立即重試
+  scale:
+    value: '{{.N}}%'
+mealie:
+  group:
+    mealie: Mealie
+  setting:
+    server:
+      _: Mealie 伺服器
+      help: 食譜應用程式讀取的 Mealie 伺服器位址；未指定通訊協定時假設為 http
+    token:
+      _: Mealie API 權杖
+      help: 在 Mealie 個人檔案的 API Tokens 中建立的 API 權杖；食譜與最愛會以該使用者身分讀取
+media:
+  entity:
+    buttons: 音量按鈕
+    duck: 音樂壓低
+  group:
+    airplay: AirPlay
+    media: 媒體
+    sendspin: Sendspin
+  option:
+    airplay_audio_mode:
+      instant: 即時
+      synced: 與影片同步
+  setting:
+    airplay:
+      _: AirPlay
+      help: 執行 AirPlay 接收器
+    airplay_audio_mode:
+      _: AirPlay 音訊模式
+      help: 即時會隨著 AirPlay 音訊抵達即播放；同步會依傳送端的時間播放
+    autoplay:
+      _: 自動播放
+      help: YouTube 播放器在影片結束時移至下一部影片
+    background:
+      _: 背景播放
+      help: 離開影片頁面時以播放器卡片繼續播放而非停止
+    buttons:
+      _: 音量按鈕
+      help: 靜態設定主音量；動態設定畫面上或播放中的內容音量
+    duck:
+      _: 壓低程度
+      help: 助理對話、通話與鬧鐘期間媒體降低的音量，單位 dB，範圍 -40 至 -3
+    mini:
+      _: 迷你播放器
+      help: 媒體播放且未開啟任何頁面時顯示小型播放列
+    picture_size:
+      _: 子母畫面
+      help: 縮小影片的寬度，以螢幕長邊百分比計；0 為停用
+    player:
+      _: 啟動時開啟播放器
+      help: 開始播放時是否開啟完整播放器卡片
+    sendspin:
+      _: Sendspin
+      help: 執行 Sendspin 播放器
+    tv:
+      _: 預設電視服務
+      help: 語音要求未指定服務時，用來播放頻道的服務
+message:
+  close: 關閉
+microphone:
+  group:
+    microphone: 麥克風
+  setting:
+    cancel:
+      _: 麥克風回音消除
+      help: 播放期間從麥克風移除裝置自身的播放聲
+    denoise:
+      _: 降噪
+      help: 對麥克風擷取執行降噪
+    gain:
+      _: 麥克風增益
+      help: 硬體麥克風增益，單位 dB
+    leveling:
+      _: 麥克風音量平衡
+      help: 自動將麥克風音量調整至固定的語音目標，最高 27 dB
+    mixing:
+      _: 麥克風混音
+      help: 麥克風的組合方式：中央麥克風、延遲加成或廠商波束成形器
+    mute_led:
+      _: 靜音 LED 亮度
+      help: 麥克風靜音 LED 的亮度：微亮或明亮
+    mute_sound:
+      _: 靜音音效
+      help: 麥克風靜音或取消靜音時播放的音效
+    sensitivity:
+      _: 房間靈敏度
+      help: 聆聽動畫回應前需高於房間噪音的 dB，範圍 4 至 20
+mirror:
+  app: 鏡像
+mode:
+  auto: 自動
+  firmware: Tessera
+  lovelace: HA
+  manual: 手動
+  native: 原生
+  rings: Rings
+  tessera: Tessera
+  tessera_native: Tessera native
+music:
+  add: 加入佇列
+  albums: 專輯
+  app: 音樂
+  artists: 藝人
+  back: 返回
+  find: 尋找喇叭
+  group: 分組
+  here: 移到這裡
+  home: 首頁
+  integration: 在 Home Assistant 中更新 EchoLocal 整合
+  kind:
+    album: 專輯
+    artist: 藝人
+    audiobook: 有聲書
+    playlist: 播放清單
+    podcast: Podcast
+    radio: 電台
+    track: 曲目
+  library: 媒體庫
+  mine: 這裡
+  next: 下一首播放
+  none: 沒有 Music Assistant 喇叭
+  nothing: 這裡沒有內容
+  now: 播放中
+  play: 播放
+  playlists: 播放清單
+  queue: 接下來播放
+  quiet: 目前沒有播放
+  radio: 電台
+  recent: 最近播放
+  search: 搜尋
+  searching: 搜尋 Music Assistant
+  similar: 相似
+  speakers: 喇叭
+  starting: 正在開始…
+  unavailable: 無法連線至 Music Assistant
+network:
+  address:
+    _: IP 位址
+    none: 無
+  group:
+    network: 網路與網際網路
+  lease:
+    _: 租約更新
+    hours: '{{.N}} 小時'
+    minutes: '{{.N}} 分鐘'
+    now: 現在
+  mac: MAC 位址
+  router: 路由器
+  setting:
+    home_key:
+      _: 家庭金鑰
+      help: 附近裝置也必須持有的共用金鑰，才能信任為此家庭
+    verify:
+      _: 驗證憑證
+      help: 檢查裝置下載與網頁要求的 TLS 憑證
+    via_home:
+      _: 透過 Home Assistant 下載
+      help: 從 GitHub 與發行檔案主機的下載會經由 Home Assistant
+  ssid: Wi-Fi 網路
+  title: 網路與網際網路
+  via_home:
+    hint: 由 Home Assistant 取得更新
+night:
+  clock: 變暗為時鐘
+  dim: 變暗
+  none: 無
+  'off': 關閉螢幕
+onboard:
+  add: 掃描代碼，然後新增
+  hint: 掃描代碼，然後輸入此位址。
+  or: 或輸入此位址
+  title: 將我新增至 Home Assistant
+peer:
+  cap:
+    audio: 通話
+    broadcast: 廣播
+    live: 即時廣播
+    sync: 設定同步
+    video: 視訊通話
+  checking: 檢查中
+  foreign: 不在此家庭
+  home: 在此家庭
+  open: 沒有家庭金鑰
+photofit:
+  auto: 自動
+  bars: 符合，純色邊緣
+  contain: 符合，模糊邊緣
+  cover: 填滿
+  framed: 加框
+  kenburns: 慢速平移
+photos:
+  app: 相片
+  entity:
+    app:
+      details: 相片應用程式相片資訊
+      every: 相片應用程式切換下一張相片間隔
+      fit: 相片應用程式縮放方式
+      transition: 相片應用程式轉場效果
+      source: Photos app sources
+    google:
+      album1:
+        _: Google 相片相簿 1 連結
+        weight: Google 相片相簿 1 比重
+      album2:
+        _: Google 相片相簿 2 連結
+        weight: Google 相片相簿 2 比重
+      album3:
+        _: Google 相片相簿 3 連結
+        weight: Google 相片相簿 3 比重
+      album4:
+        _: Google 相片相簿 4 連結
+        weight: Google 相片相簿 4 比重
+      enabled: Google 相片
+    immich:
+      albums: Immich 相簿
+      enabled: Immich 相片
+      favorites: 僅限 Immich 最愛
+      key: Immich API 金鑰
+      memories: 優先顯示 Immich 回憶
+      people: Immich 人物
+      quality: Immich 畫質
+      server: Immich 伺服器
+      skip_albums: 略過的 Immich 相簿
+      tags: Immich 標籤
+    status: 相片 {{.Source}} 狀態
+    feed:
+      enabled: JSON Feed enabled
+      refresh: JSON Feed refresh
+      url: JSON Feed URL
+    saver:
+      source: Screen saver sources
+    wallpaper:
+      source: Wallpaper sources
+  google: Google 相片
+  group:
+    google: Google 相片
+    immich: Immich
+    photos: 相片
+    feed: JSON Feed
+  immich: Immich
+  page: 相片
+  quality:
+    fullsize: 原始大小
+    preview: 預覽
+  setting:
+    app:
+      details:
+        _: 相片應用程式相片資訊
+        help: 在相片應用程式中顯示每張相片已知的說明、地點與年月
+      every:
+        _: 相片應用程式切換下一張相片間隔
+        help: 相片應用程式多久切換到下一張相片；選「永不」會維持同一張
+      fit:
+        _: 相片應用程式縮放方式
+        help: 相片應用程式如何將每張相片調整至螢幕
+      transition:
+        _: 相片應用程式轉場效果
+        help: 相片應用程式在相片之間使用的動畫
+      source: Photos app sources
+    google:
+      album1:
+        _: 相簿 1 連結
+        example: https://photos.app.goo.gl/…
+        help: 作為相片來源的 Google 相片共用相簿連結
+        weight:
+          _: 相簿 1 比重
+          help: 與其他相簿相比，此相簿被選中的頻率，0 到 10；0 表示略過
+      album2:
+        _: 相簿 2 連結
+        example: https://photos.app.goo.gl/…
+        help: 作為相片來源的 Google 相片共用相簿連結
+        weight:
+          _: 相簿 2 比重
+          help: 與其他相簿相比，此相簿被選中的頻率，0 到 10；0 表示略過
+      album3:
+        _: 相簿 3 連結
+        example: https://photos.app.goo.gl/…
+        help: 作為相片來源的 Google 相片共用相簿連結
+        weight:
+          _: 相簿 3 比重
+          help: 與其他相簿相比，此相簿被選中的頻率，0 到 10；0 表示略過
+      album4:
+        _: 相簿 4 連結
+        example: https://photos.app.goo.gl/…
+        help: 作為相片來源的 Google 相片共用相簿連結
+        weight:
+          _: 相簿 4 比重
+          help: 與其他相簿相比，此相簿被選中的頻率，0 到 10；0 表示略過
+      enabled:
+        _: 啟用
+        help: 使用共用的 Google 相片相簿作為相片來源
+    immich:
+      albums:
+        _: 相簿
+        example: Family, Summer 2026
+        help: 以逗號分隔的 Immich 相簿名稱；留空表示任何相簿
+      enabled:
+        _: 啟用
+        help: 使用 Immich 伺服器作為相片來源
+      favorites:
+        _: 僅最愛
+        help: 只播放 Immich 中標記為最愛的相片
+      key:
+        _: API 金鑰
+        help: 裝置用來讀取相片的 Immich API 金鑰
+      memories:
+        _: 回憶優先
+        help: 在隨機相片之前顯示 Immich 的「那年今天」回憶
+      people:
+        _: 人物
+        example: Alex, Sam
+        help: 以逗號分隔的 Immich 人物名稱；留空表示任何人
+      quality:
+        _: 畫質
+        help: 下載 Immich 的預覽大小或原始大小圖片
+      server:
+        _: 伺服器
+        example: https://photos.example.com
+        help: Immich 伺服器位址
+      skip_albums:
+        _: 略過相簿
+        help: 以逗號分隔要略過的 Immich 相簿名稱；即使相片也在其他相簿中仍會略過
+        example: Receipts, Screenshots
+      tags:
+        _: 標籤
+        example: kitchen, favorites
+        help: 以逗號分隔的 Immich 標籤名稱；留空表示任何標籤
+    feed:
+      enabled: Enable JSON Feed
+      refresh: Refresh feed (toggle)
+      url: Feed URL
+    saver:
+      source: Screen saver sources
+    wallpaper:
+      source: Wallpaper sources
+  sources: 來源
+  status:
+    _: 狀態
+    empty: 沒有符合的相片
+    key: API 金鑰錯誤
+    old: Immich {{.Version}}：需要 3.2 或更新版本
+    permission: API 金鑰需要 {{.Name}}
+    unknown: 找不到名為 {{.Name}} 的項目
+    unreachable: 無法連線至伺服器
+    feed_invalid: Invalid JSON Feed 1.1. Check format and URL.
+    feed_partial: Some links were skipped or a limit reached. Check MIME types and refresh expired links.
+  feed:
+    no_player: Video playback unavailable
+    play: Play video
+  help:
+    feed:
+      refresh: Changing either direction restarts the ranked list and renews media links. Automatically reloads after each complete traversal.
+  source:
+    existing: Immich / Google Photos
+    feed: JSON Feed
+    mixed: Existing + JSON Feed
+phototransition:
+  cut: 無
+  dissolve: 溶解
+  fade: 淡入淡出
+  slide: 滑動
+  wipe: 擦拭
+  zoom: 縮放
+place:
+  horizontal: 水平位置
+  size: 大小
+  vertical: 垂直位置
+player:
+  ad: 廣告
+  ad_clip: 廣告 {{.Clip}}（共 {{.Clips}}）
+  cast_failed: 無法開始
+  cast_none: 找不到裝置
+  cast: 投放
+  cast_idle: 目前沒有播放內容
+  cast_to: 投放到
+  full: 完整播放器
+  live: 直播
+  lyrics: 歌詞
+  next: 接下來播放
+  none: 無
+  now: 正在播放
+plex:
+  app: Plex
+  asking: 正在取得登入代碼…
+  connecting: 正在連線至 Plex…
+  empty: 這裡尚無內容
+  episode: S{{.S}} E{{.E}}
+  episodes: '{{.N}} 集'
+  fromstart: 從頭播放
+  home: 首頁
+  hours: '{{.N}} 小時'
+  hours_minutes: '{{.H}} 小時 {{.M}} 分鐘'
+  categories: 分類
+  library: 媒體庫
+  mark_unwatched: 標記為未觀看
+  mark_watched: 標記為已觀看
+  minutes: '{{.N}} 分鐘'
+  nothing: 找不到內容
+  recommended: 推薦
+  see_all: 查看全部
+  shuffle: 隨機播放
+  sort: 排序：{{.Name}}
+  subtitles: 字幕：{{.Name}}
+  titles: '{{.N}} 部作品'
+  unwatched_only: 未觀看
+  pin:
+    _: 輸入 {{.Name}} 的 PIN
+    wrong: PIN 錯誤，請再試一次
+  play: 播放
+  profile:
+    switch: 切換設定檔
+  refused: Plex 已將此裝置登出
+  resume: 從 {{.Time}} 繼續播放
+  search:
+    _: 搜尋
+    hint: 搜尋電影、節目和音樂
+  signin:
+    _: 登入
+    again: 取得新代碼
+    expired: 代碼已過期
+    failed: 無法連線至 Plex 進行登入
+    enter: 並輸入
+    go: 在您的手機或電腦上前往
+    hint: 使用您的 Plex 帳號登入，即可在此觀看您的媒體庫
+    title: 登入 Plex
+    waiting: 等待核准…
+  signout: 登出
+  status:
+    _: 狀態
+    choosing: 正在選擇設定檔
+    connecting: 正在連線…
+    ready: 已連線
+    refused: 已被 Plex 登出
+    signedout: 未登入
+    signing: 正在登入…
+    unreachable: 無法連線至伺服器
+  unreachable: 無法連線至您的 Plex 伺服器
+  unwatched: '{{.N}} 集未觀看'
+  who: 誰在觀看？
+  cantplay: This can't be played here
+position:
+  bottom: 底部
+  center: 中央
+  random: 隨機
+  top: 頂部
+poster:
+  daily: 每日
+  entity:
+    every: 桌布變更頻率
+    fit: 桌布縮放
+    'on': 桌布
+    transition: 桌布轉場
+  every: 變更間隔
+  group:
+    poster: 桌布
+  hourly: 每小時
+  never: 永不
+  setting:
+    every:
+      _: 變更間隔
+      help: 桌布變更時機：離開 5 分鐘後返回時、固定間隔，或永不
+    fit:
+      _: 縮放方式
+      help: 桌布相片如何調整至螢幕
+    'on':
+      _: 顯示桌布
+      help: 在待機畫面後方顯示來自相片來源的相片
+    transition:
+      _: 轉場效果
+      help: 桌布變更時使用的動畫
+  show: 顯示桌布
+  wake: 每次喚醒時
+power:
+  reboot:
+    _: 重新啟動裝置
+    what: 一切將在約一分鐘內恢復。
+  restart:
+    _: 重新啟動應用程式
+    what: 螢幕會變黑幾秒鐘。
+  title: 重新啟動
+presence:
+  group:
+    presence: 在場偵測
+  setting:
+    range:
+      _: 偵測範圍
+      help: 距離感應器將人多遠視為在場，1 為近、5 為遠
+    dock:
+      _: 靠近時顯示停駐列
+      help: 有人靠近時會顯示隱藏的停駐列，直到它再次隱藏
+    wake:
+      _: 動作喚醒
+      help: 有人靠近時會將螢幕從待機狀態喚醒並保持亮起
+radar:
+  app: 雷達
+  credit:
+    nws: 影像：NASA GIBS · 雷達：NWS（透過 Iowa Environmental Mesonet）
+    rainviewer: 影像：NASA GIBS · 雷達：RainViewer
+  failed: 目前無法使用雷達
+  forecast: 預報 {{.Time}}
+  miles: '{{.N}} 英里'
+  source:
+    auto: 自動
+    nws: NWS
+    rainviewer: RainViewer
+  updating: 正在更新…
+radio:
+  app: 廣播
+  empty: 將電台加入最愛即可顯示於轉盤
+  idle: 選擇電台
+  local: 本地電台
+  more: 尚有 {{.N}} 個未顯示
+  nothing: 此處沒有電台
+  playing: 播放中
+  popular: 熱門
+  stopped: 已停止
+  unavailable: Home Assistant 尚未設定 Radio Browser
+rail:
+  media: 媒體
+  sleep: 睡眠
+recipes:
+  all: 全部
+  app: 食譜
+  back: 返回
+  cook: 開始烹調
+  done: 完成
+  favorites: 最愛
+  hours: '{{.N}} 小時'
+  hours_minutes: '{{.H}} 小時 {{.M}} 分鐘'
+  ingredients: 食材
+  listening: 說「下一步」
+  minutes: '{{.N}} 分鐘'
+  more: 顯示更多
+  need: 此步驟需要
+  next: 下一步
+  nofavorites: 尚無最愛食譜
+  none: 找不到食譜
+  page: 食譜
+  prep: 準備 {{.Time}}
+  search: 搜尋食譜
+  servings: '{{.N}} 人份'
+  setup:
+    _: 連接 Mealie
+    hint: 輸入你的 Mealie 伺服器與 API 權杖
+  status:
+    _: 狀態
+    connecting: 連線中…
+    ready: 已連線
+    token: Mealie 拒絕了 API 權杖
+    unreachable: 無法連線至 Mealie
+    unset: 尚未設定
+  step: 第 {{.N}} 步，共 {{.Of}} 步
+  steps: 步驟
+  timer: 啟動 {{.Time}} 計時器
+reply:
+  download: 較晚開始，絕不中斷
+  stream: 較快開始，可能中斷
+  title: 回應播放
+ring:
+  group:
+    ring: 燈環
+  setting:
+    effect:
+      _: 喚醒燈光
+      help: 此助理聽到喚醒詞後聆聽時的燈環效果
+    incoming:
+      _: 來電燈光
+      help: 有來電響鈴時的燈環效果
+    muted:
+      _: 靜音燈光
+      help: 麥克風靜音時的燈環效果
+    reaction:
+      _: 房間反應
+      help: 跟隨房間內聽到的音量變化的燈環效果
+    replying_effect:
+      _: 回覆燈光
+      help: 此助理回覆時的燈環效果；預設為喚醒燈光的反向播放
+    talking:
+      _: 通話燈光
+      help: 撥打或通話中的燈環效果
+    thinking_effect:
+      _: 思考燈光
+      help: 此助理思考時的燈環效果；預設為喚醒燈光的反向播放
+    trouble:
+      _: 故障燈光
+      help: 語音請求或更新失敗時，燈環閃爍紅光 1.5 秒
+rings:
+  areas: 區域
+  depth: 深度
+  floors: 樓層
+  group:
+    _: 分組方式
+    room: 房間
+    system: 系統
+  home: 住家
+  kind:
+    access: 門禁
+    cameras: 攝影機
+    climate: 溫控
+    covers: 窗簾
+    fans: 風扇
+    lights: 燈光
+    locks: 門鎖
+    media: 媒體
+    presence: 在場狀態
+    switches: 開關
+  kinds: 類型
+  look:
+    _: 外觀
+    burst: 放射
+    icicle: 冰柱
+    wheel: 轉輪
+  nofloor: 無樓層
+  side:
+    _: 詳細資料
+    left: 左側／上方
+    right: 右側／下方
+  summary: '{{.On}} 項開啟 · {{.N}} 個裝置{{if ne .N 1}}{{end}}'
+rtsp:
+  entity:
+    audio: RTSP 音訊
+    password: RTSP 密碼
+    username: RTSP 使用者名稱
+  group:
+    rtsp: RTSP
+  setting:
+    audio:
+      _: 包含音訊
+      help: 將麥克風加入 RTSP 串流
+    enabled:
+      _: RTSP 伺服器
+      help: 透過連接埠 8554 以 RTSP 提供攝影機影像
+    password:
+      _: 密碼
+      help: RTSP 用戶端必須提供的密碼；留空則不設限
+    username:
+      _: 使用者名稱
+      example: viewer
+      help: RTSP 用戶端必須提供的使用者名稱（搭配密碼）
+screen:
+  group:
+    lock: 鎖定
+    panel: 顯示器
+  setting:
+    alert:
+      _: 警示樣式
+      help: 螢幕訊息顯示方式：橫幅、卡片、全螢幕或快訊
+    auto:
+      _: 自動亮度
+      help: 根據環境光感應器設定螢幕亮度
+    backlight:
+      _: 亮度
+      help: 螢幕亮度 0 至 100%；開啟自動亮度時，會微調自動亮度等級
+    custom:
+      accent:
+        _: 自訂主題強調色
+        help: '自訂主題的強調色，格式為 #rrggbb；留空則使用預設主題的設定'
+      accent2:
+        _: 自訂主題第二強調色
+        help: '自訂主題的第二強調色，格式為 #rrggbb；留空則使用預設主題的設定'
+      background:
+        _: 自訂主題背景
+        help: '自訂主題的背景色，格式為 #rrggbb；留空則使用預設主題的設定'
+      muted:
+        _: 自訂主題次要文字
+        help: '自訂主題的次要文字顏色，格式為 #rrggbb；留空則使用預設主題的設定'
+      surface:
+        _: 自訂主題卡片
+        help: '自訂主題的卡片與面板顏色，格式為 #rrggbb；留空則使用預設主題的設定'
+      text:
+        _: 自訂主題文字
+        help: '自訂主題的主要文字顏色，格式為 #rrggbb；留空則使用預設主題的設定'
+    drawer:
+      _: Dock 位置
+      help: 應用程式 Dock 停靠與滑出所在的螢幕邊緣
+      hide:
+        _: 自動隱藏 Dock 時間
+        help: Dock 隱藏前的等待時間，5 秒至 1 分鐘；「永不」則保持顯示
+    font:
+      _: 字型
+      help: 面板文字的字型；預設使用樣式本身的字型
+    keyboard:
+      _: 鍵盤大小
+      help: 螢幕鍵盤大小：精簡、標準、大或全寬
+    language:
+      _: 語言
+      help: 面板文字顯示的語言
+    lock_pin:
+      _: 設定鎖定
+      help: 面板開啟設定前要求的 4 至 8 位數 PIN 碼；留空表示不鎖定
+    marks:
+      _: 隱私標記
+      help: 麥克風靜音或攝影機停用時在螢幕上顯示標記
+    size:
+      _: 大小
+      help: 面板介面的縮放比例，從迷你到特大；未設定則使用主機板的大小
+    style:
+      _: 樣式
+      help: 介面控制項的外觀，附帶專屬的預設字型與色彩
+    theme:
+      _: 主題
+      help: 色彩配置；預設跟隨樣式，自訂則使用自訂色彩
+    timer:
+      _: 計時器樣式
+      help: 執行中計時器的顯示方式：長條、橫幅、刻度盤、全螢幕、錶面或角落
+    touches:
+      _: 顯示觸控點
+      help: 在觸控螢幕的位置繪製圓點；詳細模式會加上觸控次數與最後手勢
+    volume:
+      _: 音量面板位置
+      help: 音量面板顯示在螢幕的哪一側
+    video:
+      backlight:
+        _: Video brightness
+        help: Saved video brightness, 0 to 100%; adjusts the bias in automatic mode
+      auto:
+        _: Video auto brightness
+        help: Use the ambient light sensor during video playback
+settings:
+  connectivity: 連線
+  tier:
+    applications: 應用程式
+    general: 一般設定
+    interface: 介面
+    voice: 語音
+  about: 關於
+  assistants: 語音助理
+  camera: 攝影機
+  debug: 開發人員選項
+  display: 顯示器
+  features: 連線服務
+  language: 語言
+  media: 媒體
+  network: 網路與網際網路
+  power: 重新啟動
+  search:
+    _: 搜尋設定
+    empty: 輸入文字以尋找設定
+    none: 沒有符合的設定
+  sync: 設定同步
+  system: 系統
+  title: 設定
+  volume: 聲音
+size:
+  large: 大
+  medium: 中
+  micro: 微型
+  mini: 迷你
+  nano: 奈米
+  small: 小
+sound:
+  alerts: 鬧鐘音量
+  feedback: 系統音效
+  main: 主音量
+  media: 媒體音量
+  mute:
+    alerts: 鬧鐘靜音
+    feedback: 系統音效靜音
+    main: 全部靜音
+    media: 媒體靜音
+    voice: 助理靜音
+  voice: 助理音量
+source:
+  both: 麥克風與喇叭
+  mic: 麥克風
+  speaker: 喇叭
+speaker:
+  group:
+    speaker: 喇叭
+  setting:
+    eq:
+      _: 喇叭等化器
+      help: 使用主機板廠商的喇叭調音濾波器播放音訊
+    headphone_output:
+      _: 耳機孔
+      help: 自動：插入耳機時透過耳機孔播放；開啟或關閉則強制設定
+    resampling:
+      _: 語音重新取樣
+      help: 將 16 kHz 語音音訊升頻至喇叭取樣率的方法
+    speaker_gain:
+      _: 喇叭增益
+      help: 編解碼器驅動增益級距 0 至 12，於透過喇叭播放時套用
+    speaker_output:
+      _: 喇叭
+      help: 自動：僅在未插入耳機時透過喇叭播放；開啟或關閉則強制設定
+stream:
+  alerts: 警示
+  feedback: 回饋
+  main: 主要
+  media: 媒體
+  voice: 語音
+stremio:
+  genre:
+    all: '所有類型'
+  remaining: '剩餘 {{.Left}}'
+  short: 'S{{.S}} E{{.E}}'
+  watching: '繼續觀看'
+  account:
+    _: 'Stremio 帳號'
+    again: '取得新代碼'
+    asking: '正在取得登入代碼…'
+    ended: '登入已失效，請重新登入'
+    enter: '並輸入'
+    expired: '代碼已過期'
+    failed: '無法連線到 Stremio 登入'
+    follows: '附加元件清單跟隨你的 Stremio 帳號；在 Stremio 新增附加元件後點「同步附加元件」'
+    go: '在手機或電腦上開啟'
+    hint: '用簡短代碼從你的 Stremio 帳號取得附加元件清單'
+    keep: '附加元件清單會保持不變'
+    signin: '登入 Stremio'
+    signout: '登出 Stremio'
+    sync: '同步附加元件'
+    synced: '{{.N}} 個附加元件，於 {{.At}}'
+    syncfailed: '無法同步'
+    syncing: '同步中…'
+    title: '登入 Stremio'
+    waiting: '等待確認…'
+  addons: 附加元件
+  app: Stremio
+  broken: '{{.N}} 個附加元件無法讀取'
+  empty: 您的附加元件在這裡沒有內容
+  episode: '第 {{.N}} 集'
+  failed: '{{.N}} 個附加元件沒有回應'
+  finding: 正在向您的附加元件尋找串流…
+  fromstart: '從頭開始'
+  group:
+    stremio: Stremio
+  kind:
+    channel: 頻道
+    movie: 電影
+    series: 影集
+    tv: 電視
+  loading: 正在讀取您的附加元件…
+  noaddons: 請在設定中新增 Stremio 附加元件
+  noepisodes: 沒有列出集數
+  norows: 您的附加元件沒有目錄；新增 Cinemeta 以取得電影與影集
+  nostreamaddon: 您的附加元件都沒有提供此項目的串流；請在設定中新增串流附加元件
+  nostreams: 找不到串流
+  nothing: 找不到結果
+  unplayable: 沒有可播放的串流
+  play: 播放
+  resume: '從 {{.At}} 繼續'
+  row: '{{.Name}} · {{.Kind}}'
+  search: 搜尋電影與影集
+  season: '第 {{.N}} 季'
+  setting:
+    addons:
+      _: 附加元件
+      help: Stremio 附加元件的 manifest 位址，每行一個，依詢問順序排列；Cinemeta 提供目錄，串流附加元件提供可播放的內容
+  specials: 特別篇
+  starting: 正在開始…
+  status:
+    _: 狀態
+    loading: 正在讀取附加元件…
+    noaddons: 尚未設定附加元件
+    ready: 就緒
+    unreachable: 無法連線至附加元件
+  streams: 串流
+  unreachable: 無法連線至您的附加元件
+  watched: '已看到 {{.At}}'
+style:
+  eink: 電子墨水
+  glass: 玻璃
+  hifi: Hi-fi
+  material: Material You
+  metro: Metro
+  neon: 霓虹
+  skeuo: 擬物
+  standard: 標準
+  terminal: 終端機
+  title: 風格
+subtitles:
+  closed: 隱藏式字幕
+  none: 沒有字幕
+  off: 關閉
+  reading: 正在載入字幕…
+  title: 字幕
+sync:
+  busy: '{{.Peer}} 忙碌中'
+  cancelled: 已取消同步
+  empty: 沒有其他可同步的裝置
+  enter: 輸入 {{.Peer}} 上顯示的代碼
+  expired: 代碼已過期
+  failed: 同步失敗
+  matched: 已與 {{.Peer}} 配對
+  received: 已從 {{.Peer}} 套用 {{.N}} 項設定
+  receiving: 正在接收設定…
+  sending: 正在傳送設定…
+  sent: 設定已傳送至 {{.Peer}}
+  show: 在 {{.Peer}} 上輸入此代碼
+  title: 設定同步
+  tries: 代碼錯誤次數過多
+  wrong: 代碼錯誤，還剩 {{.N}} 次機會
+system:
+  adb:
+    _: 網路 ADB
+    hint: 5555 埠上的未驗證 root shell
+  certificates:
+    _: 驗證憑證
+    hint: TLS 憑證驗證
+  title: 系統
+tessera:
+  bottom:
+    dock: 頁面面板
+    home: 首頁
+    'off': 無
+  starting: Tessera 啟動中
+  turn:
+    cover: 覆蓋
+    deck: 疊放
+    fade: 淡入淡出
+    none: 無
+    reveal: 揭露
+    slide: 滑動
+    zoom: 縮放
+  again: Tap again to unlock
+  ago: '{{.T}} ago'
+  alarm:
+    armed_away: Away
+    armed_custom_bypass: Custom bypass
+    armed_home: Home
+    armed_night: Night
+    armed_vacation: Vacation
+    cancel: Cancel
+    clear: Clear
+    disarm: Disarm
+    ok: OK
+    text: Enter this panel's code in Home Assistant.
+  alert:
+    notification: Notification
+  binary:
+    battery:
+      "off": Normal
+      "on": Low
+    battery_charging:
+      "off": Not charging
+      "on": Charging
+    carbon_monoxide:
+      "off": Clear
+      "on": Detected
+    cold:
+      "off": Normal
+      "on": Cold
+    connectivity:
+      "off": Disconnected
+      "on": Connected
+    door:
+      "off": Closed
+      "on": Open
+    garage_door:
+      "off": Closed
+      "on": Open
+    gas:
+      "off": Clear
+      "on": Detected
+    heat:
+      "off": Normal
+      "on": Hot
+    light:
+      "off": No light
+      "on": Light detected
+    lock:
+      "off": Locked
+      "on": Unlocked
+    moisture:
+      "off": Dry
+      "on": Wet
+    motion:
+      "off": Clear
+      "on": Detected
+    moving:
+      "off": Not moving
+      "on": Moving
+    occupancy:
+      "off": Clear
+      "on": Detected
+    opening:
+      "off": Closed
+      "on": Open
+    plug:
+      "off": Unplugged
+      "on": Plugged in
+    power:
+      "off": "Off"
+      "on": "On"
+    presence:
+      "off": Away
+      "on": Home
+    problem:
+      "off": OK
+      "on": Problem
+    running:
+      "off": Not running
+      "on": Running
+    safety:
+      "off": Safe
+      "on": Unsafe
+    smoke:
+      "off": Clear
+      "on": Detected
+    sound:
+      "off": Clear
+      "on": Detected
+    tamper:
+      "off": Clear
+      "on": Tampering detected
+    update:
+      "off": Up-to-date
+      "on": Update available
+    vibration:
+      "off": Clear
+      "on": Detected
+    window:
+      "off": Closed
+      "on": Open
+  card:
+    empty: No history for this range
+    high: High {{.V}} at {{.T}}
+    loading: Loading history…
+    low: Low {{.V}} at {{.T}}
+    now: Now {{.T}}
+    since: Since {{.T}}
+  connected: Set up this screen in Tessera
+  empty: Configure and add tiles to this screen ({{.Name}}) in Tessera.
+  enable: Turn on landscape or portrait in Settings → Dashboard
+  energy:
+    battery: Battery
+    grid: Grid
+    home: Home
+    other: Other
+    solar: Solar
+    untracked: Untracked
+  in: in {{.T}}
+  install: Install Tessera Screen Manager in Home Assistant, then add this screen to it.
+  key:
+    activate: Activate
+    press: Press
+    run: Run
+  lapsed: Tessera not active
+  last:
+    date: Last {{.D}}
+    time: Last {{.T}}
+    yest: Yest. {{.T}}
+    yesterday: Yesterday {{.T}}
+  light:
+    brightness: Brightness
+    effect: Effect
+    effects: Effects
+    hue: Color
+    lamps: Lamps
+    warmth: Color temperature
+  lock:
+    jammed: Jammed
+    lock: Lock
+    locked: Locked
+    locking: Locking
+    open:
+      _: Open
+      key: Open
+    opening: Opening
+    unlock: Unlock
+    unlocked: Unlocked
+    unlocking: Unlocking
+  never: Never run
+  now: Just now
+  "off": Tessera is off
+  paused: Paused {{.T}}
+  range:
+    day: 24 h
+    hour: 1 h
+    week: 7 d
+  refused: Refused
+  running: Running...
+  silent: No answer
+  sun:
+    name: Sun
+    rise: Sunrise {{.T}}
+    set: Sunset {{.T}}
+  updating: Updating…
+  vacuum:
+    battery: Battery {{.N}}%
+    dock: Dock
+    locate: Locate
+    pause: Pause
+    start: Start
+  waiting: Install Tessera
+  weather:
+    clear-night: Clear night
+    cloudy: Cloudy
+    daily: Daily
+    exceptional: Exceptional
+    feels: Feels like {{.T}}
+    fog: Fog
+    hail: Hail
+    hourly: Hourly
+    lightning: Lightning
+    lightning-rainy: Lightning, rainy
+    none: No forecast
+    partlycloudy: Partly cloudy
+    pouring: Pouring
+    pressure: Pressure {{.P}}
+    rainy: Rainy
+    snowy: Snowy
+    snowy-rainy: Snowy, rainy
+    sunny: Sunny
+    visibility: Visibility {{.V}}
+    wind: Wind {{.W}}
+    windy: Windy
+    windy-variant: Windy, cloudy
+theme:
+  custom:
+    _: 自訂
+    accent: 強調色
+    accent2: 次要強調色
+    background: 背景
+    muted: 次要文字
+    surface: 卡片
+    text: 文字
+    title: 自訂主題
+  default: 預設
+  title: 主題
+thermostat:
+  action:
+    cooling: 冷卻中
+    drying: 除濕中
+    fan: 送風中
+    heating: 加熱中
+    idle: 待機
+  app: 溫控器
+  between: 維持於
+  choose:
+    fan: 風扇
+    mode: 模式
+    preset: 預設
+  chosen: '{{.N}} / {{.Of}}'
+  cooling: 冷卻至
+  dial: 設定
+  drying: 除濕中
+  entity:
+    look: 溫控器外觀
+    tab: 溫控器儀表板分頁
+  environment: 環境控制
+  fan: 風扇
+  fanmode:
+    auto: 自動
+    diffuse: 廣散
+    focus: 集中
+    high: 高
+    low: 低
+    medium: 中
+    middle: 中
+    'off': 關
+    'on': 開
+  fanning: 風扇運轉中
+  full: 最多 {{.N}} 個；請先關閉一個
+  group:
+    thermostat: 溫控器
+  heating: 加熱至
+  high: 高
+  holding: 維持於
+  humidity: 濕度
+  in: 內
+  inside: 室內
+  lamp:
+    fan: 風扇運轉
+  look:
+    bars: 條狀
+    brass: 黃銅
+    column: 柱狀
+    dial: 旋鈕
+    mission: Mission
+    split: 分割
+    terminal: 終端機
+    wheel: 轉輪
+  low: 低
+  mode:
+    auto: 自動
+    cool: 冷氣
+    dry: 除濕
+    fan_only: 送風
+    heat: 暖氣
+    heat_cool: 自動
+    'off': 關
+  no-preset: 無預設
+  none: 未選擇溫控器
+  out: 外
+  outside: 室外
+  preset:
+    activity: 活動
+    away: 外出
+    boost: 強力
+    comfort: 舒適
+    eco: 節能
+    home: 在家
+    none: 無
+    sleep: 睡眠
+  refused: Home Assistant 拒絕了該操作
+  set: 設定
+  setpoint: 設定溫度
+  setting:
+    entities:
+      _: 溫控器
+      help: 溫控器應用程式顯示的 Home Assistant climate 實體，最多 4 個
+    look:
+      _: 外觀
+      help: 溫控器應用程式的繪製樣式，例如旋鈕、柱狀或轉輪
+    tab:
+      _: 儀表板分頁
+      help: 選擇溫控器後，在儀表板新增溫控器分頁
+  status: 狀態
+  target: 目標
+  temp: 溫度
+  temperature: 溫度
+  waiting: 正在等待 Home Assistant
+timer:
+  app: 計時器
+  cancel: 取消計時器
+  name: 名稱
+  new: 新增計時器
+  pause: 暫停
+  preset: '{{.Minutes}} 分鐘'
+  custom: 自訂
+  running: 計時中
+  hours: 小時
+  minutes: 分鐘
+  seconds: 秒
+  in_minutes: （分鐘）
+  resume: 繼續
+  start: 開始
+  failed: 未傳送
+  paused: 已暫停
+  up: 時間到
+  stop: 停止
+timerstyle:
+  banner: 橫幅
+  bar: 長條
+  corner: 角落
+  dial: 轉盤
+  face: 時鐘錶面
+  full: 全螢幕
+  split: 分割
+todo:
+  add: 新增項目
+  app: 購物清單
+  clear: 清除已完成
+  empty: 清單上沒有項目
+  entity: 待辦清單
+  group:
+    todo: 購物清單
+  lists: '{{.Count}} 個清單'
+  none: Home Assistant 中沒有待辦清單
+  pick: 在 設定 → 居家控制 → 購物清單 中選擇清單
+  setting:
+    completed:
+      _: 顯示已完成項目
+      help: 在未勾選項目下方列出已勾選項目，並附有清除按鈕
+    entities:
+      _: 待辦清單
+      example: todo.shopping_list,todo.hardware
+      help: 顯示的 Home Assistant 待辦清單實體，以逗號分隔
+  title: 購物清單
+tone:
+  alert: 警示
+  info: 資訊
+  success: 成功
+  title: 喚醒音效
+  warning: 警告
+touches:
+  details: 詳細資料
+  dots: 圓點
+  'off': 關
+tv:
+  app: 電視
+  empty: 目前沒有節目
+  failed: 無法載入頻道指南
+  find: 尋找頻道或節目
+  group:
+    tv: 電視
+  here: 現在
+  next: 下一檔 {{.Time}}：{{.Title}}
+  none: Home Assistant 中沒有 YouTube TV 播放器
+  setting:
+    default:
+      _: 預設電視
+      example: media_player.yttv_living_room
+      help: 未指定電視時，YouTube TV 語音指令使用的電視
+    favorites:
+      _: 最愛
+      help: 在電視指南中優先列出的 YouTube TV 星號頻道
+  update: 更新 YouTube TV 整合
+  watch: 在 {{.TV}} 上觀看
+  watch_here: 在這裡觀看
+  youtube: YouTube TV
+twitch:
+  app: Twitch
+  group:
+    twitch: Twitch
+  setting:
+    chat:
+      _: Twitch 聊天室
+      help: 在實況旁顯示即時聊天室
+    adblock:
+      _: Twitch 擋廣告
+      help: 移除 Twitch 插入實況中的廣告，期間改播無廣告版本
+    points:
+      _: Twitch 頻道點數
+      help: 觀看時累積觀看時數點數並領取獎勵寶箱
+  auto: 自動
+  player: 播放器
+  asking: 正在取得登入代碼…
+  browse: 瀏覽
+  following: 追蹤中
+  unreachable: 無法連線至 Twitch
+  viewers: '{{.N}} 人觀看'
+  quality: 畫質
+  points_claimed: +{{.N}} 頻道點數 · {{.Total}}
+  row:
+    followed: 正在直播
+    top: 熱門直播
+  search:
+    _: 搜尋
+    hint: 搜尋頻道
+    channels: 頻道
+  chat:
+    _: 聊天室
+    hint: 在實況旁顯示即時聊天室
+    waiting: 正在等待聊天室…
+  adblock:
+    _: 封鎖廣告
+    hint: 移除 Twitch 插入實況中的廣告，期間改播無廣告版本
+  points:
+    _: 領取頻道點數
+    hint: 觀看時累積觀看時數點數並領取獎勵寶箱
+  signin:
+    _: 登入
+    again: 取得新代碼
+    expired: 代碼已過期
+    failed: 無法連線至 Twitch 進行登入
+    go: 請在手機或電腦上前往
+    enter: 並輸入
+    hint: 登入後即可查看追蹤的頻道及頻道點數；不登入也能瀏覽
+    title: 登入 Twitch
+    waiting: 等待核准中…
+  user: 已登入身分
+  sort:
+    _: 排序：{{.Name}}
+    title: 標題
+    added: 加入日期
+    released: 發行日期
+    rating: 評分
+    played: 上次播放
+    runtime: 片長
+  empty: 這裡還沒有內容
+  episode: S{{.S}} E{{.E}}
+  fromstart: 從頭播放
+  home: 首頁
+  hours: '{{.N}} 小時'
+  hours_minutes: '{{.H}} 小時 {{.M}} 分鐘'
+  categories: 分類
+  library: 媒體庫
+  mark_unwatched: 標記為未觀看
+  mark_watched: 標記為已觀看
+  minutes: '{{.N}} 分鐘'
+  nothing: 找不到內容
+  recommended: 推薦
+  see_all: 查看全部
+  shuffle: 隨機播放
+  subtitles: 字幕：{{.Name}}
+  titles: '{{.N}} 部'
+  play: 播放
+  resume: 從 {{.Time}} 繼續播放
+  signout: 登出
+  cantplay: This can't be played here
+uisize:
+  compact: 精簡
+  large: 大
+  medium: 中
+  mini: 迷你
+  xlarge: 特大
+update:
+  available: '{{.Version}} 可用'
+  channel:
+    _: 更新頻道
+    custom: 自訂
+    dev: 開發版
+    stable: 穩定版
+  check: 檢查更新
+  checking: 檢查中…
+  current: 已是最新版本
+  group:
+    updates: 更新
+  install: 下載並安裝 {{.Version}}
+  ready: 有可用更新
+  running: 目前版本
+  setting:
+    channel:
+      _: 更新頻道
+      help: 韌體更新所來自的發行頻道；變更後會檢查更新
+    source:
+      _: 自訂更新來源
+      help: 要安裝其最新版本的 GitHub 儲存庫（擁有者/名稱），或 manifest.json 的網址
+  title: 軟體更新
+  unreachable: 無法連線至更新伺服器
+  versions:
+    _: 其他版本
+    confirm: 安裝 {{.Version}}
+    installed: 已安裝
+    none: 沒有其他版本
+    what: '{{.Running}} 將被 {{.Version}} 取代，應用程式會重新啟動。'
+upgrade:
+  engine: 投放引擎
+  installing: 安裝中…
+  line: 更新至 {{.Version}} · {{.Status}}
+  percent: '{{.N}}%'
+  preparing: 正在準備 {{.Name}} · {{.Status}}
+usb:
+  group:
+    usb: USB
+  setting:
+    power:
+      _: USB 供電
+      help: 從 USB 連接埠為裝置充電。連接電腦時會關閉
+visual:
+  aurora: 極光
+  classic-vu: 經典 VU
+  cymatics: 音波顯像
+  digital-vu: 數位 VU
+  fire: 火焰
+  fireflies: 螢火蟲
+  fireworks: 煙火
+  galaxy: 銀河
+  group:
+    visual: 視覺效果
+  hal-9000: HAL 9000
+  halo: 光暈
+  ink-in-water: 水中墨
+  koi-pond: 錦鯉池
+  lava-lamp: 熔岩燈
+  lcars: LCARS
+  lens-flares: 鏡頭光斑
+  light-cycles: 光輪
+  matrix: 矩陣
+  mercury: 水銀
+  mother: Mother
+  neon-sign: 霓虹招牌
+  orb: 光球
+  paint-splash: 潑漆
+  phosphor: 螢光
+  pipboy-3: PB 3000
+  pipboy-4: PB Mark IV
+  pipboy-76: PB 2000
+  pipboy-nv: PB New Vegas
+  pulsar: 脈衝星
+  rain-on-glass: 玻璃上的雨滴
+  ribbons: 彩帶
+  setting:
+    fps:
+      _: 視覺效果幀率上限
+      help: 視覺效果繪製的最高幀率：10、15、20、30、45 或 60
+    kind:
+      _: 視覺效果
+      help: 視覺效果依聲音回應繪製的動畫
+    label:
+      _: 視覺效果標籤
+      example: Kitchen
+      help: 最多 32 個字元、由會繪製標籤的視覺效果顯示的文字
+    lift:
+      _: 視覺效果增益
+      help: 視覺效果反應的麥克風音量增益，0 至 40 dB
+    seed:
+      _: 視覺效果種子
+      help: 固定視覺效果的隨機圖樣，最大 1024；0 代表每次隨機
+  synthwave: 合成波
+  tesla: 特斯拉
+  thunderstorm: 雷雨
+voice:
+  group:
+    actions: 動作
+    commands: 指令
+  hacs:
+    _: EchoLocal 整合
+    hint: 動作需要 Home Assistant 中的 EchoLocal 整合。掃描代碼以在 HACS 中開啟，然後安裝或更新。
+    missing: 未安裝
+    outdated: 需要更新
+    unknown: 檢查中
+  option:
+    label:
+      none: 僅區域
+  setting:
+    action:
+      alarm:
+        _: 管理鬧鐘
+        help: 讓 Home Assistant Assist 語句在此裝置上設定、列出、停止或貪睡鬧鐘
+      broadcast:
+        _: 廣播訊息
+        help: 讓「broadcast」等 Home Assistant Assist 語句廣播訊息
+      call:
+        _: 撥打電話至裝置
+        help: 讓 Home Assistant Assist 語句呼叫網路上的其他裝置
+      call_answer:
+        _: 接聽來電
+        help: 讓「answer」等 Home Assistant Assist 語句接聽響鈴中的來電
+      call_hangup:
+        _: 掛斷來電
+        help: 讓「hang up」等 Home Assistant Assist 語句結束或拒絕來電
+      iptv:
+        _: 觀看 IPTV
+        help: 讓 Home Assistant Assist 語句播放 IPTV 頻道
+      stremio:
+        _: '開啟 Stremio 影片'
+        help: '讓 Home Assistant Assist 的語句（例如 "open the movie Dune"）在 Stremio 應用程式中開啟電影或影集'
+      personal:
+        _: 個人請求
+        help: 讓「what's on my calendar」或「add milk to my list」等 Home Assistant Assist 語句以比對到聲音者的身分執行
+      recipes:
+        _: 依食譜料理
+        help: 讓 Home Assistant Assist 語句尋找食譜、開始料理，並在此裝置上逐步進行食譜
+      youtube_tv:
+        _: 觀看 YouTube TV
+        help: 讓 Home Assistant Assist 語句播放 YouTube TV 頻道
+    actions:
+      _: 所有動作
+      help: 將此裝置的語音語句提供給 Home Assistant Assist；關閉則全部停用
+    command:
+      cook:
+        _: 料理模式
+        help: 料理模式開啟時，說出「next step」、「previous step」或「start timer」可逐步進行食譜
+      mirror:
+        _: 鏡子
+        help: 說出「mirror」可開啟相機鏡像檢視
+      radar:
+        _: 雷達
+        help: 說出「radar」或「show the weather radar」可開啟雷達地圖
+    commands:
+      _: 所有指令
+      help: 執行裝置端的語音辨識，處理 mirror、radar 等口說指令
+    label:
+      _: 要聆聽的 Home Assistant 名稱
+      help: 除區域名稱外，辨識器要聆聽的實體名稱所屬的 Home Assistant 標籤
+    language:
+      _: 語音動作語言
+      help: 此裝置回應的語音動作語句及其口頭回覆的語言
+  title: 語音觸發
+voicematch:
+  accept: 接受
+  add: 新增聲音
+  done: 已為 {{.Name}} 完成聲音比對
+  failed: 無法設定聲音比對
+  finish: 完成
+  heard: 收到了
+  listening: 聆聽中…
+  missed: 沒聽清楚，請再說一次。
+  phrase:
+    calendar: 我今天行事曆上有什麼
+    door: 鎖上前門
+    lights: 打開燈
+    music: 在廚房播放一些音樂
+    shopping: 把牛奶加入購物清單
+    timer: 設定十分鐘的計時器
+    weather: 明天天氣如何
+  pick: 選擇人員
+  preparing: 準備中…
+  redo: 重新錄製
+  remove: 移除
+  say: 說「{{.Wake}}」，然後
+  say_plain: 說出喚醒詞，然後
+  similar: 這個聲音和 {{.Name}} 非常相似
+  someone: 其他人
+  threshold: 比對門檻
+  title: 聲音比對
+  unconfirmed: 聽起來不像同一個人的聲音
+volume:
+  chime: 通知音效
+wake:
+  ember: Ember
+  sunrise: 日出
+  white: 白色
+weather:
+  alert:
+    dismiss: 關閉
+    until: 直到 {{.T}}
+  alerts:
+    hint: 來自美國國家氣象局的美國嚴重天氣警報，適用於您的住家
+  animate: 動畫
+  backing: 背景
+  cond:
+    clear-night: 晴朗
+    cloudy: 多雲
+    exceptional: 警報
+    fog: 起霧
+    hail: 冰雹
+    lightning: 雷雨
+    lightning-rainy: 雷雨
+    partlycloudy: 局部多雲
+    pouring: 強降雨
+    rainy: 雨
+    snowy: 雪
+    snowy-rainy: 雨夾雪
+    sunny: 晴朗
+    windy: 有風
+    windy-variant: 有風
+  dashboard: 顯示於儀表板
+  entity: 天氣實體
+  feels: 體感 {{.T}}
+  forecast:
+    _: 預報
+    daily: 每日
+    hourly: 每小時
+    none: 無預報
+    twice_daily: 每日兩次
+  group:
+    weather: 天氣
+  humidity: 濕度 {{.N}}%
+  idle: 顯示於螢幕保護程式
+  level:
+    _: 與時鐘對齊
+    hint: 與時鐘位於同一高度，而非貼齊螢幕邊緣
+  look:
+    _: 樣式
+    card: 卡片
+    compact: 精簡
+    detail: 詳細
+    icon: 圖示
+    stack: 堆疊
+    words: 文字
+  none: Home Assistant 中沒有天氣實體
+  setting:
+    alerts:
+      _: 天氣警報
+      help: 輪詢美國國家氣象局的警報，並以嚴重警報取代天氣顯示
+    align:
+      _: 儀表板天氣水平位置
+      help: 儀表板天氣的垂直位置：左、中央或右
+    animate:
+      _: 儀表板天氣動畫
+      help: 讓儀表板天氣圖示播放動畫
+    backing:
+      _: 儀表板天氣背景
+      help: 在儀表板天氣後方不繪製任何內容、繪製柔和陰影或卡片
+    dashboard:
+      _: 儀表板上的天氣
+      help: 在儀表板上顯示目前天氣
+    entity:
+      _: 天氣實體
+      example: weather.home
+      help: 用於目前天氣狀況的 Home Assistant 天氣實體；留空則選取找到的第一個
+    forecast:
+      _: 預報實體
+      example: weather.home
+      help: 每日預報來源的天氣實體；留空則使用天氣實體
+    idle:
+      _: 螢幕保護程式上的天氣
+      help: 在螢幕保護程式上顯示目前天氣
+    level:
+      _: 儀表板天氣與時鐘對齊
+      help: 讓儀表板天氣與時鐘位於同一高度，忽略其垂直位置
+    look:
+      _: 儀表板天氣樣式
+      help: 儀表板天氣的版面配置：精簡、堆疊、圖示、文字、卡片或詳細
+    position:
+      _: 儀表板天氣垂直位置
+      help: 儀表板天氣的垂直位置：上、中央或下
+    radar_range:
+      _: 雷達起始範圍
+      help: 雷達地圖開啟時涵蓋的距離（英哩），50 至 800
+    radar_source:
+      _: 雷達來源
+      help: 雷達影像來源；自動會在美國本土 48 州使用 NWS，其他地區使用 RainViewer
+    saver:
+      align:
+        _: 螢幕保護程式天氣水平位置
+        help: 螢幕保護程式天氣的垂直位置：左、中央或右
+      animate:
+        _: 螢幕保護程式天氣動畫
+        help: 讓螢幕保護程式天氣圖示播放動畫
+      backing:
+        _: 螢幕保護程式天氣背景
+        help: 在螢幕保護程式天氣後方不繪製任何內容、繪製柔和陰影或卡片
+      level:
+        _: 螢幕保護程式天氣與時鐘對齊
+        help: 讓螢幕保護程式天氣與時鐘位於同一高度，忽略其垂直位置
+      look:
+        _: 螢幕保護程式天氣樣式
+        help: 螢幕保護程式天氣的版面配置：精簡、堆疊、圖示、文字、卡片或詳細
+      position:
+        _: 螢幕保護程式天氣垂直位置
+        help: 螢幕保護程式天氣的垂直位置：上、中央或下
+      size:
+        _: 螢幕保護程式天氣大小
+        help: 螢幕保護程式天氣的大小，從極小到大型
+      themed:
+        _: 螢幕保護程式天氣主題配色
+        help: 以主題色彩而非自然色彩繪製螢幕保護程式天氣圖示
+    size:
+      _: 儀表板天氣大小
+      help: 儀表板天氣的大小，從極小到大型
+    themed:
+      _: 儀表板天氣主題配色
+      help: 以主題色彩而非自然色彩繪製儀表板天氣圖示
+  themed:
+    _: 主題配色
+    hint: 關閉時使用自然色彩：黃色太陽、灰色雲朵、藍色雨滴
+  title: 天氣
+  uv: 紫外線 {{.N}}
+  wind: 風速 {{.N}} {{.Unit}}
+webaccess:
+  address: 位址
+  title: 網頁存取
+  webdav_address: WebDAV address
+  webdav_login: 'Username: owner · EchoLocal admin password'
+wifi:
+  busy: 已在連線其他網路
+  failed: 無法連線至 {{.Network}}
+  join: 連線
+  joined: 已連線至 {{.Network}}
+  joining: 正在連線至 {{.Network}}…
+  left: 剩餘 {{.N}} 秒
+  none: 找不到網路
+  password: 密碼
+  refused: 密碼錯誤
+  scan:
+    _: 重新掃描
+    failed: 掃描失敗
+  scanning: 掃描中…
+  short: 至少使用 {{.N}} 個字元
+  timeout: '{{.Minutes}} 分鐘內未連線'
+  title: Wi-Fi
+  unreachable: 再試一次
+  unsupported: 不支援 {{.Security}}
+youtube:
+  account: YouTube 帳號
+  accounts: 帳號
+  add: 新增帳號
+  again: 取得新代碼
+  anonymous: 匿名
+  app: YouTube
+  asking: 正在取得代碼…
+  category:
+    filler: 填充內容
+    hook: 開場吸睛
+    interaction: 互動提醒
+    intro: 片頭
+    music_offtopic: 非音樂段落
+    outro: 片尾
+    preview: 預覽
+    selfpromo: 自我宣傳
+    sponsor: 贊助
+  empty: 這裡還沒有內容
+  enter: 並輸入
+  entity:
+    lounge: YouTube Lounge
+  expired: 代碼已過期
+  failed: 無法連線至 YouTube
+  go: 在手機或電腦上前往
+  group:
+    cast: 投放
+  history: 歷史記錄
+  home: 首頁
+  later: 稍後觀看
+  option:
+    lounge:
+      always: 永遠
+      demand: 視需要
+  refused: 登入遭拒絕
+  search: 搜尋
+  setting:
+    lounge:
+      _: YouTube Lounge
+      help: 讓 YouTube 與 YouTube Music 的 Lounge 連線保持常開，或視需要開啟
+  shorts: Shorts
+  signin: 登入 YouTube
+  skip:
+    _: 略過片段
+    none: 無
+    some: '{{.N}} 種類'
+  stay: 保持匿名
+  subscriptions: 訂閱
+  unwatched: 觀看一些影片來充實首頁
+  waiting: 等待核准…
+zone:
+  title: 時區
+clawtalk:
+  agent: Agent
+  agent_number: Agent {{.N}}
+  caption_assistant: Assistant
+  caption_empty: No recognized speech yet
+  caption_hint: Newest first · recognized text, not an audio recording
+  caption_user: You
+  configure_target: Select OpenClaw as the speech target in this assistant’s settings.
+  context: Conversation context
+  context_number: Conversation {{.N}}
+  default_tone: Default
+  delete_all: Delete all histories
+  delete_hint: Removes only text cached on this Echo. Gateway conversations remain unchanged. A deleted active history stays hidden until the next activation.
+  delete_one: Delete this history
+  device_context: Echo conversation
+  end: End conversation
+  end_hint: Say “end conversation” or use the button below.
+  end_tone: End tone
+  gateway_default: Gateway default
+  history: Conversation history
+  history_local: Local display history
+  loading: Loading…
+  mic_live: 'Microphone: capturing audio'
+  mic_off: 'Microphone: not capturing'
+  mic_wait: 'Microphone: waiting for audio'
+  model: Voice model
+  model_hint: Use the Gateway default or choose a native Live model from its current catalogue.
+  new_context: New conversation on next activation
+  new_each: A new context is created for every activation.
+  resume: Resume conversation
+  resume_hint: Reuse the selected context across activations. Turn off to start fresh each time.
+  seconds: '{{.N}} seconds'
+  select_agent: Select an agent
+  start_tone: Start tone
+  state:
+    connecting: Connecting…
+    ended: Conversation ended
+    error: OpenClaw conversation failed. No Home Assistant fallback was used.
+    listening: Listening
+    muted: Microphone muted — conversation ended
+    speaking: Speaking
+    thinking: Thinking…
+  target: Conversation target
+  timeout: Inactivity timeout
+  tone_preview: Preview
+  tone_preview_hint: Preview does not save or start a conversation. Available outside active conversations; Off stays silent.
+  tone_use: Use this tone
+  unavailable: OpenClaw is unavailable. Check the connection and Talk authorization.
+date:
+  layout: Monday, 2 January
+  month:
+    april: April
+    august: August
+    december: December
+    february: February
+    january: January
+    july: July
+    june: June
+    march: March
+    may: May
+    november: November
+    october: October
+    september: September
+  month_short:
+    april: Apr
+    august: Aug
+    december: Dec
+    february: Feb
+    january: Jan
+    july: Jul
+    june: Jun
+    march: Mar
+    may: May
+    november: Nov
+    october: Oct
+    september: Sep
+  weekday:
+    friday: Friday
+    monday: Monday
+    saturday: Saturday
+    sunday: Sunday
+    thursday: Thursday
+    tuesday: Tuesday
+    wednesday: Wednesday
+  weekday_short:
+    friday: Fri
+    monday: Mon
+    saturday: Sat
+    sunday: Sun
+    thursday: Thu
+    tuesday: Tue
+    wednesday: Wed
+openclaw:
+  action:
+    cancel: Cancel
+    connect: Connect / test
+    delete: Delete credentials
+    disconnect: Disconnect
+    forget: Forget
+    pair_again: Pair again
+    save: Save
+  boot:
+    authentication: Credentials rejected
+    connected: Connected
+    connecting: Connecting
+    disabled: Disabled
+    identity: Invalid device identity
+    not_configured: Not configured
+    offline: Offline; reconnecting in background
+    pairing: Approve the device on the Gateway
+    protocol: Incompatible protocol
+    settings: Check settings
+    storage: Credentials unreadable
+    tls: TLS verification failed
+  connection: Connection
+  diagnostics:
+    clear: Clear diagnostics
+    direction:
+      in: Received
+      local: Local
+      out: Sent
+      unknown: Event
+    hint: Limited technical events, without content or credentials.
+    label: Diagnostics
+    received: Event received
+    title: OpenClaw diagnostics
+    unknown: Unknown result
+  endpoint:
+    hint: Saved WSS address; editable here.
+    label: Gateway address
+  error:
+    approval_required: Approve the device on the Gateway, then test again here.
+    authentication: Credentials were rejected. Check the token and device approval.
+    credentials_missing: Enter and save the Gateway token first.
+    dns: The Gateway name could not be resolved.
+    identity: The local device identity is invalid.
+    invalid_endpoint: Enter a valid wss:// address without credentials, query or fragment.
+    network: Network interrupted or Gateway unreachable.
+    protocol: The Gateway protocol is incompatible.
+    settings: Check connection settings and credentials.
+    storage: Local credentials could not be read or saved.
+    timeout: The connection timed out.
+    tls: The TLS certificate or server name could not be verified.
+    unavailable: Gateway temporarily unavailable.
+  event:
+    application_event: Application event
+    backoff: Reconnect delay
+    challenge: Connection challenge
+    close: Socket closed
+    connect: Connection
+    credentials: Credential storage
+    disconnect: Disconnect
+    forget: Local credentials removed
+    hello: Gateway handshake
+    pair_again: Pair again
+    settings_saved: Settings saved
+    shutdown: Gateway shutdown
+    stop: Connection stopped
+    transport: Transport
+    upgrade: WebSocket upgrade
+  forget:
+    hint: Gateway authorization remains and must be revoked separately there.
+    label: Delete locally only
+    title: Forget OpenClaw locally?
+  notice:
+    saved: Saved.
+  pairing:
+    hint: Save the address and token, connect, and approve the device on the Gateway. Then connect again.
+    title: Device pairing
+  state:
+    connected: Connected
+    connecting: Connecting
+    disconnected: Disconnected
+    error: Connection failed
+    pairing: Gateway approval required
+    reconnecting: Reconnecting
+  title: OpenClaw
+  token:
+    hint: Saved access or device token; masked and editable.
+    label: Gateway token

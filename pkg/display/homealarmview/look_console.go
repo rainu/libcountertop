@@ -50,7 +50,8 @@ func consoleLook(f *face) (gogui.View, skin) {
 	}))}
 
 	log := []gogui.View{
-		sk.label("-- "+say.T("homealarm.console.log")+" / "+f.now.Format("02 Jan 2006")+" --",
+		sk.label("-- "+say.T("homealarm.console.log")+" / "+f.now.Format("02 ")+
+			say.ShortMonthName(f.now.Month())+f.now.Format(" 2006")+" --",
 			u*0.042, sk.muted, false),
 	}
 	for i, e := range f.v.history() {

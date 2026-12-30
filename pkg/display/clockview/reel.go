@@ -56,8 +56,9 @@ func Reel(w *gogui.Window, box ui.Rect, r Reading, ink theme.Theme) gogui.View {
 					if near > 0.5 {
 						weight = glyph.TypefaceBold
 					}
-					st := Lettering(weight, size, ink.Text.Blend(ink.Muted, float64(1-near)))
+					st := r.lettering(weight, size, ink.Text.Blend(ink.Muted, float64(1-near)), ink)
 					st.Color = st.Color.WithOpacity(fade)
+					st.StrokeColor = st.StrokeColor.WithOpacity(fade)
 					x := bw/2 + float32(p)*slot*(0.55+0.45*float32(math.Min(1, math.Abs(p))))
 					dc.Text(x-dc.TextWidth(text, st)/2, y+(big-dc.FontHeight(st))/2, text, st)
 				}

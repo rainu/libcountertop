@@ -30,26 +30,16 @@ func (a *Agenda) when(e calendar.Event) string {
 	first, last := day(e.Start), lastDay(e)
 	if e.AllDay {
 		if first.Equal(last) {
-			return first.Format("Monday, January 2")
+			return say.Date(first, say.LongDate)
 		}
-		return first.Format("Mon, Jan 2") + " – " + last.Format("Mon, Jan 2")
+		return say.Date(first, say.ShortWeekdayDate) + " – " + say.Date(last, say.ShortWeekdayDate)
 	}
 	if first.Equal(last) {
-		return e.Start.Format(
-			"Monday, January 2",
-		) + " · " + a.clock(
-			e.Start,
-		) + " – " + a.clock(
-			e.End,
-		)
+		return say.Date(e.Start, say.LongDate) + " · " + a.clock(e.Start) + " – " + a.clock(e.End)
 	}
-	return e.Start.Format(
-		"Mon, Jan 2",
-	) + " " + a.clock(
+	return say.Date(e.Start, say.ShortWeekdayDate) + " " + a.clock(
 		e.Start,
-	) + " – " + e.End.Format(
-		"Mon, Jan 2",
-	) + " " + a.clock(
+	) + " – " + say.Date(e.End, say.ShortWeekdayDate) + " " + a.clock(
 		e.End,
 	)
 }
@@ -142,7 +132,7 @@ func (a *Agenda) form(d *draft) ([]menu.Row, []func(int)) {
 		menu.Row{
 			Label: say.T("calendar.date"),
 			Kind:  menu.Chevron,
-			Value: d.Start.Format("Mon, Jan 2"),
+			Value: say.Date(d.Start, say.ShortWeekdayDate),
 		},
 	)
 	taps = append(taps,
@@ -252,7 +242,7 @@ func (a *Agenda) pickDate(d *draft) *shell.Page {
 		var taps []func(int)
 		for i := range pickDays {
 			date := addDays(first, i)
-			label := date.Format("Monday, January 2")
+			label := say.Date(date, say.LongDate)
 			switch {
 			case date.Equal(today):
 				label = say.T("calendar.today")

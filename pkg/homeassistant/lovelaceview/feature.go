@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -48,6 +50,7 @@ type Feature struct {
 	Listed hook.Hook[struct{}]
 
 	mu     sync.Mutex
+	custom map[string]*View
 	list   homeassistant.Dashboards
 	denied bool
 	ready  bool
@@ -61,14 +64,15 @@ func New(o FeatureOptions) *Feature {
 		Save:  f.store,
 	}
 	f.Home = NewView(Options{
-		Name:   "home",
-		Engine: o.Engine,
-		Path:   func() string { c := o.Settings.Read(); return path(c.Dashboard, c.View) },
-		Scale:  func() int { return o.Settings.Read().Scale },
-		Theme:  func() string { return string(o.Settings.Read().Theme) },
-		Token:  f.token,
-		Hint:   f.hint,
-		Redraw: o.Redraw,
+		Name:    "home",
+		Engine:  o.Engine,
+		Path:    func() string { c := o.Settings.Read(); return path(c.Dashboard, c.View) },
+		Theme:   func() string { return string(o.Settings.Read().Theme) },
+		Header:  func() bool { return o.Settings.Read().Header },
+		Sidebar: func() bool { return o.Settings.Read().Sidebar },
+		Token:   f.token,
+		Hint:    f.hint,
+		Redraw:  o.Redraw,
 	})
 	f.Saver = NewView(Options{
 		Name:   "saver",
@@ -77,7 +81,6 @@ func New(o FeatureOptions) *Feature {
 			c := o.Settings.Read()
 			return path(c.SaverDashboard, c.SaverView)
 		},
-		Scale:  func() int { return o.Settings.Read().SaverScale },
 		Theme:  func() string { return string(o.Settings.Read().Theme) },
 		Token:  f.token,
 		Hint:   f.hint,
@@ -95,8 +98,9 @@ func New(o FeatureOptions) *Feature {
 	}
 	o.Controller.Linked.Listen(func(struct{}) {
 		if f.cameBack() {
-			f.Home.Retry()
-			f.Saver.Retry()
+			for _, v := range f.all() {
+				v.Retry()
+			}
 		}
 		safe.Go("dashboard lists", f.refresh)
 	})
@@ -131,7 +135,7 @@ func (f *Feature) Controls() *setting.Controls[schema.Lovelace] { return f.knobs
 func (f *Feature) Reload(ctx context.Context) error {
 	var errs []error
 	open := 0
-	for _, v := range []*View{f.Home, f.Saver} {
+	for _, v := range f.all() {
 		err := v.Reload(ctx)
 		if errors.Is(err, ErrClosed) {
 			continue
@@ -159,13 +163,27 @@ func (f *Feature) Rest() *View {
 	c := f.o.Settings.Read()
 	if f.Home.On() && path(c.Dashboard, c.View) == path(c.SaverDashboard, c.SaverView) {
 		f.Saver.Set(false)
+		f.Home.Resting(true)
 		return f.Home
 	}
+	f.Saver.SetShown(true)
 	f.Saver.Set(true)
 	return f.Saver
 }
 
-func (f *Feature) Wake() { f.Saver.Set(false) }
+func (f *Feature) Wake() {
+	if f.o.Settings.Read().SaverKept {
+		f.Saver.SetShown(false)
+	} else {
+		f.Saver.Set(false)
+	}
+	f.Home.Resting(false)
+}
+
+func (f *Feature) Release() {
+	f.Saver.Set(false)
+	f.Home.Resting(false)
+}
 
 func (f *Feature) Ready() bool { return f.o.Controller.Speaks(homeassistant.DashboardProtocol) }
 
@@ -266,14 +284,15 @@ func (f *Feature) store(s Setting, v string) error {
 		f.mu.Unlock()
 	}
 	if err == nil && (s.Name == "user" || s.Name == "theme") {
+		for _, v := range f.all() {
+			v.Restart()
+		}
+	}
+	if err == nil && (s.Name == "header" || s.Name == "sidebar") {
 		f.Home.Restart()
-		f.Saver.Restart()
 	}
-	if err == nil && s.Name == "scale" {
-		f.Home.Rescale()
-	}
-	if err == nil && s.Name == "saver_scale" {
-		f.Saver.Rescale()
+	if err == nil && s.Name == "saver_kept" && !f.o.Settings.Read().SaverKept && !f.Saver.Shown() {
+		f.Saver.Set(false)
 	}
 	if f.o.Redraw != nil {
 		f.o.Redraw()
@@ -314,22 +333,54 @@ func (f *Feature) themes() []setting.Option {
 func (f *Feature) views(
 	dashboard func(schema.Lovelace) schema.LovelaceDashboard,
 ) func() []setting.Option {
-	return func() []setting.Option {
-		want := string(dashboard(f.o.Settings.Read()))
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		for _, d := range f.list.Dashboards {
-			if d.Path != want {
-				continue
-			}
-			out := make([]setting.Option, 0, len(d.Views))
-			for _, v := range d.Views {
-				out = append(out, setting.Option{Value: v.Path, Label: v.Title})
-			}
-			return out
+	return func() []setting.Option { return f.Views(string(dashboard(f.o.Settings.Read()))) }
+}
+
+// Dashboards are Home Assistant's dashboards, as setting choices.
+func (f *Feature) Dashboards() []setting.Option { return f.dashboards() }
+
+// Views are one dashboard's views, as setting choices.
+func (f *Feature) Views(dashboard string) []setting.Option {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, d := range f.list.Dashboards {
+		if d.Path != dashboard {
+			continue
 		}
-		return nil
+		out := make([]setting.Option, 0, len(d.Views))
+		for _, v := range d.Views {
+			out = append(out, setting.Option{Value: v.Path, Label: v.Title})
+		}
+		return out
 	}
+	return nil
+}
+
+// View is another dashboard page, signed in and drawn like the home one.
+func (f *Feature) View(name string, path func() string) *View {
+	v := NewView(Options{
+		Name:   name,
+		Engine: f.o.Engine,
+		Path:   path,
+		Theme:  func() string { return string(f.o.Settings.Read().Theme) },
+		Token:  f.token,
+		Hint:   f.hint,
+		Redraw: f.o.Redraw,
+	})
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.custom == nil {
+		f.custom = map[string]*View{}
+	}
+	f.custom[name] = v
+	return v
+}
+
+// all are the pages that may be open: the dashboard, the screen saver and the custom dashboards.
+func (f *Feature) all() []*View {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]*View{f.Home, f.Saver}, slices.Collect(maps.Values(f.custom))...)
 }
 
 func (f *Feature) table() *setting.Table[schema.Lovelace] {
@@ -363,7 +414,14 @@ func (f *Feature) table() *setting.Table[schema.Lovelace] {
 			first,
 			func(c *schema.Lovelace) *schema.LovelaceView { return &c.View },
 		),
-		scaleRow("scale", "mdi:magnify-scan", func(c *schema.Lovelace) *int { return &c.Scale }),
+		setting.Flag(
+			Setting{Name: "header", Group: Group, Icon: "mdi:page-layout-header"},
+			func(c *schema.Lovelace) *bool { return &c.Header },
+		),
+		setting.Flag(
+			Setting{Name: "sidebar", Group: Group, Icon: "mdi:page-layout-sidebar-left"},
+			func(c *schema.Lovelace) *bool { return &c.Sidebar },
+		),
 		setting.Pick(
 			Setting{
 				Name:  "saver_dashboard",
@@ -386,10 +444,9 @@ func (f *Feature) table() *setting.Table[schema.Lovelace] {
 			first,
 			func(c *schema.Lovelace) *schema.LovelaceView { return &c.SaverView },
 		),
-		scaleRow(
-			"saver_scale",
-			"mdi:magnify-scan",
-			func(c *schema.Lovelace) *int { return &c.SaverScale },
+		setting.Flag(
+			Setting{Name: "saver_kept", Group: Group, Icon: "mdi:pin-outline"},
+			func(c *schema.Lovelace) *bool { return &c.SaverKept },
 		),
 		setting.Pick(
 			Setting{Name: "theme", Group: Group, Icon: "mdi:palette", More: f.themes},
@@ -399,18 +456,6 @@ func (f *Feature) table() *setting.Table[schema.Lovelace] {
 	}
 	return setting.NewTable("lovelace", []setting.Group{Group}, rows,
 		setting.Messages{Text: say.T, Missing: say.Missing})
-}
-
-func scaleRow(name, icon string, field func(*schema.Lovelace) *int) Setting {
-	return setting.Count(Setting{
-		Name:   name,
-		Group:  Group,
-		Icon:   icon,
-		Slider: true,
-		Min:    schema.LovelaceScaleMin,
-		Max:    schema.LovelaceScaleMax,
-		Unit:   "%",
-	}, field)
 }
 
 func path(dashboard schema.LovelaceDashboard, view schema.LovelaceView) string {

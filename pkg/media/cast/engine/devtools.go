@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -18,6 +19,21 @@ type conn struct {
 	mu      sync.Mutex
 	next    int64
 	replies map[int64]chan reply
+
+	ended   sync.Once
+	gone    chan struct{}
+	goneErr error
+}
+
+var errClosed = errors.New("engine: devtools: the connection closed")
+
+func newConn(ws *websocket.Conn) *conn { return &conn{ws: ws, gone: make(chan struct{})} }
+
+func (c *conn) end(err error) {
+	c.ended.Do(func() {
+		c.goneErr = err
+		close(c.gone)
+	})
 }
 
 type reply struct {
@@ -63,7 +79,7 @@ func dial(ctx context.Context, port int) (*conn, error) {
 	if err != nil {
 		return nil, fmt.Errorf("engine: devtools: %w", err)
 	}
-	return &conn{ws: ws}, nil
+	return newConn(ws), nil
 }
 
 func (c *conn) call(session, method string, params any) error {
@@ -78,6 +94,11 @@ func (c *conn) request(
 	session, method string,
 	params any,
 ) (json.RawMessage, error) {
+	select {
+	case <-c.gone:
+		return nil, c.goneErr
+	default:
+	}
 	got := make(chan reply, 1)
 	c.mu.Lock()
 	c.next++
@@ -99,6 +120,8 @@ func (c *conn) request(
 	select {
 	case r := <-got:
 		return r.result, r.err
+	case <-c.gone:
+		return nil, c.goneErr
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
@@ -139,7 +162,9 @@ func (c *conn) read() error {
 			Error     *failure        `json:"error"`
 		}
 		if err := c.ws.ReadJSON(&m); err != nil {
-			return fmt.Errorf("engine: devtools: %w", err)
+			err = fmt.Errorf("engine: devtools: %w", err)
+			c.end(err)
+			return err
 		}
 		if m.Method == "" {
 			c.answer(m.ID, m.Result, m.Error)
@@ -151,4 +176,7 @@ func (c *conn) read() error {
 	}
 }
 
-func (c *conn) close() { _ = c.ws.Close() }
+func (c *conn) close() {
+	c.end(errClosed)
+	_ = c.ws.Close()
+}

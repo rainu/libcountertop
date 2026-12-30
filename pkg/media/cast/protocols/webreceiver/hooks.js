@@ -66,6 +66,12 @@
     link.onopen = () => { for (const m of queue.splice(0)) link.send(m); };
     link.onmessage = (e) => {
       const r = JSON.parse(e.data);
+      for (const room of r.rooms || []) {
+        const b = lanes.get(room.lane);
+        if (!b) continue;
+        b.full = room.full;
+        if (!b.updating) b.ranges = room.buffered;
+      }
       if (r.ev === "done") {
         const b = lanes.get(r.lane);
         if (b) b.done(r);
@@ -354,12 +360,15 @@
       this.ms = ms;
       this.type = type;
       this.id = ++laneCount;
-      this.mode = "segments";
+      this._mode = "segments";
       this.updating = false;
-      this.timestampOffset = 0;
+      this._offset = 0;
+      this.groupStart = null;
+      this.groupEnd = 0;
       this.appendWindowStart = 0;
       this.appendWindowEnd = Infinity;
       this.ranges = [];
+      this.full = false;
       this.seq = 0;
       this.audioTracks = [];
       this.videoTracks = [];
@@ -368,6 +377,19 @@
       order({ op: "add", lane: this.id, type });
     }
     get buffered() { return timeRanges(this.ranges); }
+    get mode() { return this._mode; }
+    set mode(m) {
+      if (m !== "segments" && m !== "sequence") throw new TypeError("mode");
+      if (this.updating) throw new DOMException("busy", "InvalidStateError");
+      if (m === "sequence") this.groupStart = this.groupEnd;
+      this._mode = m;
+    }
+    get timestampOffset() { return this._offset; }
+    set timestampOffset(v) {
+      if (this.updating) throw new DOMException("busy", "InvalidStateError");
+      if (this._mode === "sequence") this.groupStart = v;
+      this._offset = v;
+    }
     begin() {
       if (this.updating || this.ms.readyState === "closed") throw new DOMException("busy", "InvalidStateError");
       if (this.ms.readyState === "ended") { this.ms.readyState = "open"; this.ms.emit("sourceopen"); }
@@ -381,8 +403,12 @@
       const bytes = data instanceof ArrayBuffer
         ? new Uint8Array(data)
         : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+      if (this.full && !this.updating) throw new DOMException("the source buffer is full", "QuotaExceededError");
       const seq = this.begin();
-      append({ op: "append", lane: this.id, seq, offset: this.timestampOffset }, bytes);
+      append({
+        op: "append", lane: this.id, seq, offset: this._offset, mode: this._mode,
+        groupStart: this.groupStart, groupEnd: this.groupEnd,
+      }, bytes);
     }
     remove(start, end) {
       const seq = this.begin();
@@ -390,6 +416,7 @@
     }
     abort() {
       order({ op: "abort", lane: this.id });
+      if (this._mode === "sequence") this.groupStart = this.groupEnd;
       if (!this.updating) return;
       this.updating = false;
       this.seq = 0;
@@ -400,12 +427,25 @@
     done(r) {
       if (r.seq !== this.seq || !this.updating) return;
       this.ranges = r.buffered || [];
+      if (r.timing) {
+        this._offset = r.timing.offset;
+        this.groupStart = r.timing.groupStart;
+        this.groupEnd = r.timing.groupEnd;
+      }
       this.updating = false;
       if (r.message) {
         this.emit("error");
         this.emit("updateend");
         this.ms.endOfStream("decode");
         return;
+      }
+      if (Number.isNaN(this.ms.dur)) {
+        if (r.duration > 0) {
+          this.ms.duration = r.duration;
+        } else {
+          this.ms.dur = Infinity;
+          if (this.ms.el) fire(this.ms.el, "durationchange");
+        }
       }
       this.emit("update");
       this.emit("updateend");
@@ -446,7 +486,11 @@
     endOfStream(err) {
       if (this.readyState !== "open") return;
       this.readyState = "ended";
-      if (!err) order({ op: "end" });
+      if (!err) {
+        const last = Math.max(0, ...this.list.flatMap((b) => b.ranges.map((r) => r[1])));
+        if (last > 0 && last !== this.dur) this.duration = last;
+        order({ op: "end" });
+      }
       this.emit("sourceended");
     }
     setLiveSeekableRange(start, end) {
@@ -498,26 +542,49 @@
     }
   };
 
+  const watched = new WeakSet();
+  const plainCue = (c) => {
+    try { return c.getCueAsHTML().textContent; } catch (e) { return c.text || ""; }
+  };
+  const subtitles = (el) => {
+    const s = states.get(el);
+    if (!s || owner !== el) return;
+    const on = Array.from(el.textTracks).find((t) => t.mode === "showing" && (t.kind === "subtitles" || t.kind === "captions"));
+    const cues = on && on.cues ? Array.from(on.cues) : [];
+    const last = cues[cues.length - 1];
+    const mark = last ? [cues.length, cues[0].startTime, last.startTime, last.endTime].join() : "";
+    if (s.subtitled === on && s.cueMark === mark) return;
+    const had = s.cueMark;
+    s.subtitled = on; s.cueMark = mark;
+    if (!mark && !had) return;
+    order({ op: "subtitles", cues: cues.map((c) => ({ start: c.startTime, end: Math.min(c.endTime, 1e9), text: plainCue(c) })) });
+  };
+
   const report = (el, r) => {
     const s = states.get(el);
     if (!s) return;
+    subtitles(el);
     if (typeof r.t === "number" && !s.seeking) mark(s, r.t);
     if (typeof r.frames === "number") s.frames = r.frames;
     switch (r.ev) {
-      case "meta":
+      case "meta": {
         if (!s.ms) s.duration = r.duration > 0 ? r.duration : announced() || Infinity;
-        s.w = r.w || 0; s.h = r.h || 0; s.ready = 4;
-        fire(el, "durationchange", "loadedmetadata", "loadeddata", "canplay", "canplaythrough");
+        const w = r.w || 0, h = r.h || 0;
+        const resized = w !== s.w || h !== s.h;
+        s.w = w; s.h = h; s.ready = 4;
+        fire(el, "durationchange");
+        if (resized) fire(el, "resize");
+        fire(el, "loadedmetadata", "loadeddata", "canplay", "canplaythrough");
         if (s.pending !== null) { order({ op: "seek", t: s.pending }); s.pending = null; }
         if (el.autoplay && s.paused) el.play();
         break;
+      }
       case "time":
         if (!s.paused && !s.waiting && !s.starting) fire(el, "timeupdate");
         break;
       case "playing":
         if (s.paused) { s.paused = false; fire(el, "play"); }
-        s.waiting = false; s.starting = false; fire(el, "playing");
-        break;
+        s.waiting = false; s.starting = false; fire(el, "playing");        break;
       case "pause":
         if (!s.paused) { s.paused = true; fire(el, "pause"); }
         break;
@@ -551,6 +618,7 @@
     if (had) stop(el);
     states.set(el, s);
     owner = el;
+    if (!watched.has(el)) { watched.add(el); el.textTracks.addEventListener("change", () => subtitles(el)); }
     if (had) fire(el, "loadstart"); else fire(el, "emptied", "loadstart");
   };
   const begin = (el, url) => {
@@ -730,7 +798,10 @@
   });
   virtual(proto, "played", (s) => timeRanges(whole(s)));
   virtual(proto, "playbackRate", (s) => s.rate, (s, el, v) => {
-    mark(s, now(s)); s.rate = Number(v);
+    v = Number(v);
+    if (v === s.rate) return;
+    mark(s, now(s)); s.rate = v;
+    if (v > 0) order({ op: "rate", rate: v });
     fire(el, "ratechange");
   });
   virtual(proto, "volume", (s) => s.volume, (s, el, v) => {

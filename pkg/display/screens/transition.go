@@ -2,6 +2,8 @@ package screens
 
 import (
 	"log/slog"
+	"maps"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -19,6 +21,14 @@ const (
 	pageID    = "page"
 )
 
+var scrollers = [...]string{
+	pageID,
+	pageID + gogui.IDSep + "page-list",
+	pageID + gogui.IDSep + "page-beside",
+}
+
+type place [len(scrollers)]float32
+
 type move struct {
 	from   *Screen
 	back   bool
@@ -35,6 +45,7 @@ type mover struct {
 	drawn  bool
 	moving *move
 	count  int
+	places map[shell.View]place
 }
 
 func (a *App) changed(c shell.Change) {
@@ -55,6 +66,7 @@ func (a *App) transition(w *gogui.Window, covering *Screen) gogui.View {
 	m.mu.Unlock()
 	if drawn && from != covering && opened {
 		a.start(w, from, covering, *asked)
+		a.rescroll(w, from, covering)
 	}
 	m.mu.Lock()
 	mv := m.moving
@@ -68,6 +80,41 @@ func (a *App) transition(w *gogui.Window, covering *Screen) gogui.View {
 		return a.base(w, covering)
 	}
 	return a.between(w, now, covering)
+}
+
+func (a *App) rescroll(w *gogui.Window, from, to *Screen) {
+	m := &a.moves
+	stack := a.o.Shell.Views()
+	maps.DeleteFunc(
+		m.places,
+		func(v shell.View, _ place) bool { return !slices.Contains(stack, v) },
+	)
+	if from != nil && slices.Contains(stack, from.View) {
+		var left place
+		for i, id := range scrollers {
+			left[i] = w.ScrollVerticalOffset(id)
+		}
+		if m.places == nil {
+			m.places = make(map[shell.View]place)
+		}
+		m.places[from.View] = left
+	}
+	var at place
+	if to != nil {
+		at = m.places[to.View]
+	}
+	restore := func(w *gogui.Window) {
+		for i, id := range scrollers {
+			w.ScrollVerticalTo(id, at[i])
+		}
+	}
+	restore(w)
+	if at != (place{}) {
+		w.QueueCommand(func(w *gogui.Window) {
+			restore(w)
+			w.InvalidateLayout()
+		})
+	}
 }
 
 func opens(c shell.Change, covering *Screen) bool {

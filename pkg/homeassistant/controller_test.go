@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	esphome "github.com/ygelfand/go-esphome-device"
@@ -186,6 +188,63 @@ func TestRefusedFailsFastAndReprobes(t *testing.T) {
 
 	h.Probe()
 	waitFor(t, h, Allowed)
+}
+
+func (f *fake) answers(
+	fn func(*api.HomeassistantActionRequest) *api.HomeassistantActionResponse,
+) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.answer = fn
+}
+
+func TestAHomeAssistantStillStartingIsAskedAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h, f := connected(nil)
+		defer h.Close()
+		h.reprobe(f)
+		time.Sleep(probeWait + time.Second)
+		if h.Access() != Refused {
+			t.Fatalf("with no answer access is %s, want refused", h.Access())
+		}
+		f.answers(answering(`{"response":"ok"}`))
+		time.Sleep(recheckAfter[0])
+		if h.Access() != Allowed {
+			t.Errorf("once it answers access is %s, want allowed", h.Access())
+		}
+	})
+}
+
+func TestARefusingHomeAssistantIsNotAskedForever(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var asked atomic.Int32
+		h, f := connected(func(*api.HomeassistantActionRequest) *api.HomeassistantActionResponse {
+			asked.Add(1)
+			return nil
+		})
+		defer h.Close()
+		h.reprobe(f)
+		time.Sleep(24 * time.Hour)
+		if got, want := int(asked.Load()), len(recheckAfter)+1; got != want {
+			t.Errorf("asked %d times in a day, want %d", got, want)
+		}
+	})
+}
+
+func TestAllowedAsksAgainAfterARefusal(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h, f := connected(nil)
+		defer h.Close()
+		set(h, f, Refused)
+		start := time.Now()
+		if h.Allowed(t.Context()) || time.Since(start) != probeWait {
+			t.Errorf("with no answer it took %v to say no, want %v", time.Since(start), probeWait)
+		}
+		f.answers(answering(`{"response":"ok"}`))
+		if !h.Allowed(t.Context()) {
+			t.Error("still refused once Home Assistant answers")
+		}
+	})
 }
 
 func TestSendFailureDisconnects(t *testing.T) {

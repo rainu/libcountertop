@@ -74,6 +74,9 @@ func NewTable() *Table {
 		Setting{Name: "photo_transition", Group: Group, Icon: "mdi:transition"},
 		schema.PhotoTransitions(),
 		func(c *schema.Idle) *schema.PhotoTransition { return &c.PhotoChange },
+	), setting.Flag(
+		Setting{Name: "photo_details", Group: Group, Icon: "mdi:image-text"},
+		func(c *schema.Idle) *bool { return &c.PhotoDetails },
 	))
 	for n, id := range []string{"1", "2"} {
 		rows = append(rows,

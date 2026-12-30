@@ -111,7 +111,7 @@ func TestOnlyAViewerClosingThePageCountsAsLeaving(t *testing.T) {
 	stack := shell.New()
 	t.Cleanup(stack.Close)
 	left := 0
-	deps := Dependencies{Shell: stack, Left: func() { left++ }}
+	deps := Dependencies{Shell: stack, Left: func(Controls) { left++ }}
 
 	shown := New(&fake{}, deps)
 	shown.Show()
@@ -124,5 +124,19 @@ func TestOnlyAViewerClosingThePageCountsAsLeaving(t *testing.T) {
 	retired.Close()
 	if left != 1 {
 		t.Errorf("closing a released page counted as leaving: %d", left)
+	}
+}
+
+func TestAPageCoveredByAnotherIsNotLeft(t *testing.T) {
+	stack := shell.New()
+	t.Cleanup(stack.Close)
+	left := 0
+	deps := Dependencies{Shell: stack, Left: func(Controls) { left++ }}
+
+	under := New(playing(), deps)
+	under.Show()
+	New(playing(), deps).Show()
+	if !stack.Holding(under) || left != 0 {
+		t.Errorf("covering a held page: still held %v, left %d times", stack.Holding(under), left)
 	}
 }

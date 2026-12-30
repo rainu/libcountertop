@@ -57,7 +57,18 @@ func terminalLook(f *face) (gogui.View, skin) {
 					false,
 				),
 				gogui.Row(gogui.ContainerCfg{Sizing: gogui.FillFit, Padding: gogui.NoPadding}),
-				sk.label(f.now.Format("02-Jan-2006 15:04"), u*0.035, sk.muted, false),
+				sk.label(
+					f.now.Format(
+						"02-",
+					)+say.ShortMonthName(
+						f.now.Month(),
+					)+f.now.Format(
+						"-2006 15:04",
+					),
+					u*0.035,
+					sk.muted,
+					false,
+				),
 			},
 		})),
 		place(m, m*0.6+head, f.vw-2*m, max(1, u*0.004), line(f.vw-2*m)),

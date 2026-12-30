@@ -1,6 +1,6 @@
 import { SMBSource } from "./SMBSource";
 import { Video } from "./Video";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AppShell,
   Burger,
@@ -15,7 +15,7 @@ import {
   ActionIcon,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconVideo, IconAlarm, IconCode, IconFiles, IconLayoutDashboard, IconLogout, IconPhone, IconSpeakerphone, IconVoice } from "@tabler/icons-react";
+import { IconVideo, IconFiles, IconAlarm, IconHourglass, IconBluetooth, IconCode, IconLayoutDashboard, IconLogout, IconPhone, IconSpeakerphone, IconVoice } from "@tabler/icons-react";
 import { OpenClawIcon } from "./OpenClawIcon";
 import { OpenClaw } from "./OpenClaw";
 import { Alarms } from "./Alarms";
@@ -25,24 +25,37 @@ import { Developer } from "./Developer";
 import { api, follow, SignedOut, type Description, type Device, type Domain, type State } from "./api";
 import { Events, type Seen } from "./Events";
 import { Heart } from "./Heart";
+import { IPTVCategories } from "./IPTVCategories";
 import { Logo } from "./Logo";
 import { notifications } from "./notify";
 import { Overview } from "./Overview";
-import { Search, SearchButton } from "./Search";
-import { sections, type Section } from "./sections";
+import { Search, SearchButton, type Place } from "./Search";
+import { sections, tiers, type Group as SettingsGroup } from "./sections";
 import { Settings } from "./Settings";
 import { SettingsLink } from "./SettingsLink";
+import { Speakers } from "./Speakers";
 import { Theme } from "./Theme";
 import { Files } from "./Files";
 import { Voices } from "./Voices";
 import { Wifi } from "./Wifi";
+import { Updates } from "./Updates";
+import { Restart, restartButton } from "./Restart";
+import { RestartButton } from "./RestartButton";
+import { Timers } from "./Timers";
+import { Launcher } from "./Launcher";
+import { SoundButtons } from "./SoundButtons";
+
+const restartEvery = 15_000;
 
 const seenMost = 500;
 const overview = "overview";
 const alarms = "alarms";
+const timers = "timers";
 const calls = "call";
 const broadcast = "broadcast";
 const voices = "voices";
+const voiceTier = "settings.tier.voice";
+const speakers = "speakers";
 const developer = "developer";
 
 export const appPages = [
@@ -50,6 +63,8 @@ export const appPages = [
   { slug: "files", label: "Files", icon: IconFiles },
   { slug: "openclaw", label: "OpenClaw", icon: OpenClawIcon },
   { slug: alarms, label: "Alarms", icon: IconAlarm },
+  { slug: timers, label: "Timers", icon: IconHourglass },
+  { slug: speakers, label: "Bluetooth speakers", icon: IconBluetooth },
   { slug: calls, label: "Call", icon: IconPhone },
   { slug: broadcast, label: "Broadcast", icon: IconSpeakerphone },
   { slug: voices, label: "Voice match", icon: IconVoice },
@@ -86,10 +101,13 @@ export function Shell({ device, onOut }: { device: Device; onOut: () => void }) 
     [onOut],
   );
 
-  useEffect(() => {
+  const reloadSettings = useCallback(() => {
     api.settings().then(setDomains).catch(signedOut);
-    api.entities().then(setEntities).catch(signedOut);
   }, [signedOut]);
+  useEffect(() => {
+    reloadSettings();
+    api.entities().then(setEntities).catch(signedOut);
+  }, [reloadSettings, signedOut]);
 
   useEffect(() => notifications.listen(setError), []);
 
@@ -162,37 +180,77 @@ export function Shell({ device, onOut }: { device: Device; onOut: () => void }) 
     [refresh],
   );
 
-  const all = useMemo(() => sections(domains, device.pages ?? []), [domains, device.pages]);
-  const current = all.find((s) => s.slug === open);
-  const apps = appPages.filter((a) => device.pages?.includes(a.slug));
-  const app = apps.find((a) => a.slug === open)?.slug;
-
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const arrived = current?.key;
+  const [restartNeeded, setRestartNeeded] = useState(false);
+  const checkRestart = useCallback(() => {
+    if (!device.restart) return;
+    api.restartState().then((r) => setRestartNeeded(r.needed), signedOut);
+  }, [device.restart, signedOut]);
   useEffect(() => {
-    if (arrived) setExpanded((e) => (e.has(arrived) ? e : new Set(e).add(arrived)));
-  }, [arrived]);
-  const fold = (s: Section) => {
-    if (s.groups.length < 2) {
-      go(s.slug);
-      return;
-    }
-    if (current?.key !== s.key) {
-      go(s.slug);
-      setExpanded((e) => new Set(e).add(s.key));
-      return;
-    }
-    setExpanded((e) => {
-      const next = new Set(e);
-      if (!next.delete(s.key)) next.add(s.key);
-      return next;
-    });
-  };
+    checkRestart();
+    const t = window.setInterval(checkRestart, restartEvery);
+    return () => window.clearInterval(t);
+  }, [checkRestart]);
+
+  const all = useMemo(() => sections(domains, device.pages ?? []), [domains]);
+  const dockIDs = useMemo(() => {
+    const raw = domains.find((d) => d.domain === "apps")?.fields.find((f) => f.name === "dock")?.value ?? "";
+    return raw.split(",").map((s) => s.trim()).filter(Boolean);
+  }, [domains]);
+  const headed = useMemo(() => {
+    const out = tiers(all);
+    if (!out.some((t) => t.key === voiceTier)) out.push({ key: voiceTier, label: "Voice", sections: [] });
+    return out;
+  }, [all]);
+  const canRestart = entities.some((e) => e.id === restartButton && e.kind === "button");
+  const current = all.find((s) => s.slug === open);
+  const apps = appPages.filter((a) => device.pages?.includes(a.slug) || (a.slug === speakers && device.speakers));
+  const app = apps.find((a) => a.slug === open)?.slug;
+  const voiceMatch = apps.find((a) => a.slug === voices);
+  const iptvGroup = (g: SettingsGroup) => g.entries.some((e) => e.domain === "iptv");
+  const places = useMemo<Place[]>(() => {
+    const at = (slug: string) => all.find((s) => s.slug === slug);
+    const out: Place[] = [];
+    const add = (slug: string, ids: [string, string, string[]?][]) => {
+      const s = at(slug);
+      if (s) for (const [id, label, keywords] of ids) out.push({ id, label, where: s.title, slug, icon: s.icon, keywords });
+    };
+    if (device.wifi) add("network", [["b-wifi", "Wi-Fi networks", ["wifi", "ssid", "wireless"]]]);
+    if (device.firmware) add("system", [["b-updates", "Software update", ["firmware", "version", "upgrade"]]]);
+    if (canRestart) add("system", [["b-restart", "Restart", ["reboot"]]]);
+    const iptv = all.find((s) => s.groups.some(iptvGroup));
+    if (device.iptv && iptv)
+      add(iptv.slug, [
+        ["b-iptv-categories", "Live TV categories", ["iptv", "channels"]],
+        ["b-iptv-favorites", "IPTV favorites", ["iptv", "channels", "starred"]],
+      ]);
+    if (device.app_groups)
+      add("appsections", [
+        ["b-app-groups", "App groups", ["sections", "apps screen"]],
+        ["b-dock", "Dock", ["apps"]],
+      ]);
+    const dev = { where: "Developer", slug: developer, icon: IconCode };
+    out.push(
+      { id: "b-downloads", label: "Downloads", keywords: ["log", "diagnostics"], ...dev },
+      { id: "b-debug-logging", label: "Debug logging", keywords: ["log level"], ...dev },
+      { id: "b-settings-transfer", label: "Settings export and import", keywords: ["backup", "restore"], ...dev },
+      { id: "b-run", label: "Run an action", keywords: ["actions", "buttons"], ...dev },
+      {
+        id: "b-not-in-home-assistant",
+        label: "Not in Home Assistant yet",
+        where: "Overview",
+        slug: overview,
+        icon: IconLayoutDashboard,
+        keywords: ["entities", "missing"],
+      },
+    );
+    return out;
+  }, [all, device, canRestart]);
 
   const change = async (domain: string, name: string, value: string) => {
     try {
       await api.change(domain, name, value);
       refresh(domain, name);
+      checkRestart();
     } catch (e) {
       signedOut(e);
     }
@@ -222,6 +280,7 @@ export function Shell({ device, onOut }: { device: Device; onOut: () => void }) 
           </Group>
           <Group gap="xs" wrap="nowrap">
             <SearchButton />
+            {device.restart && <RestartButton needed={restartNeeded} />}
             <Heart live={live} beat={beat} unseen={unseen} onClick={showEvents} />
             <Theme />
             <Tooltip label="Sign out">
@@ -242,7 +301,7 @@ export function Shell({ device, onOut }: { device: Device; onOut: () => void }) 
               active={!current && !app && open !== developer}
               onClick={() => go(overview)}
             />
-            {apps.map((a) => (
+            {apps.filter((a) => a.slug !== voices).map((a) => (
               <NavLink
                 key={a.slug}
                 label={a.label}
@@ -251,41 +310,68 @@ export function Shell({ device, onOut }: { device: Device; onOut: () => void }) 
                 onClick={() => go(a.slug)}
               />
             ))}
-            <Text size="xs" fw={700} c="dimmed" tt="uppercase" lts={0.6} px="sm" pt="md" pb={4}>
-              Settings
-            </Text>
-            {all.map((s) => (
-              <SettingsLink
-                key={s.key}
-                section={s}
-                active={current?.key === s.key}
-                expanded={expanded.has(s.key)}
-                focus={focus}
-                go={go}
-                fold={() => fold(s)}
-              />
+            {headed.map((t) => (
+              <Fragment key={t.key}>
+                <Text size="xs" fw={700} c="dimmed" tt="uppercase" lts={0.6} px="sm" pt="md" pb={4}>
+                  {t.label}
+                </Text>
+                {t.sections.map((s) => (
+                  <SettingsLink key={s.key} section={s} active={current?.key === s.key} go={go} />
+                ))}
+                {t.key === voiceTier && voiceMatch && (
+                  <NavLink
+                    label={voiceMatch.label}
+                    leftSection={<voiceMatch.icon size={18} stroke={1.6} />}
+                    active={open === voiceMatch.slug}
+                    onClick={() => go(voiceMatch.slug)}
+                  />
+                )}
+              </Fragment>
             ))}
+            <Text size="xs" fw={700} c="dimmed" tt="uppercase" lts={0.6} px="sm" pt="md" pb={4}>
+              Developer
+            </Text>
+            <NavLink
+              label="Developer tools"
+              leftSection={<IconCode size={18} stroke={1.6} />}
+              active={open === developer}
+              onClick={() => go(developer)}
+            />
           </Stack>
-        </AppShell.Section>
-        <AppShell.Section>
-          <NavLink
-            label="Developer"
-            leftSection={<IconCode size={18} stroke={1.6} />}
-            active={open === developer}
-            onClick={() => go(developer)}
-          />
         </AppShell.Section>
       </AppShell.Navbar>
 
       <AppShell.Main>
-        {current ? (
+        {current?.slug === "appsections" && device.app_groups ? (
+          <Launcher section={current} focus={focus} change={change} dock={dockIDs} onSaved={reloadSettings} />
+        ) : current ? (
           <Settings
             microphoneTest={device.pages?.includes("microphone-test")}
             section={current}
             focus={focus}
             change={change}
             services={{ smb: <SMBSource /> }}
-            extra={current.slug === "network" && device.wifi ? <Wifi name={device.name} /> : undefined}
+            restartNeeded={restartNeeded}
+            extras={(domain, field) =>
+              field.sound ? (
+                <SoundButtons
+                  src={api.soundURL(domain, field.name, field.value)}
+                  device={() => api.playSound(domain, field.name)}
+                />
+              ) : null
+            }
+            after={(g) => (device.iptv && iptvGroup(g) ? <IPTVCategories onSignedOut={signedOut} /> : null)}
+            holds={(g) => (device.iptv && iptvGroup(g) ? ["b-iptv-categories", "b-iptv-favorites"] : [])}
+            extra={
+              current.slug === "network" && device.wifi ? (
+                <Wifi name={device.name} />
+              ) : current.slug === "system" && (device.firmware || canRestart) ? (
+                <Stack gap="lg">
+                  {device.firmware && <Updates />}
+                  {canRestart && <Restart />}
+                </Stack>
+              ) : undefined
+            }
           />
         ) : app === "video" ? (
           <Video />
@@ -294,7 +380,11 @@ export function Shell({ device, onOut }: { device: Device; onOut: () => void }) 
         ) : app === "openclaw" ? (
           <OpenClaw onSignedOut={signedOut} />
         ) : app === alarms ? (
-          <Alarms onSignedOut={signedOut} />
+          <Alarms onSignedOut={signedOut} tones={device.tones} />
+        ) : app === timers ? (
+          <Timers onSignedOut={signedOut} />
+        ) : app === speakers ? (
+          <Speakers onSignedOut={signedOut} />
         ) : app === calls ? (
           <Call device={device} onSignedOut={signedOut} />
         ) : app === broadcast ? (
@@ -302,7 +392,14 @@ export function Shell({ device, onOut }: { device: Device; onOut: () => void }) 
         ) : app === voices ? (
           <Voices onSignedOut={signedOut} />
         ) : open === developer ? (
-          <Developer name={device.name} entities={entities} states={states} focus={focus} onSignedOut={signedOut} />
+          <Developer
+            name={device.name}
+            logging={device.logging}
+            entities={entities}
+            states={states}
+            focus={focus}
+            onSignedOut={signedOut}
+          />
         ) : (
           <Overview device={device} entities={entities} states={states} adopted={adopted} go={go} />
         )}
@@ -328,7 +425,7 @@ export function Shell({ device, onOut }: { device: Device; onOut: () => void }) 
         <Events seen={seen} paused={paused} setPaused={setPaused} clear={() => setSeen([])} />
       </Drawer>
 
-      <Search sections={all} entities={entities} states={states} apps={apps} go={go} />
+      <Search sections={all} places={places} entities={entities} states={states} apps={apps} go={go} />
     </AppShell>
   );
 }

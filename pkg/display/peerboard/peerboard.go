@@ -91,8 +91,11 @@ func (b Board) tile(id string, side float32, p peer.Peer, pal theme.Theme) gogui
 	tall := min(style.Reach()*1.4, inner*pictures.Aspect)
 
 	standing := " "
-	if p.Standing == peer.Foreign {
+	switch {
+	case p.Standing == peer.Foreign:
 		standing = say.T("peer.foreign")
+	case p.Blocked != "":
+		standing = say.T(p.Blocked)
 	}
 	named := []gogui.View{
 		gogui.Label(p.Name, t.TextStyleDef),

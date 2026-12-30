@@ -104,6 +104,9 @@ func (s *immichSession) Draw(
 				}
 			}
 		}
+		if front, err = s.unskipped(ctx, front); err != nil {
+			return nil, nil, immichErr(err)
+		}
 		s.day = today
 	}
 	if low {
@@ -116,6 +119,21 @@ func (s *immichSession) Draw(
 		}
 	}
 	return front, back, nil
+}
+
+func (s *immichSession) unskipped(ctx context.Context, in []Found) ([]Found, error) {
+	if len(in) == 0 || len(s.sel.SkipAlbums) == 0 {
+		return in, nil
+	}
+	ids := make([]string, len(in))
+	for i, f := range in {
+		ids[i] = f.ID
+	}
+	outside, err := s.c.OutsideAlbums(ctx, ids, s.sel.SkipAlbums)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(in, func(f Found) bool { return !outside[f.ID] }), nil
 }
 
 func (s *immichSession) Faces(ctx context.Context, id string) []Box {
@@ -145,7 +163,11 @@ func needs(cfg schema.Immich) []string {
 	}
 	for _, f := range []struct {
 		list, perm string
-	}{{cfg.Albums, "album.read"}, {cfg.Tags, "tag.read"}, {cfg.People, "person.read"}} {
+	}{
+		{cfg.Albums + "," + cfg.SkipAlbums, "album.read"},
+		{cfg.Tags, "tag.read"},
+		{cfg.People, "person.read"},
+	} {
 		if len(schema.Names(f.list)) > 0 {
 			out = append(out, f.perm)
 		}
@@ -179,7 +201,8 @@ func immichErr(err error) error {
 
 func resolve(ctx context.Context, c *immich.Client, cfg schema.Immich) (immich.Selection, error) {
 	sel := immich.Selection{Favorites: cfg.Favorites}
-	if names := schema.Names(cfg.Albums); len(names) > 0 {
+	names, skip := schema.Names(cfg.Albums), schema.Names(cfg.SkipAlbums)
+	if len(names)+len(skip) > 0 {
 		all, err := c.Albums(ctx)
 		if err != nil {
 			return sel, err
@@ -187,6 +210,9 @@ func resolve(ctx context.Context, c *immich.Client, cfg schema.Immich) (immich.S
 		if sel.Albums, err = match(names, all, func(a immich.Album) (string, []string) {
 			return a.ID, []string{a.Name}
 		}); err != nil {
+			return sel, err
+		}
+		if sel.SkipAlbums, err = everyAlbum(skip, all); err != nil {
 			return sel, err
 		}
 	}
@@ -215,6 +241,23 @@ func resolve(ctx context.Context, c *immich.Client, cfg schema.Immich) (immich.S
 	return sel, nil
 }
 
+// Immich lets several albums share a name.
+func everyAlbum(wants []string, all []immich.Album) ([]string, error) {
+	var ids []string
+	for _, want := range wants {
+		before := len(ids)
+		for _, a := range all {
+			if a.ID == want || strings.EqualFold(a.Name, want) {
+				ids = append(ids, a.ID)
+			}
+		}
+		if len(ids) == before {
+			return nil, &MissingError{Name: want}
+		}
+	}
+	return ids, nil
+}
+
 func match[T any](wants []string, all []T, of func(T) (string, []string)) ([]string, error) {
 	var ids []string
 	for _, want := range wants {
@@ -239,10 +282,11 @@ func match[T any](wants []string, all []T, of func(T) (string, []string)) ([]str
 func describe(a immich.Asset, year int) Found {
 	f := Found{ID: a.ID, Year: year, Taken: a.Local}
 	if a.Exif != nil {
-		if a.Exif.Taken != "" {
+		if f.Taken == "" {
 			f.Taken = a.Exif.Taken
 		}
 		f.Place = place(a.Exif)
+		f.Caption = strings.Join(strings.Fields(a.Exif.Description), " ")
 	}
 	for _, p := range a.People {
 		if p.Name != "" && !p.Hidden {

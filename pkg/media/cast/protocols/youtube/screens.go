@@ -11,11 +11,14 @@ import (
 
 	"github.com/ygelfand/libcountertop/pkg/media/cast"
 	"github.com/ygelfand/libcountertop/pkg/media/cast/preferences"
+	"github.com/ygelfand/libcountertop/pkg/settings/schema"
 )
 
 const Retry = 30 * time.Second
 
 const firstRetry = 2 * time.Second
+
+const refusedRetry = time.Hour
 
 var themes = map[string]string{
 	"2DB7CC49": ThemeMusic,
@@ -53,7 +56,7 @@ func (s *screens) screen(app string) (string, string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	id := s.screenID(theme)
-	return id, s.id.Device, id != ""
+	return id.ID, s.id.Device, id.ID != "" && id.Secret != ""
 }
 
 func (s *screens) offers(theme string) bool { return theme != ThemeTV || s.tv != nil }
@@ -66,7 +69,7 @@ func (s *screens) themes() []string {
 	return out
 }
 
-func (s *screens) screenID(theme string) string {
+func (s *screens) screenID(theme string) schema.LoungeScreen {
 	switch theme {
 	case ThemeMusic:
 		return s.id.Music
@@ -76,7 +79,7 @@ func (s *screens) screenID(theme string) string {
 	return s.id.Video
 }
 
-func (s *screens) setScreenID(theme, id string) {
+func (s *screens) setScreenID(theme string, id schema.LoungeScreen) {
 	s.mu.Lock()
 	switch theme {
 	case ThemeMusic:
@@ -181,9 +184,14 @@ func (s *screens) keep(ctx context.Context, st *station) {
 			delay = firstRetry
 			continue
 		}
-		if ctx.Err() == nil {
-			slog.Warn("youtube lounge", "theme", st.theme, "err", err, "again in", delay)
-			wait(ctx, delay)
+		if ctx.Err() != nil {
+			return
+		}
+		slog.Warn("youtube lounge", "theme", st.theme, "err", err, "again in", delay)
+		wait(ctx, delay)
+		if errors.Is(err, ErrRefused) {
+			delay = min(2*delay, refusedRetry)
+		} else {
 			delay = min(2*delay, Retry)
 		}
 	}
@@ -251,17 +259,18 @@ func (s *screens) issue(ctx context.Context, theme string) (Screen, error) {
 	device := s.id.Device
 	s.mu.Unlock()
 
-	if id == "" {
+	if id.ID == "" || id.Secret == "" {
 		fresh, err := NewScreenID(ctx, s.opts.HTTP)
 		if err != nil {
 			return Screen{}, fmt.Errorf("a screen id: %w", err)
 		}
 		s.setScreenID(theme, fresh)
 		id = fresh
-		slog.Info("youtube lounge screen issued", "theme", theme, "screen", id)
+		slog.Info("youtube lounge screen issued", "theme", theme, "screen", id.ID)
 	}
 	return Screen{
-		ID:     id,
+		ID:     id.ID,
+		Secret: id.Secret,
 		Device: device,
 		Name:   s.opts.Name,
 		Theme:  theme,

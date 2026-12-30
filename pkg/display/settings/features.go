@@ -22,6 +22,7 @@ func FeaturesPage(read func() []Feature, push func(shell.View)) *shell.Page {
 		order := map[string]int{
 			"features.sendspin": 1,
 			"features.cast":     2,
+			"features.groups":   2,
 			"features.airplay":  3,
 			"features.smb":      9,
 			"call.settings":     4,
@@ -31,6 +32,8 @@ func FeaturesPage(read func() []Feature, push func(shell.View)) *shell.Page {
 			"features.mealie":   8,
 			"features.plex":     9,
 			"features.jellyfin": 10,
+			"features.iptv":     11,
+			"features.stremio":  12,
 		}
 		slices.SortStableFunc(all, func(a, b Feature) int {
 			return cmp.Or(cmp.Compare(order[a.Key], order[b.Key]), cmp.Compare(a.Key, b.Key))

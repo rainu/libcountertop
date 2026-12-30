@@ -3,6 +3,7 @@ package urlplayer
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"io"
 	"os"
@@ -38,7 +39,7 @@ func appendInPieces(t *testing.T, f *Feed, lane int, data []byte, piece int) []R
 	for len(data) > 0 {
 		n := min(piece, len(data))
 		var err error
-		if ranges, err = f.Append(lane, data[:n], 0); err != nil {
+		if ranges, _, err = f.Append(lane, data[:n], Timing{}); err != nil {
 			t.Fatal(err)
 		}
 		data = data[n:]
@@ -72,6 +73,73 @@ func TestAFeedTakesSegmentsInAnyPieces(t *testing.T) {
 	if len(ranges) != 1 || ranges[0].Start > 100*time.Millisecond ||
 		ranges[0].End < 1900*time.Millisecond {
 		t.Fatalf("buffered %v, want one range over the 2s clip", ranges)
+	}
+}
+
+func near(
+	a, b time.Duration,
+) bool {
+	return a-b < 100*time.Millisecond && b-a < 100*time.Millisecond
+}
+
+func TestSequenceModePlacesAnAppendAtTheGroupStart(t *testing.T) {
+	video, _ := feedFiles(t)
+	f := NewFeed()
+	f.Add(videoLane, "video/mp4")
+	start := 20 * time.Second
+	ranges, after, err := f.Append(videoLane, video, Timing{Sequence: true, Start: &start})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ranges) != 1 || !near(ranges[0].Start, 20*time.Second) ||
+		!near(ranges[0].End, 22*time.Second) {
+		t.Fatalf("buffered %v, want the 2s clip at 20s", ranges)
+	}
+	if after.Start != nil || !near(after.Offset, 20*time.Second) ||
+		!near(after.End, 22*time.Second) {
+		t.Fatalf("timing after %+v, want the group start used, offset 20s, group end 22s", after)
+	}
+
+	ranges, after, err = f.Append(videoLane, video, after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ranges) != 1 || !near(ranges[0].Start, 20*time.Second) ||
+		!near(ranges[0].End, 24*time.Second) {
+		t.Fatalf("buffered %v, want the repeated clip to follow on at 22s", ranges)
+	}
+	if !near(after.End, 24*time.Second) {
+		t.Fatalf("group end %v, want 24s", after.End)
+	}
+
+	f.Abort(videoLane)
+	again := 50 * time.Second
+	ranges, _, err = f.Append(
+		videoLane,
+		video,
+		Timing{Sequence: true, Start: &again, End: after.End},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ranges) != 2 || !near(ranges[1].Start, 50*time.Second) {
+		t.Fatalf("buffered %v, want a second range at 50s after the seek", ranges)
+	}
+}
+
+func TestSegmentsModeKeepsTheMediaTimestamps(t *testing.T) {
+	video, _ := feedFiles(t)
+	f := NewFeed()
+	f.Add(videoLane, "video/mp4")
+	ranges, after, err := f.Append(videoLane, video, Timing{Offset: 10 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ranges) != 1 || !near(ranges[0].Start, 10*time.Second) {
+		t.Fatalf("buffered %v, want the clip at its own time plus 10s", ranges)
+	}
+	if after.Offset != 10*time.Second || after.Start != nil {
+		t.Fatalf("timing after %+v, want the offset untouched", after)
 	}
 }
 
@@ -319,7 +387,7 @@ func TestAFeedWaitsForMediaBeforeLaterSegments(t *testing.T) {
 	video, _ := feedFiles(t)
 	f := NewFeed()
 	f.Add(videoLane, `video/mp4; codecs="avc1.64000a"`)
-	if _, err := f.Append(videoLane, video, 10*time.Second); err != nil {
+	if _, _, err := f.Append(videoLane, video, Timing{Offset: 10 * time.Second}); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
@@ -408,7 +476,7 @@ func TestAFeedReaderWaitsAtAGap(t *testing.T) {
 	f := NewFeed()
 	f.Add(videoLane, `video/mp4; codecs="avc1.64000a"`)
 	for _, at := range []time.Duration{0, 10 * time.Second} {
-		if _, err := f.Append(videoLane, video, at); err != nil {
+		if _, _, err := f.Append(videoLane, video, Timing{Offset: at}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -481,6 +549,46 @@ func TestOnlyContainersAPageAppendsAreFed(t *testing.T) {
 	} {
 		if got := p.Feeds(typ, 0, 0, 0); got != want {
 			t.Errorf("feeds %q = %v, want %v", typ, got, want)
+		}
+	}
+}
+
+func mp4Box(kind string, body ...[]byte) []byte {
+	b := bytes.Join(body, nil)
+	return append(
+		binary.BigEndian.AppendUint32(nil, uint32(8+len(b))),
+		append([]byte(kind), b...)...)
+}
+
+func mvhdBox(scale, duration uint32) []byte {
+	b := make([]byte, 20)
+	binary.BigEndian.PutUint32(b[12:], scale)
+	binary.BigEndian.PutUint32(b[16:], duration)
+	return mp4Box("mvhd", b)
+}
+
+func mehdBox(duration uint32) []byte {
+	return mp4Box("mehd", binary.BigEndian.AppendUint32(make([]byte, 4), duration))
+}
+
+func TestAnInitSegmentCarriesTheMovieLength(t *testing.T) {
+	cases := []struct {
+		name string
+		moov []byte
+		want time.Duration
+	}{
+		{"movie header", mp4Box("moov", mvhdBox(1000, 185125)), 185125 * time.Millisecond},
+		{
+			"fragment header first",
+			mp4Box("moov", mvhdBox(44100, 0), mp4Box("mvex", mehdBox(44100*3))),
+			3 * time.Second,
+		},
+		{"unknown", mp4Box("moov", mvhdBox(1000, 0)), 0},
+		{"all ones", mp4Box("moov", mvhdBox(1000, 0xffffffff)), 0},
+	}
+	for _, c := range cases {
+		if got := movieLength(c.moov); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
 }

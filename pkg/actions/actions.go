@@ -17,13 +17,16 @@ const (
 )
 
 type Trigger struct {
-	Key  string
-	Args map[string]string
+	Key    string
+	Args   map[string]string
+	When   func() bool
+	Except []string
 }
 
 type declaredTrigger struct {
 	Sentence string            `json:"sentence"`
 	Args     map[string]string `json:"args,omitempty"`
+	Except   []string          `json:"except,omitempty"`
 }
 
 type Action struct {
@@ -128,9 +131,16 @@ func (r *Registry) Declaration(
 		var triggers []declaredTrigger
 		if voiced(a.Name) {
 			for _, t := range a.Triggers {
+				if t.When != nil && !t.When() {
+					continue
+				}
+				var except []string
+				for _, key := range t.Except {
+					except = append(except, say.Speak(key))
+				}
 				triggers = append(
 					triggers,
-					declaredTrigger{Sentence: say.Speak(t.Key), Args: t.Args},
+					declaredTrigger{Sentence: say.Speak(t.Key), Args: t.Args, Except: except},
 				)
 			}
 		}

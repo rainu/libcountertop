@@ -1,6 +1,8 @@
 package alerts
 
 import (
+	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -14,7 +16,12 @@ import (
 const (
 	Level       = 0.6
 	repeatEvery = 2 * time.Second
+	repeatGap   = time.Second
 )
+
+func repeatAfter(snd tone.Sound) time.Duration {
+	return max(repeatEvery, snd.Length()+repeatGap)
+}
 
 type (
 	Setting = setting.Setting[schema.Alerts]
@@ -28,14 +35,20 @@ type Sounds interface {
 	Choices() []setting.Option
 }
 
+type Speaker interface {
+	Sound(s schema.Stream, level float64, snd tone.Sound)
+	ClearStream(s schema.Stream)
+}
+
 type Alerts struct {
 	*setting.Controls[schema.Alerts]
-	sounds Sounds
-	play   func(tone.Sound, float64)
+	sounds  Sounds
+	speaker Speaker
 
-	mu    sync.Mutex
-	tones repeater
-	rings repeater
+	mu           sync.Mutex
+	tones        repeater
+	rings        repeater
+	ringStopping context.Context
 }
 
 type repeater struct {
@@ -56,7 +69,7 @@ func New(
 	at storage.Section[schema.Alerts],
 	device uint32,
 	sounds Sounds,
-	play func(tone.Sound, float64),
+	speaker Speaker,
 ) *Alerts {
 	var more func() []setting.Option
 	if sounds != nil {
@@ -71,9 +84,23 @@ func New(
 				return setting.Store(at, s, v)
 			},
 		},
-		sounds: sounds,
-		play:   play,
+		sounds:  sounds,
+		speaker: speaker,
 	}
+}
+
+func (a *Alerts) play(snd tone.Sound, level float64) {
+	a.speaker.Sound(schema.StreamAlerts, level, snd)
+}
+
+func (a *Alerts) clearStreamWhenRingStops(ctx context.Context) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.ringStopping == ctx {
+		return
+	}
+	a.ringStopping = ctx
+	context.AfterFunc(ctx, func() { a.speaker.ClearStream(schema.StreamAlerts) })
 }
 
 func (*Alerts) Name() string { return "alerts" }
@@ -133,22 +160,33 @@ func (a *Alerts) Quiet() {
 	a.rings.stop()
 }
 
+// SoundOf is what a tone sounds like when it rings, empty for none.
+func (a *Alerts) SoundOf(c schema.Chime) tone.Sound { return a.sound(c, schema.ChimeNone) }
+
 func (a *Alerts) Preview(c schema.Chime) {
 	if snd := a.sound(c, schema.ChimeNone); !snd.Empty() {
 		a.play(snd, Level)
 	}
 }
 
-func (a *Alerts) RingTimer() {
-	if snd := a.sound(a.Read().Timer, schema.DefaultAlerts().Timer); !snd.Empty() {
-		a.play(snd, Level)
+func (a *Alerts) RingTimer(ctx context.Context) time.Duration {
+	snd := a.sound(a.Read().Timer, schema.DefaultAlerts().Timer)
+	if snd.Empty() {
+		return 0
 	}
+	a.play(snd, Level)
+	a.clearStreamWhenRingStops(ctx)
+	return repeatAfter(snd)
 }
 
-func (a *Alerts) RingAlarm(c schema.Chime, share float64) {
-	if snd := a.sound(c, schema.DefaultAlerts().Timer); !snd.Empty() {
-		a.play(snd, Level*min(max(share, 0), 1))
+func (a *Alerts) RingAlarm(ctx context.Context, c schema.Chime, share float64) time.Duration {
+	snd := a.sound(c, schema.DefaultAlerts().Timer)
+	if snd.Empty() {
+		return 0
 	}
+	a.play(snd, Level*min(max(share, 0), 1))
+	a.clearStreamWhenRingStops(ctx)
+	return repeatAfter(snd)
 }
 
 func (a *Alerts) RingFor() time.Duration { return a.Read().RingFor.After() }
@@ -180,7 +218,7 @@ func (a *Alerts) again(r *repeater, generation int, snd tone.Sound, more func() 
 	if r.generation != generation || !more() {
 		return
 	}
-	r.timer = time.AfterFunc(repeatEvery, func() {
+	r.timer = time.AfterFunc(repeatAfter(snd), func() {
 		a.mu.Lock()
 		live := r.generation == generation
 		a.mu.Unlock()
@@ -190,6 +228,30 @@ func (a *Alerts) again(r *repeater, generation int, snd tone.Sound, more func() 
 		a.play(snd, Level)
 		a.again(r, generation, snd, more)
 	})
+}
+
+// tones are the rows that pick a sound; the rest pick times and looks.
+var tones = []string{"info", "success", "warning", "alert", "timer"}
+
+// SettingSound is the sound a tone row picks now; false for a row that picks no sound.
+func (a *Alerts) SettingSound(name string) (tone.Sound, bool) {
+	row, ok := a.Table.Find(name)
+	if !ok || !slices.Contains(tones, name) {
+		return tone.Sound{}, false
+	}
+	at := a.Read()
+	defaults := schema.DefaultAlerts()
+	return a.sound(schema.Chime(row.Read(&at)), schema.Chime(row.Read(&defaults))), true
+}
+
+// PlayLevel is how loud alerts ring.
+func (a *Alerts) PlayLevel() float64 { return Level }
+
+// PreviewSetting plays what a tone row picks, as it would ring.
+func (a *Alerts) PreviewSetting(name string) {
+	if snd, ok := a.SettingSound(name); ok && !snd.Empty() {
+		a.play(snd, Level)
+	}
 }
 
 func NewTable(more func() []setting.Option) *Table {

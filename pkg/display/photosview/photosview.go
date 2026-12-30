@@ -29,6 +29,7 @@ const (
 )
 
 type Options struct {
+	Palette       func() theme.Theme
 	Shell         *shell.Shell
 	Photos        photoframe.Source
 	Settings      storage.Section[schema.Photos]
@@ -135,6 +136,11 @@ func (v *View) build(w *gogui.Window) gogui.View {
 			VAlign:  gogui.VAlignMiddle,
 			Content: []gogui.View{gogui.Label(say.T("photos.status.empty"), widgets.Secondary())},
 		})))
+	}
+	if cfg.AppDetails {
+		if line, ok := v.frame.Details(w, whole, v.o.Palette().On(true), cfg.AppChange); ok {
+			content = append(content, line)
+		}
 	}
 	content = append(content, photoframe.Taps(whole, func(forward bool) {
 		if forward {

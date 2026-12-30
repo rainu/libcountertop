@@ -126,7 +126,7 @@ func (r *Receiver) Advertise(app, name string, names []string) []Message {
 	for _, n := range names {
 		r.app.Namespaces = append(r.app.Namespaces, Namespace{Name: n})
 	}
-	return []Message{r.broadcast()}
+	return append(r.launched(), r.broadcast())
 }
 
 func (r *Receiver) namespaces(a App) []Namespace {

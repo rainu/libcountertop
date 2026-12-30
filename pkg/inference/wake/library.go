@@ -3,6 +3,7 @@ package wake
 import (
 	"context"
 	"log/slog"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -11,6 +12,7 @@ import (
 	esphome "github.com/ygelfand/go-esphome-device"
 
 	"github.com/ygelfand/libcountertop/pkg/hook"
+	"github.com/ygelfand/libcountertop/pkg/runtime/safe"
 )
 
 type Provider interface {
@@ -39,7 +41,11 @@ type Library struct {
 	muPreparing sync.Mutex
 	preparing   Preparation
 
+	muPending sync.Mutex
+	pending   map[string]bool
+
 	Preparing hook.Hook[Preparation]
+	Fetched   hook.Hook[struct{}]
 }
 
 const (
@@ -48,7 +54,12 @@ const (
 )
 
 func NewLibrary(dir string, providers ...Provider) *Library {
-	l := &Library{dir: dir, providers: providers, offers: map[string]esphome.ExternalWakeWord{}}
+	l := &Library{
+		dir:       dir,
+		providers: providers,
+		offers:    map[string]esphome.ExternalWakeWord{},
+		pending:   map[string]bool{},
+	}
 	l.Reload()
 	return l
 }
@@ -164,30 +175,56 @@ func (l *Library) Purge(inUse []string) (int, int64) {
 }
 
 func (l *Library) Ensure(ids []string) []Model {
-	l.operations.Lock()
-	defer l.operations.Unlock()
-	var fetched bool
+	var missing []string
+	l.muPending.Lock()
 	for _, id := range ids {
-		if id == "" {
+		if id == "" || l.pending[id] || !l.missing(id) {
 			continue
 		}
-		if p := l.provider(id); p != nil {
-			l.provide(p, id)
-			fetched = true
-			continue
-		}
-		o := l.offer(id)
-		if o.URL == "" || Have(l.dir, o) {
-			continue
-		}
-		l.fetch(o)
-		fetched = true
+		l.pending[id] = true
+		missing = append(missing, id)
 	}
-
-	if fetched {
-		l.Reload()
+	l.muPending.Unlock()
+	if len(missing) > 0 {
+		safe.Go("wake word download", func() { l.download(missing) })
 	}
 	return l.Ours()
+}
+
+func (l *Library) Pending(id string) bool {
+	l.muPending.Lock()
+	defer l.muPending.Unlock()
+	return l.pending[id]
+}
+
+func (l *Library) missing(id string) bool {
+	if p := l.provider(id); p != nil {
+		m, _ := Find(p.Models(), id)
+		_, err := os.Stat(m.Path)
+		return err != nil
+	}
+	o := l.offer(id)
+	return o.URL != "" && !Have(l.dir, o)
+}
+
+func (l *Library) download(ids []string) {
+	l.operations.Lock()
+	for _, id := range ids {
+		if p := l.provider(id); p != nil {
+			l.provide(p, id)
+		} else if o := l.offer(id); o.URL != "" && !Have(l.dir, o) {
+			l.fetch(o)
+		}
+	}
+	l.Reload()
+	l.operations.Unlock()
+
+	l.muPending.Lock()
+	for _, id := range ids {
+		delete(l.pending, id)
+	}
+	l.muPending.Unlock()
+	l.Fetched.Emit(struct{}{})
 }
 
 func (l *Library) Preparation() Preparation {

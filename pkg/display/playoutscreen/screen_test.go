@@ -9,7 +9,11 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/ygelfand/libcountertop/pkg/display/shell"
 	"github.com/ygelfand/libcountertop/pkg/display/videopage"
+	"github.com/ygelfand/libcountertop/pkg/media/cast"
+	"github.com/ygelfand/libcountertop/pkg/media/castto"
+	"github.com/ygelfand/libcountertop/pkg/media/nowplaying"
 	"github.com/ygelfand/libcountertop/pkg/media/playback"
 	"github.com/ygelfand/libcountertop/pkg/media/playout"
 	video "github.com/ygelfand/libcountertop/pkg/media/videostream"
@@ -175,6 +179,82 @@ func equal(a, b []string) bool {
 	return true
 }
 
+type still struct{}
+
+func (still) Play()                  {}
+func (still) Pause()                 {}
+func (still) Stop()                  {}
+func (still) Next()                  {}
+func (still) Previous()              {}
+func (still) Now() nowplaying.Now    { return nowplaying.Now{Playing: true} }
+func (still) Kind() nowplaying.Kind  { return nowplaying.FromCast }
+func (still) Label() string          { return "" }
+func (still) Seek(time.Duration)     {}
+func (still) CanSeek() bool          { return false }
+func (still) Marks() []playback.Mark { return nil }
+func (still) Speed(int)              {}
+
+func TestAnotherPlayersVideoRightAfterASmallOneStartsSmallInTheSameSpot(t *testing.T) {
+	stack := shell.New()
+	t.Cleanup(stack.Close)
+	screen := func() *Screen {
+		s := New(Options{
+			NewPage: func(c videopage.Controls) *videopage.Page {
+				return videopage.New(c, videopage.Dependencies{Shell: stack})
+			},
+			NewUnder: func() *video.Beneath { return &video.Beneath{} },
+		})
+		t.Cleanup(s.Leave)
+		return s
+	}
+	iptv, youtube := screen(), screen()
+
+	first, _ := iptv.hold(still{})
+	first.Shrink(1280, 800, 30)
+	first.StartWindowDrag(0, 0)
+	first.DragWindow(-300, -200)
+	was, _ := first.SmallWindowState()
+
+	iptv.Leave()
+	next, _ := youtube.hold(still{})
+	now, small := next.SmallWindowState()
+	if !small || now.Place == nil || *now.Place != *was.Place || stack.Floating() != next {
+		t.Fatalf("new page small=%v at %v, want small at %v", small, now.Place, *was.Place)
+	}
+
+	next.Expand()
+	youtube.Leave()
+	last, _ := iptv.hold(still{})
+	if _, small := last.SmallWindowState(); small {
+		t.Fatal("a page dropped while full screen made the next one small")
+	}
+}
+
+func TestASmallWindowWhoseVideoEndsGoesAwayAtOnce(t *testing.T) {
+	stack := shell.New()
+	t.Cleanup(stack.Close)
+	s := New(Options{
+		NewPage: func(c videopage.Controls) *videopage.Page {
+			return videopage.New(c, videopage.Dependencies{Shell: stack})
+		},
+		NewUnder: func() *video.Beneath { return &video.Beneath{} },
+	})
+	t.Cleanup(s.Leave)
+
+	page, _ := s.hold(still{})
+	page.Shrink(1280, 800, 30)
+	s.Release(true)
+	if !s.Held() || stack.Floating() != page {
+		t.Fatal("a handoff dropped the small window")
+	}
+
+	s.hold(still{})
+	s.Release(false)
+	if s.Held() || stack.Floating() != nil {
+		t.Fatal("the small window stayed after its video ended")
+	}
+}
+
 type waking struct {
 	playout.Controls
 	on bool
@@ -191,6 +271,26 @@ func TestACastPageWakesTheScreenWhenItsSessionDoes(t *testing.T) {
 	}
 	if (marked{}).Wakes() {
 		t.Fatal("controls without a say woke the screen")
+	}
+}
+
+type handing struct {
+	playout.Controls
+	media cast.Media
+}
+
+func (h handing) Cast() (castto.Handoff, bool) {
+	return castto.Handoff{Media: h.media, At: time.Minute, Pictured: true}, true
+}
+
+func TestTheVideoPageCanHandOffWhatItPlays(t *testing.T) {
+	m := cast.Media{ContentID: "http://tv.example/live/101.m3u8"}
+	got, ok := (marked{handing{media: m}}).Cast()
+	if !ok || got.Media.ContentID != m.ContentID || got.At != time.Minute || !got.Pictured {
+		t.Fatalf("handed %+v, %v", got, ok)
+	}
+	if _, ok := (marked{}).Cast(); ok {
+		t.Fatal("controls with nothing to hand off offered a cast")
 	}
 }
 

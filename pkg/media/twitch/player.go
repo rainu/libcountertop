@@ -19,6 +19,7 @@ const (
 	watchEvery = time.Second
 	reloads    = 3
 	resumeEdge = 15 * time.Second
+	frozenFor  = 10 * time.Second
 )
 
 type PlayerOptions struct {
@@ -45,7 +46,6 @@ type Player struct {
 	mu      sync.Mutex
 	player  *urlplayer.Player
 	playing *playing
-	failed  *Item
 	blocker *Blocker
 	toast   string
 	toastAt time.Time
@@ -58,6 +58,8 @@ type Player struct {
 	caps    map[string]int
 	upWait  map[string]time.Duration
 	probing map[string]bool
+	stand   *standIns
+	watched string
 }
 
 type playing struct {
@@ -75,6 +77,8 @@ type playing struct {
 	ended                bool
 	tries                int
 	from                 time.Duration
+	shown                int
+	shownAt              time.Time
 }
 
 func (n *playing) position() time.Duration {
@@ -82,6 +86,16 @@ func (n *playing) position() time.Duration {
 		return 0
 	}
 	return n.at
+}
+
+func (n *playing) frozen(paused bool, at time.Time) bool {
+	if n.shownAt.IsZero() {
+		return false
+	}
+	if paused {
+		n.shownAt = at
+	}
+	return at.Sub(n.shownAt) > frozenFor
 }
 
 func NewPlayer(o PlayerOptions, c *Client, choices func() Choices) *Player {
@@ -131,11 +145,21 @@ func (p *Player) note(s string) {
 }
 
 func (p *Player) Play(it Item, from time.Duration) error {
-	p.stop(false)
+	p.halt(false, p.standsInFor(it))
+	err := p.start(it, from, 0)
+	if err != nil {
+		if p.standsInFor(it) {
+			p.dropStandIns()
+		}
+		p.o.Output.Failed(err)
+	}
+	return err
+}
+
+func (p *Player) standsInFor(it Item) bool {
 	p.mu.Lock()
-	p.failed = nil
-	p.mu.Unlock()
-	return p.start(it, from, 0)
+	defer p.mu.Unlock()
+	return p.stand != nil && p.stand.item.Login == it.Login
 }
 
 func (p *Player) start(it Item, from time.Duration, tries int) error {
@@ -157,8 +181,10 @@ func (p *Player) start(it Item, from time.Duration, tries int) error {
 	slog.Info("twitch play", "item", it.RatingKey, "quality", v.Name, "height", v.Height)
 	b := &Blocker{Block: ch.AdBlock && it.Type == "live"}
 	if b.Block {
-		b.Backup = p.backup(it, v.Name)
+		b.Backup = p.standIn(it, v.Name)
 		b.Leak = func() { slog.Info("twitch ad played through", "channel", it.Login) }
+	} else {
+		p.dropStandIns()
 	}
 	media := cast.Media{
 		ContentID:   v.URL,
@@ -227,6 +253,7 @@ const (
 	judgeLeast  = 100
 	dropsMost   = 0.15
 	dropsSmooth = 0.02
+	swapQuiet   = 20 * time.Second
 	upFirst     = 2 * time.Minute
 	upLongest   = 30 * time.Minute
 )
@@ -234,7 +261,16 @@ const (
 func (p *Player) played(shown, dropped int) {
 	p.mu.Lock()
 	now := p.playing
+	if now != nil && shown != now.shown {
+		now.shown, now.shownAt = shown, time.Now()
+	}
 	if now == nil || !now.auto || now.stepping || time.Since(now.began) < settleTime {
+		p.mu.Unlock()
+		return
+	}
+	if b := p.blocker; b != nil && time.Since(b.Swapped()) < swapQuiet {
+		now.winAt = time.Time{}
+		now.smoothSince = time.Time{}
 		p.mu.Unlock()
 		return
 	}
@@ -339,50 +375,48 @@ func (p *Player) rewrite(ctx context.Context, u string, body []byte) []byte {
 	return b.Rewrite(ctx, u, body)
 }
 
-func (p *Player) backup(it Item, quality string) func(context.Context) (string, error) {
-	var (
-		mu  sync.Mutex
-		url string
-		at  time.Time
-	)
-	return func(ctx context.Context) (string, error) {
-		mu.Lock()
-		defer mu.Unlock()
-		for range 2 {
-			if url == "" || time.Since(at) > backupLife {
-				url = ""
-				for _, player := range []string{backupPlayer, lastPlayer} {
-					vs, err := p.client.Variants(ctx, it, player)
-					if err != nil || len(vs) == 0 {
-						continue
-					}
-					v := Pick(vs, quality, p.tallest())
-					url, at = v.URL, time.Now()
-					slog.Info("twitch ad stand-in", "channel", it.Login, "player", player,
-						"quality", v.Name)
-					break
-				}
-				if url == "" {
-					return "", errNoBackup
-				}
-			}
-			text, _, err := p.client.fetchText(ctx, url)
-			if err == nil {
-				if q := parse(text); q.clean() {
-					return text, nil
-				}
-			}
-			url = ""
-		}
-		return "", errNoBackup
+var errFrozen = errors.New("twitch: the picture stopped moving")
+
+func (p *Player) standIn(it Item, quality string) func(context.Context) (string, error) {
+	p.mu.Lock()
+	p.watched = quality
+	st := p.stand
+	if st != nil && st.item.Login != it.Login {
+		st.close()
+		st = nil
+	}
+	if st == nil {
+		st = newStandIns(p.client, it, func() (string, int) {
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			return p.watched, p.tallest()
+		})
+		p.stand = st
+	}
+	p.mu.Unlock()
+	st.warm()
+	return st.get
+}
+
+func (p *Player) dropStandIns() {
+	p.mu.Lock()
+	st := p.stand
+	p.stand = nil
+	p.mu.Unlock()
+	if st != nil {
+		st.close()
 	}
 }
 
-var errNoBackup = errors.New("twitch: no ad-free playlist")
-
 func (p *Player) Stop() { p.stop(true) }
 
-func (p *Player) stop(halt bool) {
+func (p *Player) stop(halt bool) { p.halt(halt, false) }
+
+// halt ends what plays; a reload of the same channel keeps its warm stand-ins.
+func (p *Player) halt(halt, reload bool) {
+	if !reload {
+		p.dropStandIns()
+	}
 	p.mu.Lock()
 	player, now := p.player, p.playing
 	p.playing, p.blocker = nil, nil
@@ -452,15 +486,6 @@ func (p *Player) Starting() (Item, bool) {
 	return now.item, true
 }
 
-func (p *Player) Failed() (Item, bool) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.failed == nil {
-		return Item{}, false
-	}
-	return *p.failed, true
-}
-
 func (p *Player) finished() {
 	p.mu.Lock()
 	if p.playing != nil {
@@ -480,23 +505,34 @@ func (p *Player) follow(ctx context.Context, player *urlplayer.Player, now *play
 			return
 		case <-tick.C:
 		}
-		if err := player.Failed(); err != nil {
+		err := player.Failed()
+		if err == nil && seen && now.item.Type == "live" {
+			paused := player.Paused()
+			p.mu.Lock()
+			frozen := now.frozen(paused, time.Now())
+			p.mu.Unlock()
+			if frozen {
+				err = errFrozen
+			}
+		}
+		if err != nil {
 			if ctx.Err() != nil {
 				return
 			}
 			slog.Warn("twitch play", "item", now.item.RatingKey, "err", err)
-			if now.item.Type == "live" && now.tries < reloads {
+			tries := now.tries
+			if time.Since(now.began) > time.Minute {
+				tries = 0
+			}
+			if now.item.Type == "live" && tries < reloads {
 				p.mu.Lock()
 				p.playing = nil
 				p.mu.Unlock()
 				now.cancel()
-				if err := p.start(now.item, 0, now.tries+1); err == nil {
+				if err := p.start(now.item, 0, tries+1); err == nil {
 					return
 				}
 			}
-			p.mu.Lock()
-			p.failed = &now.item
-			p.mu.Unlock()
 			p.stop(false)
 			return
 		}

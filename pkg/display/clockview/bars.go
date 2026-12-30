@@ -93,7 +93,7 @@ func Bars(w *gogui.Window, box ui.Rect, r Reading, ink theme.Theme) gogui.View {
 	})
 	lines := dateLine(r, tile*0.22, ink)
 	if r.Suffix != "" && r.Dated() {
-		lines = dateLine(Reading{Date: r.Suffix + " · " + r.Date}, tile*0.22, ink)
+		lines = dateLine(Reading{Date: r.Suffix + " · " + r.Date, Behind: r.Behind}, tile*0.22, ink)
 	}
 	return stack(r, tile*0.3, append([]gogui.View{grid}, lines...)...)
 }

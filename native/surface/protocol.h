@@ -3,7 +3,7 @@
 #define SOCKET_PATH "/dev/socket/" SOCKET_NAME
 
 #define MAGIC 0x53564e4c
-#define VERSION 6
+#define VERSION 7
 
 #define OP_HELLO 1
 #define OP_CREATE 2
@@ -43,6 +43,11 @@
 #define OP_DRM_PROVISIONED 36
 #define OP_DRM_PROPERTY 37
 #define OP_SCREEN_RECORD 38
+#define OP_UI_GRAPHIC 39
+#define OP_UI_DROP 40
+
+#define GRAPHIC_FDS 8
+#define GRAPHIC_INTS 64
 
 #define CRYPT_CLEAR 0
 #define CRYPT_CENC 1
@@ -54,11 +59,13 @@
 #define CODEC_AVC 2
 #define CODEC_HEVC 3
 #define CODEC_VP8 4
-#define CODEC_RGBA 5
+#define CODEC_MPEG4 5
+#define CODEC_RGBA 6
 
 #define SAMPLE_KEY 1
 #define SAMPLE_END 2
 #define SAMPLE_HIDE 4
+#define SAMPLE_CONFIG 8
 
 #define ERR_CODEC 5
 #define ERR_AGAIN 6

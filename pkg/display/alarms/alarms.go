@@ -12,6 +12,7 @@ import (
 	"github.com/ygelfand/libcountertop/pkg/display/menu"
 	"github.com/ygelfand/libcountertop/pkg/display/settings"
 	"github.com/ygelfand/libcountertop/pkg/display/shell"
+	"github.com/ygelfand/libcountertop/pkg/display/widgets"
 	"github.com/ygelfand/libcountertop/pkg/say"
 	setting "github.com/ygelfand/libcountertop/pkg/settings"
 	"github.com/ygelfand/libcountertop/pkg/settings/schema"
@@ -32,19 +33,33 @@ type Options struct {
 	Shell  *shell.Shell
 	Alarms *alarm.Alarms
 	Tones  func() []setting.Option
+	// UI draws the graphical home; without it the app opens on its list.
+	UI *widgets.UI
 }
 
-type Alarms struct{ o Options }
+type Alarms struct {
+	o      Options
+	home   *Home
+	adding *adding
+}
 
-func New(o Options) *Alarms { return &Alarms{o: o} }
+func New(o Options) *Alarms { return &Alarms{o: o, home: &Home{}, adding: newAdding()} }
 
 func (a *Alarms) App() apps.App {
 	return apps.App{
 		ID:   schema.AppAlarms,
 		Name: func() string { return say.T("alarm.app") },
 		Icon: "mdi:alarm",
-		Open: func() { a.o.Shell.Push(a.List()) },
+		Open: a.open,
 	}
+}
+
+func (a *Alarms) open() {
+	if a.o.UI == nil {
+		a.o.Shell.Push(a.List())
+		return
+	}
+	a.o.Shell.Push(a.home)
 }
 
 func (a *Alarms) List() *shell.Page {
@@ -177,7 +192,7 @@ func (a *Alarms) Days(d *draft) *shell.Page {
 		taps := make([]func(int), 0, len(week))
 		for _, day := range week {
 			rows = append(rows, menu.Row{
-				Label: say.T("common.day." + strings.ToLower(day.String()[:3])),
+				Label: say.DayName(day),
 				Kind:  menu.Toggle,
 				On:    slices.Contains(d.Days, day),
 			})
@@ -285,7 +300,7 @@ func days(d alarm.Weekdays) string {
 	names := make([]string, 0, len(d))
 	for _, day := range week {
 		if slices.Contains(d, day) {
-			names = append(names, say.T("common.day."+strings.ToLower(day.String()[:3])))
+			names = append(names, say.DayName(day))
 		}
 	}
 	return strings.Join(names, ", ")
