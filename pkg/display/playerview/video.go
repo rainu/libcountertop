@@ -119,7 +119,8 @@ func (pv *Renderer) Video(w *gogui.Window, p *videoplayer.Page) gogui.View {
 			Width:       float32(vw),
 			Sizing:      gogui.FixedFit,
 			VAlign:      gogui.VAlignTop,
-			Padding:     gogui.Padding{Bottom: bottom},
+			Spacing:     gogui.NoSpacing,
+			Padding:     gogui.NewPadding(0, 0, bottom, 0),
 			Color:       videoScrim,
 			Content:     controls,
 		}))
@@ -383,12 +384,18 @@ func (pv *Renderer) videoBand(
 	}
 
 	return gogui.Column(gogui.ContainerCfg{
-		ID:      "video-band",
-		Sizing:  gogui.FillFit,
-		Padding: gogui.PaddingLarge,
-		Spacing: gogui.SpacingMedium,
-		Content: rows,
+		ID:         "video-band",
+		Width:      videoBandWidth(vw),
+		Sizing:     gogui.FixedFit,
+		MaxHeight:  max(1, float32(vh)-pv.railRoom()),
+		Scrollable: true,
+		ScrollMode: gogui.ScrollVerticalOnly,
+		Clip:       true,
+		Padding:    gogui.PaddingLarge,
+		Spacing:    gogui.SpacingMedium,
+		Content:    rows,
 		OnGesture: func(e gogui.EventCtx) {
+			pv.options.UI.HoldStill(e)
 			if e.Event == nil {
 				return
 			}
@@ -637,7 +644,7 @@ func (pv *Renderer) videoTransport(
 		wide += b.size() * 2
 	}
 	pad := gogui.CurrentTheme().Cfg.PaddingLarge
-	scale := min(1, (float32(vw)-pad.Left-pad.Right)/max(wide, 1))
+	scale := min(1, max(1, videoBandWidth(vw)-pad.Left-pad.Right)/max(wide, 1))
 
 	var buttons []gogui.View
 	for i, b := range shown {
@@ -825,6 +832,12 @@ func (pv *Renderer) videoVolume(p *videoplayer.Page, height float32) gogui.View 
 func videoFaderHeight(height int) float32 { return min(float32(height)*0.3, reach()*6) }
 
 func videoRailWidth() float32 { return reach() + 2*gogui.CurrentTheme().Cfg.PaddingSmall.Left }
+
+// Reserve the faders before fitting any central content. Scaling against the
+// whole viewport lets a Fit child push the trailing volume rail off screen.
+func videoBandWidth(width int) float32 {
+	return max(1, float32(width)-2*videoRailWidth())
+}
 
 // The device touch adapter can release the stock mouse lock when a pan starts.
 // Keep the touch pan owned by the fader and map it over the same native track.

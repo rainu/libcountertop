@@ -862,18 +862,23 @@ func (a *App) tabs(wide bool) gogui.View {
 		func(*gogui.Window) { a.open(accountsTab) },
 	))
 	cfg := gogui.ContainerCfg{
-		ID:      "youtube-tabs",
-		Padding: gogui.PaddingSmall,
-		Spacing: gogui.SpacingSmall,
-		Color:   gogui.CurrentTheme().Cfg.ColorPanel,
-		Content: keys,
+		ID:         "youtube-tabs",
+		Padding:    gogui.PaddingSmall,
+		Spacing:    gogui.SpacingSmall,
+		Color:      gogui.CurrentTheme().Cfg.ColorPanel,
+		Content:    keys,
+		Scrollable: true,
+		Clip:       true,
+		OnGesture:  a.o.UI.HoldStill,
 	}
 	if wide {
+		cfg.ScrollMode = gogui.ScrollVerticalOnly
 		cfg.Width, cfg.Sizing = reach*railUnits, gogui.FixedFill
 		cfg.Padding = gogui.NewPadding(cornerBand(), gogui.PadSmall, gogui.PadSmall, gogui.PadSmall)
 		return gogui.Column(cfg)
 	}
 	cfg.Sizing = gogui.FillFit
+	cfg.ScrollMode = gogui.ScrollHorizontalOnly
 	return gogui.Row(cfg)
 }
 
