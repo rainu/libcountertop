@@ -7,6 +7,7 @@ import (
 	"time"
 
 	gogui "github.com/go-gui-org/go-gui/gui"
+
 	"github.com/ygelfand/libcountertop/pkg/display/appearance"
 	"github.com/ygelfand/libcountertop/pkg/display/shell"
 	"github.com/ygelfand/libcountertop/pkg/display/theme"
@@ -43,16 +44,46 @@ func TestYouTubeNavigationAtEveryDisplaySize(t *testing.T) {
 				t.Run(fmt.Sprintf("%s/%s/%dx%d", lang, size, dims[0], dims[1]), func(t *testing.T) {
 					look := appearance.Look("", "", size, schema.FontStyle, theme.Custom{})
 					gogui.SetTheme(look)
-					section := &identitySection{value: schema.YouTubeAccounts{Chosen: "test", Accounts: []schema.YouTubeAccount{{ID: "test", Name: "Test account"}}}}
-					opts := Options{UI: widgets.NewUI(&layoutScreen{s: schema.DefaultScreen()}), Shell: shell.New(), Accounts: section}
+					section := &identitySection{
+						value: schema.YouTubeAccounts{
+							Chosen:   "test",
+							Accounts: []schema.YouTubeAccount{{ID: "test", Name: "Test account"}},
+						},
+					}
+					opts := Options{
+						UI:       widgets.NewUI(&layoutScreen{s: schema.DefaultScreen()}),
+						Shell:    shell.New(),
+						Accounts: section,
+					}
 					a := &App{o: opts, accounts: newAccounts(opts), tab: homeTab}
-					w := gogui.SimpleWindow("youtube-layout", dims[0], dims[1], &struct{}{}, func(*gogui.Window) {})
+					w := gogui.SimpleWindow(
+						"youtube-layout",
+						dims[0],
+						dims[1],
+						&struct{}{},
+						func(*gogui.Window) {},
+					)
 					w.SetTheme(look)
 					wide := dims[0] >= dims[1]
 					build := func(*gogui.Window) gogui.View {
 						// Match the app's fixed viewport and independent content pane without network feeds.
-						body := gogui.Column(gogui.ContainerCfg{ID: "test-content", Sizing: gogui.FillFill, Scrollable: true, Content: []gogui.View{gogui.Label("Content", gogui.CurrentTheme().TextStyleDef)}})
-						cfg := gogui.ContainerCfg{Width: float32(dims[0]), Height: float32(dims[1]), Sizing: gogui.FixedFixed, Padding: gogui.NoPadding, Spacing: gogui.NoSpacing}
+						body := gogui.Column(
+							gogui.ContainerCfg{
+								ID:         "test-content",
+								Sizing:     gogui.FillFill,
+								Scrollable: true,
+								Content: []gogui.View{
+									gogui.Label("Content", gogui.CurrentTheme().TextStyleDef),
+								},
+							},
+						)
+						cfg := gogui.ContainerCfg{
+							Width:   float32(dims[0]),
+							Height:  float32(dims[1]),
+							Sizing:  gogui.FixedFixed,
+							Padding: gogui.NoPadding,
+							Spacing: gogui.NoSpacing,
+						}
 						if wide {
 							cfg.Content = []gogui.View{a.tabs(true), body}
 							return gogui.Row(cfg)
@@ -71,15 +102,22 @@ func TestYouTubeNavigationAtEveryDisplaySize(t *testing.T) {
 							if s == nil {
 								t.Fatalf("missing %s", leaf)
 							}
-							if s.X >= 0 && s.Y >= 0 && s.X+s.Width <= float32(dims[0])+0.5 && s.Y+s.Height <= float32(dims[1])+0.5 {
+							if s.X >= 0 && s.Y >= 0 && s.X+s.Width <= float32(dims[0])+0.5 &&
+								s.Y+s.Height <= float32(dims[1])+0.5 {
 								found = true
 								break
 							}
 							rail := widgets.ScrollID(w, "youtube-tabs")
 							if wide {
-								w.ScrollVerticalTo(rail, w.ScrollVerticalOffset(rail)+float32(dims[1])/2-s.Y-s.Height/2)
+								w.ScrollVerticalTo(
+									rail,
+									w.ScrollVerticalOffset(rail)+float32(dims[1])/2-s.Y-s.Height/2,
+								)
 							} else {
-								w.ScrollHorizontalTo(rail, w.ScrollHorizontalOffset(rail)+float32(dims[0])/2-s.X-s.Width/2)
+								w.ScrollHorizontalTo(
+									rail,
+									w.ScrollHorizontalOffset(rail)+float32(dims[0])/2-s.X-s.Width/2,
+								)
 							}
 						}
 						if !found {
@@ -90,8 +128,22 @@ func TestYouTubeNavigationAtEveryDisplaySize(t *testing.T) {
 						}
 						s := tabShape(root, leaf)
 						x, y := s.X+s.Width/2, s.Y+s.Height/2
-						w.EventFn(&gogui.Event{Type: gogui.EventMouseDown, MouseButton: gogui.MouseLeft, MouseX: x, MouseY: y})
-						w.EventFn(&gogui.Event{Type: gogui.EventMouseUp, MouseButton: gogui.MouseLeft, MouseX: x, MouseY: y})
+						w.EventFn(
+							&gogui.Event{
+								Type:        gogui.EventMouseDown,
+								MouseButton: gogui.MouseLeft,
+								MouseX:      x,
+								MouseY:      y,
+							},
+						)
+						w.EventFn(
+							&gogui.Event{
+								Type:        gogui.EventMouseUp,
+								MouseButton: gogui.MouseLeft,
+								MouseX:      x,
+								MouseY:      y,
+							},
+						)
 						time.Sleep(90 * time.Millisecond)
 						w.FrameFn()
 						want := map[string]tab{"search": searchTab, "home": homeTab, "shorts": shortsTab, "subscriptions": subscriptionsTab, "history": historyTab, "later": laterTab, "accounts": accountsTab}[id]

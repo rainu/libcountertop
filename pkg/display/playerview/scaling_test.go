@@ -7,6 +7,7 @@ import (
 	"time"
 
 	gogui "github.com/go-gui-org/go-gui/gui"
+
 	"github.com/ygelfand/libcountertop/pkg/display/appearance"
 	"github.com/ygelfand/libcountertop/pkg/display/geometry"
 	"github.com/ygelfand/libcountertop/pkg/display/screen"
@@ -44,19 +45,46 @@ func TestVideoControlsAtEveryDisplaySize(t *testing.T) {
 					gogui.SetTheme(look)
 					section := &screenSection{s: schema.DefaultScreen()}
 					section.s.Size = size
-					brightness := screen.New(screen.Options{Settings: section, Backlight: func(int) error { return nil }, UISize: func() string { return size }})
+					brightness := screen.New(
+						screen.Options{
+							Settings:  section,
+							Backlight: func(int) error { return nil },
+							UISize:    func() string { return size },
+						},
+					)
 					stack := shell.New()
-					mixer := &mediaMixer{levels: map[schema.Stream]int{schema.StreamMedia: 70, schema.StreamVoice: 43}, muted: map[schema.Stream]bool{}}
-					pv := New(Dependencies{Shell: stack, UI: widgets.NewUI(section), MediaVolume: mixer, PictureSize: func() int { return 30 }})
+					mixer := &mediaMixer{
+						levels: map[schema.Stream]int{
+							schema.StreamMedia: 70,
+							schema.StreamVoice: 43,
+						},
+						muted: map[schema.Stream]bool{},
+					}
+					pv := New(
+						Dependencies{
+							Shell:       stack,
+							UI:          widgets.NewUI(section),
+							MediaVolume: mixer,
+							PictureSize: func() int { return 30 },
+						},
+					)
 					p := videopage.New(videoControls{playing{now: nowplaying.Now{
-						Playing: true, Title: "A deliberately long test video heading that must not displace controls",
-						Artist: "A long subtitle", Length: time.Minute,
-						Can: nowplaying.CanPause | nowplaying.CanStop | nowplaying.CanNext | nowplaying.CanPrevious,
+						Playing: true,
+						Title:   "A deliberately long test video heading that must not displace controls",
+						Artist:  "A long subtitle",
+						Length:  time.Minute,
+						Can:     nowplaying.CanPause | nowplaying.CanStop | nowplaying.CanNext | nowplaying.CanPrevious,
 					}}}, videopage.Dependencies{Shell: stack, Brightness: brightness})
 					p.FloatWith(func(geometry.Rect) {})
 					p.SetPicture(true)
 					p.Reveal()
-					w := gogui.SimpleWindow("scaled-video", dims[0], dims[1], &struct{}{}, func(*gogui.Window) {})
+					w := gogui.SimpleWindow(
+						"scaled-video",
+						dims[0],
+						dims[1],
+						&struct{}{},
+						func(*gogui.Window) {},
+					)
 					w.SetTheme(look)
 					build := func(w *gogui.Window) gogui.View { return pv.Video(w, p) }
 					root := w.TestRender(build)
@@ -65,8 +93,17 @@ func TestVideoControlsAtEveryDisplaySize(t *testing.T) {
 						if s == nil {
 							t.Fatalf("missing %s", id)
 						}
-						if s.Width <= 0 || s.Height <= 0 || s.X < -0.5 || s.Y < -0.5 || s.X+s.Width > float32(dims[0])+0.5 || s.Y+s.Height > float32(dims[1])+0.5 {
-							t.Errorf("%s outside viewport: (%g,%g) %gx%g", id, s.X, s.Y, s.Width, s.Height)
+						if s.Width <= 0 || s.Height <= 0 || s.X < -0.5 || s.Y < -0.5 ||
+							s.X+s.Width > float32(dims[0])+0.5 ||
+							s.Y+s.Height > float32(dims[1])+0.5 {
+							t.Errorf(
+								"%s outside viewport: (%g,%g) %gx%g",
+								id,
+								s.X,
+								s.Y,
+								s.Width,
+								s.Height,
+							)
 						}
 					}
 					if t.Failed() {
@@ -75,19 +112,35 @@ func TestVideoControlsAtEveryDisplaySize(t *testing.T) {
 					click := func(id string, at float32) {
 						s := scaledFind(w.TestRender(build), id)
 						x, y := s.X+s.Width/2, s.Y+s.Height*at
-						w.EventFn(&gogui.Event{Type: gogui.EventMouseDown, MouseButton: gogui.MouseLeft, MouseX: x, MouseY: y})
-						w.EventFn(&gogui.Event{Type: gogui.EventMouseUp, MouseButton: gogui.MouseLeft, MouseX: x, MouseY: y})
+						w.EventFn(
+							&gogui.Event{
+								Type:        gogui.EventMouseDown,
+								MouseButton: gogui.MouseLeft,
+								MouseX:      x,
+								MouseY:      y,
+							},
+						)
+						w.EventFn(
+							&gogui.Event{
+								Type:        gogui.EventMouseUp,
+								MouseButton: gogui.MouseLeft,
+								MouseX:      x,
+								MouseY:      y,
+							},
+						)
 						w.TestRender(build)
 					}
 					click("video-brightness", 0.25)
-					if brightness.VideoBrightness().Backlight <= 50 || brightness.VideoBrightness().Mode != schema.ModeManual {
+					if brightness.VideoBrightness().Backlight <= 50 ||
+						brightness.VideoBrightness().Mode != schema.ModeManual {
 						t.Fatal("brightness inaccessible")
 					}
 					click("video-volume", 0.75)
 					if mixer.Level(schema.StreamMedia) >= 50 {
 						t.Fatal("volume inaccessible")
 					}
-					if mixer.Level(schema.StreamVoice) != 43 || section.s.Backlight != schema.DefaultScreen().Backlight {
+					if mixer.Level(schema.StreamVoice) != 43 ||
+						section.s.Backlight != schema.DefaultScreen().Backlight {
 						t.Fatal("wrong profile changed")
 					}
 				})
@@ -107,19 +160,55 @@ func TestCrowdedVideoBandDoesNotDisplaceFaders(t *testing.T) {
 				look := appearance.Look("", "", size, schema.FontStyle, theme.Custom{})
 				gogui.SetTheme(look)
 				section := &screenSection{s: schema.DefaultScreen()}
-				brightness := screen.New(screen.Options{Settings: section, Backlight: func(int) error { return nil }, UISize: func() string { return size }})
+				brightness := screen.New(
+					screen.Options{
+						Settings:  section,
+						Backlight: func(int) error { return nil },
+						UISize:    func() string { return size },
+					},
+				)
 				stack := shell.New()
-				mixer := &mediaMixer{levels: map[schema.Stream]int{schema.StreamMedia: 70}, muted: map[schema.Stream]bool{}}
-				pv := New(Dependencies{Shell: stack, UI: widgets.NewUI(section), MediaVolume: mixer, Dock: func() schema.Edge { return schema.EdgeBottom }})
-				now := nowplaying.Now{Title: "Crowded player", Artist: "Subtitle", Playing: true, Length: time.Minute, LiveWithin: time.Second, Edge: time.Minute, Can: nowplaying.CanPause | nowplaying.CanStop}
-				for range 20 {
-					now.Queue = append(now.Queue, nowplaying.Track{Title: "Next video", Artist: "Creator"})
+				mixer := &mediaMixer{
+					levels: map[schema.Stream]int{schema.StreamMedia: 70},
+					muted:  map[schema.Stream]bool{},
 				}
-				p := videopage.New(videoControls{playing{now: now}}, videopage.Dependencies{Shell: stack, Brightness: brightness})
+				pv := New(
+					Dependencies{
+						Shell:       stack,
+						UI:          widgets.NewUI(section),
+						MediaVolume: mixer,
+						Dock:        func() schema.Edge { return schema.EdgeBottom },
+					},
+				)
+				now := nowplaying.Now{
+					Title:      "Crowded player",
+					Artist:     "Subtitle",
+					Playing:    true,
+					Length:     time.Minute,
+					LiveWithin: time.Second,
+					Edge:       time.Minute,
+					Can:        nowplaying.CanPause | nowplaying.CanStop,
+				}
+				for range 20 {
+					now.Queue = append(
+						now.Queue,
+						nowplaying.Track{Title: "Next video", Artist: "Creator"},
+					)
+				}
+				p := videopage.New(
+					videoControls{playing{now: now}},
+					videopage.Dependencies{Shell: stack, Brightness: brightness},
+				)
 				p.SetPicture(true)
 				p.Reveal()
 				stack.ShowDock(time.Minute)
-				w := gogui.SimpleWindow("crowded-video", dims[0], dims[1], &struct{}{}, func(*gogui.Window) {})
+				w := gogui.SimpleWindow(
+					"crowded-video",
+					dims[0],
+					dims[1],
+					&struct{}{},
+					func(*gogui.Window) {},
+				)
 				w.SetTheme(look)
 				build := func(w *gogui.Window) gogui.View { return pv.Video(w, p) }
 				root := w.TestRender(build)
@@ -129,7 +218,8 @@ func TestCrowdedVideoBandDoesNotDisplaceFaders(t *testing.T) {
 				}
 				for _, leaf := range []string{"video-brightness", "video-volume", "video-brightness-mode", "video-volume-mute"} {
 					s := scaledFind(root, leaf)
-					if s == nil || s.X < 0 || s.Y < 0 || s.X+s.Width > float32(dims[0])+0.5 || s.Y+s.Height > float32(dims[1])-pv.railRoom()+0.5 {
+					if s == nil || s.X < 0 || s.Y < 0 || s.X+s.Width > float32(dims[0])+0.5 ||
+						s.Y+s.Height > float32(dims[1])-pv.railRoom()+0.5 {
 						t.Fatalf("%s displaced: %+v", leaf, s)
 					}
 				}
@@ -147,7 +237,12 @@ func TestCrowdedVideoBandDoesNotDisplaceFaders(t *testing.T) {
 							break
 						}
 						id := widgets.ScrollID(w, "video:video-controls:video-band")
-						w.ScrollVerticalTo(id, w.ScrollVerticalOffset(id)+band.Y+band.Height/2-target.Y-target.Height/2)
+						w.ScrollVerticalTo(
+							id,
+							w.ScrollVerticalOffset(
+								id,
+							)+band.Y+band.Height/2-target.Y-target.Height/2,
+						)
 					}
 					if !found {
 						t.Fatalf("%s unreachable in crowded center", leaf)
